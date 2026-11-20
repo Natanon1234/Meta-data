@@ -66,6 +66,17 @@ wrap_forest_strip = function(x, width = 34) {
   }, character(1))
 }
 
+# Disambiguate repeated records only within the same displayed endpoint panel.
+# This avoids overloading labels when one cohort contributes to several outcomes.
+disambiguate_panel_study_labels = function(panel, label, series) {
+  key = paste(as.character(panel), as.character(label), as.character(series), sep = " ||| ")
+  duplicated_key = duplicated(key) | duplicated(key, fromLast = TRUE)
+  occurrence = ave(seq_along(key), key, FUN = seq_along)
+  use_suffix = duplicated_key & as.character(series) == "Study"
+  label[use_suffix] = paste0(label[use_suffix], " [", occurrence[use_suffix], "]")
+  label
+}
+
 compact_definition_label = function(outcome, definition) {
   outcome = tolower(as.character(outcome))
   definition = trimws(as.character(definition))
@@ -407,6 +418,9 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
           )
         }
       }
+      study_plot$Study_label = disambiguate_panel_study_labels(
+        study_plot$Outcome_section, study_plot$Study_label, study_plot$Series
+      )
       plot_data = study_plot
       if (length(pooled_parts)) plot_data = rbind(plot_data, do.call(rbind, pooled_parts))
       valid_effect = is.finite(plot_data$Estimate) &
@@ -600,6 +614,9 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
     )
   }
 
+  study_plot$Study_label = disambiguate_panel_study_labels(
+    study_plot$Endpoint_panel, study_plot$Study_label, study_plot$Series
+  )
   plot_data = study_plot
   if (length(pooled_parts)) {
     plot_data = rbind(plot_data, do.call(rbind, pooled_parts))
