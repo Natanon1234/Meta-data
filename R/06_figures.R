@@ -716,19 +716,21 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
       "Major morbidity (Clavien-Dindo >= IIIa)" = "Major morbidity (CD III+)",
       "Reported POPF (mixed grading certainty)" = "Reported POPF (mixed grading)",
       "Postoperative mortality (mixed reported follow-up)" = "Mortality (mixed follow-up)",
-      "R0 resection" = "R0 resection",
+      "Postoperative mortality" = "90-day mortality (1 study)",
+      "R0 resection" = "R0 resection†",
       "Reoperation / revision surgery" = "Reoperation / revision",
-      "Intra-abdominal infection / abscess / collection" = "Intra-abdominal abscess/collection",
-      "Any postoperative complication (mixed follow-up sensitivity)" = "Any postoperative complication",
-      "Biliary leak / fistula (mixed grading sensitivity)" = "Biliary leak/fistula",
-      "Delayed gastric emptying (mixed grading sensitivity)" = "Delayed gastric emptying",
-      "Chyle leak / chylous ascites (mixed grading sensitivity)" = "Chyle leak/ascites",
-      "Postoperative bleeding / PPH (broad sensitivity)" = "Postoperative bleeding/PPH",
-      "Hospital length of stay (days; mixed reporting)" = "Hospital length of stay (days)",
-      "Operative time (minutes)" = "Operative time (min)",
-      "Intraoperative blood loss (mL)" = "Blood loss (mL)",
-      "Preoperative drainage-related adverse events (broad composite)" = "Preoperative adverse events",
-      "Preoperative cholangitis / sepsis" = "Cholangitis/sepsis",
+      "Intra-abdominal infection / abscess / collection" = "Abscess/collection*",
+      "Any postoperative complication (mixed follow-up sensitivity)" = "Any postoperative complication*",
+      "Biliary leak / fistula (mixed grading sensitivity)" = "Biliary leak/fistula*",
+      "Delayed gastric emptying (mixed grading sensitivity)" = "Delayed gastric emptying*",
+      "Chyle leak / chylous ascites (mixed grading sensitivity)" = "Chyle leak/ascites*",
+      "Post-pancreatectomy haemorrhage (mixed grading sensitivity)" = "PPH (mixed grading)*",
+      "Postoperative bleeding / PPH (broad sensitivity)" = "Postoperative bleeding/PPH*",
+      "Hospital length of stay (days; mixed reporting)" = "Hospital length of stay†",
+      "Operative time (minutes)" = "Operative time†",
+      "Intraoperative blood loss (mL)" = "Blood loss†",
+      "Preoperative drainage-related adverse events (broad composite)" = "Preoperative adverse events*",
+      "Preoperative cholangitis / sepsis" = "Cholangitis/sepsis*",
       "Post-drainage pancreatitis" = "Post-drainage pancreatitis"
     )
     out = unname(map[z])
@@ -1070,7 +1072,14 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(add = c(0.08, 0.10))) +
     ggplot2::labs(
       title = title, x = NULL, y = NULL,
-      caption = "Squares: study estimates; diamonds: random-effects estimates; dashed line: no effect."
+      caption = paste(
+        c(
+          "Squares: studies; diamonds: pooled 95% CIs; dashed line: no effect.",
+          if (any(grepl("\\*", plot_data$Panel))) "* Mixed definitions, grading or follow-up.",
+          if (any(grepl("†", plot_data$Panel, fixed = TRUE))) "† Converted summaries, assumed n or derived denominator; verify source."
+        ),
+        collapse = " "
+      )
     ) +
     theme_pub(8.5) +
     ggplot2::theme(
@@ -1508,7 +1517,7 @@ save_tab(
 write_protocol_focused_forest(
   primary_focus_rows_all, primary_focus_summary,
   "Protocol_Primary_Outcomes_RR", file.path(protocol_output_root, "02_Figures/01_Primary"),
-  "Primary postoperative outcomes", "RR", ncol = 1L
+  "Primary outcomes and sensitivities", "RR", ncol = 1L
 )
 secondary_binary_rows = focused_secondary_data[
   focused_secondary_data$Data_type == "binary", , drop = FALSE
