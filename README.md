@@ -112,7 +112,7 @@ The compact overview figure is:
 
 The protocol-priority evidence package is stored in:
 
-`003_Protocol Outcomes/`
+`010_Protocol Outcomes/`
 
 It contains the source-level event/no-event 2 × 2 tables, continuous study data, the focused pooled-results table, an outcome-availability/pooling-decision inventory, and separate primary and secondary forest figures. The focused figures display the full pooled 95% CI as a filled diamond; study-level estimates remain squares.
 
