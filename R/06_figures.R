@@ -120,7 +120,7 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
 
     p = ggplot2::ggplot(
       plot_data,
-      ggplot2::aes(x = Estimate, y = Y_key, colour = Series, shape = Series)
+      ggplot2::aes(x = Estimate, y = Study_label, colour = Series, shape = Series)
     ) +
       ggplot2::geom_vline(xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4) +
       ggplot2::geom_errorbar(
@@ -511,7 +511,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
 
   p = ggplot2::ggplot(
     plot_data,
-    ggplot2::aes(x = Estimate, y = Study_label, colour = Series, shape = Series)
+    ggplot2::aes(x = Estimate, y = Y_key, colour = Series, shape = Series)
   ) +
     ggplot2::geom_vline(
       xintercept = 1,
