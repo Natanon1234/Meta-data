@@ -13,25 +13,50 @@ forest_axis_label = function(measure) {
   if (measure == "SMD") return("Hedges' g (standardised mean difference)")
   "Mean difference (EUS-CDS − ERCP; outcome-specific units)"
 }
+forest_direction_label = function(outcome) {
+  success_outcome = grepl(
+    "success|r0 resection|successful drainage|patency",
+    as.character(outcome), ignore.case = TRUE
+  )
+  if (success_outcome) {
+    "Left RR < 1: favours ERCP | Right RR > 1: favours EUS-CDS"
+  } else {
+    "Left RR < 1: favours EUS-CDS | Right RR > 1: favours ERCP"
+  }
+}
+
 forest_direction_caption = function(measure, outcome = NULL, composite = FALSE) {
   if (measure == "RR") {
     if (composite) {
-      return("Success: RR > 1 favours EUS-CDS; RR < 1 favours ERCP. Adverse events: RR < 1 favours EUS-CDS; RR > 1 favours ERCP.")
+      return(paste(
+        "Direction is outcome-specific. Adverse-event panels: LEFT of RR = 1 (RR < 1) favours EUS-CDS;",
+        "RIGHT of RR = 1 (RR > 1) favours ERCP. Success panels (including R0 resection) are reversed."
+      ))
     }
-    if (!is.null(outcome) && grepl("success|R0 resection", outcome, ignore.case = TRUE)) {
-      return("RR > 1 favours EUS-CDS; RR < 1 favours ERCP.")
+    if (!is.null(outcome) && grepl(
+      "success|r0 resection|successful drainage|patency",
+      outcome, ignore.case = TRUE
+    )) {
+      return("LEFT of RR = 1 (RR < 1) favours ERCP; RIGHT of RR = 1 (RR > 1) favours EUS-CDS.")
     }
-    return("For adverse events, RR < 1 favours EUS-CDS; RR > 1 favours ERCP.")
+    return("LEFT of RR = 1 (RR < 1) favours EUS-CDS; RIGHT of RR = 1 (RR > 1) favours ERCP.")
   }
-  if (measure == "HR") return("HR < 1 indicates a lower event hazard with EUS-CDS; HR > 1 indicates a lower event hazard with ERCP.")
+  if (measure == "HR") {
+    return("LEFT of HR = 1 (HR < 1): lower hazard with EUS-CDS; RIGHT of HR = 1 (HR > 1): lower hazard with ERCP.")
+  }
   if (measure %in% c("MD", "SMD")) {
-    if (composite) return("MD < 0 means lower values with EUS-CDS; MD > 0 means lower values with ERCP. Clinical benefit depends on the outcome.")
-    if (!is.null(outcome) && grepl("operative time|blood loss|length of stay|hospital stay", outcome, ignore.case = TRUE)) {
-      return("Lower values favour EUS-CDS (MD < 0); higher values favour ERCP.")
+    if (composite) {
+      return("LEFT of zero (negative MD): lower values with EUS-CDS; RIGHT of zero (positive MD): lower values with ERCP. Clinical benefit is outcome-specific.")
     }
-    return("MD < 0 means a lower value with EUS-CDS; MD > 0 means a lower value with ERCP. Clinical benefit depends on the outcome.")
+    if (!is.null(outcome) && grepl(
+      "operative time|blood loss|length of stay|hospital stay",
+      outcome, ignore.case = TRUE
+    )) {
+      return("LEFT of zero (negative MD): lower values with EUS-CDS; RIGHT of zero (positive MD): lower values with ERCP. For operative time and blood loss, lower is favourable.")
+    }
+    return("LEFT of zero (negative MD): lower values with EUS-CDS; RIGHT of zero (positive MD): lower values with ERCP. Clinical benefit is outcome-specific.")
   }
-  "Effect direction is outcome-specific."
+  "Effect direction is outcome-specific; see the outcome-specific axis label."
 }
 forest_ci_caption = "Squares = studies; diamonds = pooled estimates; dashed line = no effect."
 
@@ -244,7 +269,11 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
     measure = unique(x$Analysis_measure)[1]
     if (length(measure) != 1L || is.na(measure)) next
     plot_data = data.frame(
-      Panel_label = paste(x$Definition_label, x$Study_design, sep = "\n"),
+      Panel_label = paste(
+        x$Definition_label, x$Study_design,
+        if (measure == "RR") vapply(x$Outcome, forest_direction_label, character(1)) else "",
+        sep = "\n"
+      ),
       Study_label = compact_study_label(x$Study, x$Dataset_class),
       Estimate = x$Estimate, CI_low = x$CI95_low_calc, CI_high = x$CI95_high_calc,
       Series = "Study", stringsAsFactors = FALSE
@@ -425,6 +454,10 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
       if (!nrow(x)) next
 
       x$Outcome_section = compact_outcome_panel(x)
+      if (measure == "RR") {
+        direction_by_outcome = vapply(x$Outcome, forest_direction_label, character(1))
+        x$Outcome_section = paste(x$Outcome_section, direction_by_outcome, sep = "\n")
+      }
       study_plot = data.frame(
         Outcome_section = x$Outcome_section,
         Study_label = compact_study_label(x$Study, x$Dataset_class),
@@ -820,6 +853,13 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
                                          ncol = 1L) {
   if (is.null(rows) || !nrow(rows)) return(invisible(NULL))
   if (!"Protocol_panel" %in% names(rows)) rows$Protocol_panel = rows$Outcome
+  if (measure == "RR") {
+    rows$Protocol_panel = paste(
+      rows$Protocol_panel,
+      vapply(rows$Outcome, forest_direction_label, character(1)),
+      sep = "\n"
+    )
+  }
   study_plot = data.frame(
     Panel = rows$Protocol_panel,
     Study = rows$Study,
@@ -1352,7 +1392,7 @@ write_protocol_focused_forest(
   primary_focus_rows_all, primary_focus_summary,
   "Protocol_Primary_Outcomes_RR", file.path(protocol_output_root, "02_Figures/01_Primary"),
   "Primary outcomes and prespecified sensitivity analyses", "RR",
-  "For adverse events, RR < 1 favours EUS-CDS; RR > 1 favours ERCP.", ncol = 1L
+  "LEFT of RR = 1 (RR < 1) favours EUS-CDS; RIGHT of RR = 1 (RR > 1) favours ERCP.", ncol = 1L
 )
 secondary_binary_rows = focused_secondary_data[
   focused_secondary_data$Data_type == "binary", , drop = FALSE
@@ -1363,7 +1403,7 @@ write_protocol_focused_forest(
   "Protocol_Secondary_Binary_Outcomes_RR",
   file.path(protocol_output_root, "02_Figures/02_Secondary"),
   "Secondary binary outcomes", "RR",
-  "For adverse events, RR < 1 favours EUS-CDS; RR > 1 favours ERCP. For R0 resection, RR > 1 favours EUS-CDS.",
+  "Direction labels are shown in each panel. Adverse events: LEFT RR < 1 favours EUS-CDS and RIGHT RR > 1 favours ERCP. R0 resection reverses this direction.",
   ncol = 2L
 )
 secondary_continuous_rows = focused_secondary_data[
@@ -1375,7 +1415,7 @@ write_protocol_focused_forest(
   "Protocol_Secondary_Continuous_Outcomes_MD",
   file.path(protocol_output_root, "02_Figures/02_Secondary"),
   "Secondary continuous outcomes", "MD",
-  "Mean difference = EUS-CDS minus ERCP; lower operative time and blood loss favour EUS-CDS.",
+  "LEFT of zero (negative MD): lower values with EUS-CDS. RIGHT of zero (positive MD): lower values with ERCP. For operation time and blood loss, lower values favour EUS-CDS.",
   ncol = 1L
 )
 
