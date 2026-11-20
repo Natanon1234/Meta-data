@@ -376,6 +376,64 @@ jobs:
             file.path(out, "006_Summary", "14_figure_index.csv"),
             stringsAsFactors = FALSE, check.names = FALSE
           )
+
+          expected_input_figures <- c(
+            "003_Forrest Plot/Fig1_outcome_coverage.png",
+            "002_Study Level Output/Fig0A_study_design_year.png",
+            "002_Study Level Output/Fig0B_dataset_arm_denominators.png",
+            "002_Study Level Output/Fig0C_extraction_role_counts.png"
+          )
+          missing_input_figures <- expected_input_figures[
+            !file.exists(file.path(out, expected_input_figures))
+          ]
+          if (length(missing_input_figures)) {
+            stop("Input/descriptive summary figures missing: ", paste(missing_input_figures, collapse = "; "))
+          }
+          input_figure_index <- plot_index[plot_index$Analysis_set == "INPUT_SUMMARY", , drop = FALSE]
+          if (nrow(input_figure_index) < 4L) stop("Input summary figures are absent from the figure index.")
+
+          pooled_domain <- plot_index[
+            plot_index$Analysis_set %in% c("POOL", "BROAD_POPF") &
+              grepl("004_Pooled Plot/", plot_index$Figure_PNG, fixed = TRUE),
+            , drop = FALSE
+          ]
+          if (!nrow(pooled_domain) || any(pooled_domain$Pooled_estimates < 1L) ||
+              any(!file.exists(file.path(out, pooled_domain$Figure_PNG)))) {
+            stop("Pooled domain forests must be consolidated, exported and contain pooled diamonds.")
+          }
+
+          individual_domain <- plot_index[
+            plot_index$Analysis_set == "INDIVIDUAL_EVIDENCE", , drop = FALSE
+          ]
+          if (!nrow(individual_domain) ||
+              any(!grepl("^002_Study Level Output/", individual_domain$Figure_PNG)) ||
+              any(individual_domain$Pooled_estimates != 0L) ||
+              any(!file.exists(file.path(out, individual_domain$Figure_PNG)))) {
+            stop("Single-study/unpooled forest plots must be in the individual-study folder without pooled diamonds.")
+          }
+
+          publication_bias <- read.csv(
+            file.path(out, "005_Publication Bias", "10_publication_bias_eligibility.csv"),
+            stringsAsFactors = FALSE, check.names = FALSE
+          )
+          funnel_index <- plot_index[
+            plot_index$Analysis_set == "PUBLICATION_BIAS", , drop = FALSE
+          ]
+          expected_funnels <- sum(publication_bias$k_studies >= 2L)
+          if (nrow(funnel_index) != expected_funnels ||
+              any(!file.exists(file.path(out, funnel_index$Figure_PNG))) ||
+              any(!file.exists(file.path(out, funnel_index$Figure_PDF)))) {
+            stop("Every pooled stratum with at least two studies must have a funnel plot.")
+          }
+          sparse_funnels <- publication_bias[publication_bias$k_studies < 10L, , drop = FALSE]
+          if (nrow(sparse_funnels) &&
+              (!all(grepl("visual only", sparse_funnels$Funnel_plot, ignore.case = TRUE)) ||
+               !all(grepl("not reliably assessable", sparse_funnels$Publication_bias_interpretation, ignore.case = TRUE)) ||
+               any(!is.na(sparse_funnels$Egger_p)) ||
+               any(!is.na(sparse_funnels$Harbord_p)) ||
+               any(!is.na(sparse_funnels$Peters_p)))) {
+            stop("Sparse funnel plots must be labelled visual-only; formal asymmetry tests must remain unperformed.")
+          }
           pooled_composite <- plot_index[
             grepl("004_Pooled Plot", plot_index$Figure_PNG, fixed = TRUE) &
               plot_index$Pooled_estimates > 0,
