@@ -1112,6 +1112,12 @@ if (nrow(model_plan)) {
 # descriptive, or unpooled lane.
 pooling_record_audit = dat %>%
   dplyr::mutate(
+    Broad_POPF_sensitivity_candidate = ES_number %in% broad_popf_data$ES_number,
+    Broad_POPF_sensitivity_definition = ifelse(
+      ES_number %in% broad_popf_data$ES_number,
+      "Reported POPF; mixed grading certainty (not strict B/C)",
+      ""
+    ),
     Pooling_lane = dplyr::case_when(
       !Numeric_meta_eligible ~ "Not meta-analysis eligible",
       !Protocol_meta_eligible ~ "Protocol-ineligible",
@@ -1144,12 +1150,7 @@ pooling_record_audit = dat %>%
     Data_type, Analysis_measure, Dataset, Dataset_class, Statistic, Role,
     Numeric_meta_eligible, Protocol_meta_eligible, Meta_exclusion_reason,
     Outcome_harmonization_rule, Outcome_definition_scope, Pool_compatibility_key,
-    Broad_POPF_sensitivity_candidate = ES_number %in% broad_popf_data$ES_number,
-    Broad_POPF_sensitivity_definition = ifelse(
-      ES_number %in% broad_popf_data$ES_number,
-      "Reported POPF; mixed grading certainty (not strict B/C)",
-      ""
-    ),
+    Broad_POPF_sensitivity_candidate, Broad_POPF_sensitivity_definition,
     Pooling_lane, Pooling_reason, Exp_value, Exp_n, Ctrl_value, Ctrl_n,
     Derived, Comparability_caution, Source_URL, Source_location
   )
