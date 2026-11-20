@@ -280,6 +280,8 @@ dat$Outcome[outcome_key %in% c(
   "post-pancreatectomy haemorrhage grade b/c",
   "post-pancreatectomy hemorrhage grade b/c"
 )] = "Clinically significant post-pancreatectomy haemorrhage (ISGPS grade B/C)"
+dat$Outcome[outcome_key %in% c("reoperation", "revision surgery")] =
+  "Reoperation / revision surgery"
 dat$Outcome[outcome_key %in% c(
   "reoperation", "revision surgery"
 )] = "Reoperation / revision surgery"
@@ -326,7 +328,12 @@ class_std[grepl("clavien", class_std)] = "clavien-dindo"
 
 dat$Definition_label = "Definition not stated"
 popf_rows = dat$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)"
-popf_grade_confirmed = grepl("grade b/c|\\(b,? ?c\\)", paste(dat$Outcome_source, grade_clean), ignore.case = TRUE)
+popf_grade_confirmed =
+  grepl("grade b/c|\\(b,? ?c\\)", paste(dat$Outcome_source, grade_clean), ignore.case = TRUE) |
+  (
+    grepl("clinically significant|clinically relevant", dat$Outcome_source, ignore.case = TRUE) &
+      class_std == "isgps"
+  )
 dat$Definition_label[popf_rows & popf_grade_confirmed] = "ISGPS grade B/C"
 dat$Definition_label[popf_rows & !popf_grade_confirmed] = "Grade definition not confirmed"
 
@@ -2337,7 +2344,7 @@ current_study_descriptives = dat %>%
 save_tab(claude_study_descriptives, "01_claude_study_descriptives", "002_Study Level Output")
 save_tab(claude_modifier_descriptives, "02_claude_clinical_modifiers", "002_Study Level Output")
 save_tab(gemini_study_descriptives, "03_gemini_study_inventory", "002_Study Level Output")
-save_tab(gemini_metric_descriptives, "04_gemini_outcome_metrics_profile", "002_Study Level Output")
+save_tab(gemini_metric_descriptives, "04_gemini_outcome_metrics_p", "002_Study Level Output")
 
 integrated_study_descriptives = Reduce(
   function(x, y) merge(x, y, by = "Study", all = TRUE, sort = FALSE),
@@ -2538,57 +2545,49 @@ integrated_study_descriptives = integrated_study_descriptives %>%
   dplyr::arrange(Current_year, Study)
 
 # Long-form provenance view makes every integrated descriptive value traceable.
-source_column_map = data.frame(
-  Column = c(
-    "Current_year", "Current_study_design", "Current_dataset_labels",
-    "Current_extraction_records", "Current_distinct_outcomes",
-    "Current_POOL_records", "Current_SENS_records", "Current_SINGLE_records",
-    "Current_DESC_records", "Current_INDIRECT_records", "Current_NODATA_records",
-    "Current_EUS_CDS_N_values", "Current_ERCP_N_values",
-    "Claude_year", "Claude_dataset_summary", "Claude_max_EUS_CDS_n",
-    "Claude_max_ERCP_n", "Claude_primary_outcomes", "Claude_outcomes_with_any_data",
-    "Claude_rows_not_reported", "Claude_analysis_contribution",
-    "Claude_reported_design", "Claude_rescue_EUS_CDS",
-    "Claude_complication_window", "Claude_mortality_window", "Claude_fistula_grade_stated",
-    "Gemini_study_design", "Gemini_stent_type", "Gemini_protocol_status",
-    "Gemini_NODATA", "Gemini_DESC", "Gemini_INDIRECT", "Gemini_POOL",
-    "Gemini_SENS", "Gemini_SINGLE", "Gemini_Total_Extracted_Rows",
-    "Gemini_metric_records", "Gemini_metric_study_design", "Gemini_dataset_labels",
-    "Gemini_outcome_labels", "Gemini_data_types", "Gemini_metric_POOL_rows",
-    "Gemini_metric_SENS_rows", "Gemini_metric_SINGLE_rows", "Gemini_metric_DESC_rows",
-    "Gemini_metric_INDIRECT_rows", "Gemini_metric_NODATA_rows"
-  ),
-  Source_analysis = c(
-    rep("Current maindata.csv", 13),
-    rep("Claude analysis", 13),
-    rep("Gemini analysis", 23)
-  ),
-  Source_table = c(
-    rep("maindata.csv", 13),
-    rep("1a_study_overview.csv / 7e_study_level_modifiers.csv", 13),
-    rep("Step1_Study_Paper_Inventory.csv / Step2_All_Study_Level_Metrics.csv", 23)
-  ),
-  stringsAsFactors = FALSE
-)
-study_descriptive_source_values = do.call(rbind, lapply(seq_len(nrow(integrated_study_descriptives)), function(i) {
-  row = integrated_study_descriptives[i, , drop = FALSE]
-  available = intersect(source_column_map$Column, names(row))
-  do.call(rbind, lapply(available, function(column) {
-    value = as.character(row[[column]][1])
-    if (!length(value) || is.na(value) || !nzchar(trimws(value))) return(NULL)
-    meta = source_column_map[source_column_map$Column == column, , drop = FALSE]
-    data.frame(
-      Study = row$Study[1],
-      Source_analysis = meta$Source_analysis[1],
-      Source_table = meta$Source_table[1],
+descriptor_columns = grep("^(Current|Claude|Gemini)_", names(integrated_study_descriptives), value = TRUE)
+source_value_rows = list()
+for (i in seq_len(nrow(integrated_study_descriptives))) {
+  for (column in descriptor_columns) {
+    value = as.character(integrated_study_descriptives[[column]][i])
+    if (!length(value) || is.na(value) || !nzchar(trimws(value))) next
+    source = if (startsWith(column, "Current_")) {
+      "Current maindata"
+    } else if (startsWith(column, "Claude_")) {
+      "Claude"
+    } else {
+      "Gemini"
+    }
+    source_table = if (source == "Current maindata") {
+      "maindata.csv"
+    } else if (source == "Claude") {
+      if (grepl("rescue|complication|mortality|fistula|design_description", column)) {
+        "7e_study_level_modifiers.csv"
+      } else {
+        "1a_study_overview.csv"
+      }
+    } else {
+      if (grepl("metric|outcomes|datasets|domains|protocol_categories|data_types", column)) {
+        "Step2_All_Study_Level_Metrics.csv"
+      } else {
+        "Step1_Study_Paper_Inventory.csv"
+      }
+    }
+    source_value_rows[[length(source_value_rows) + 1L]] = data.frame(
+      Study = integrated_study_descriptives$Study[i],
+      Source_analysis = source,
+      Source_table = source_table,
       Characteristic = column,
       Value = value,
       stringsAsFactors = FALSE
     )
-  }))
-}))
-if (is.null(study_descriptive_source_values)) study_descriptive_source_values = data.frame()
-save_tab(integrated_study_descriptives, "08_integrated_study_descriptives", "002_Study Level Output")
+  }
+}
+study_descriptive_source_values = if (length(source_value_rows)) {
+  do.call(rbind, source_value_rows)
+} else {
+  data.frame()
+}
 save_tab(study_descriptive_source_values, "09_study_descriptive_source_values", "009_Previous AI Analyses")
 
 # Descriptive information absent from every provided source remains explicitly missing.
@@ -2652,7 +2651,7 @@ parse_ci_bounds = function(x) {
 canonical_legacy_outcome = function(x) {
   z = tolower(clean_text(x))
   z = sub("^harmonized:[[:space:]]*", "", z)
-  if (grepl("cr[- ]?popf|postoperative pancreatic fistula.*grade b/c|postoperative pancreatic fistula grade b/c", z)) {
+  if (grepl("cr[- ]?popf|clinically significant popf|clinically relevant popf|postoperative pancreatic fistula.*grade b/c|postoperative pancreatic fistula grade b/c", z)) {
     return("Clinically significant POPF (ISGPS/ISGPF grade B/C)")
   }
   if (grepl("clavien[- ]?dindo.*iii|major morbidity|major postoperative complication", z)) {
@@ -2806,13 +2805,13 @@ standardize_legacy_result = function(source_table, source_name, x) {
     CI_method = ci_method,
     Population_scope = population_scope,
     Reanalysis_note = dplyr::case_when(
-      grepl("CR-POPF", vapply(as.character(outcome), canonical_legacy_outcome, character(1))) &
+      grepl("POPF|pancreatic fistula", vapply(as.character(outcome), canonical_legacy_outcome, character(1)), ignore.case = TRUE) &
         source_name == "Gemini" & table_base == "Step4_Primary_Pooled_MetaAnalysis_21_Outcomes.csv" &
         k >= 3L ~ paste(
           "Not comparable with the current confirmed grade B/C pool: the Gemini k=3 contributor list includes Janet 2023",
           "grade-unspecified pancreatic fistula. Current primary pool uses only the two explicit ISGPS/ISGPF grade B/C records."
         ),
-      grepl("CR-POPF", vapply(as.character(outcome), canonical_legacy_outcome, character(1))) &
+      grepl("POPF|pancreatic fistula", vapply(as.character(outcome), canonical_legacy_outcome, character(1)), ignore.case = TRUE) &
         grepl("grade not stated", vapply(as.character(outcome), legacy_definition_scope, character(1)), ignore.case = TRUE) ~
           "Not compatible with explicit grade B/C CR-POPF pool.",
       grepl("Harmonized_Combined", table_base, fixed = TRUE) |
