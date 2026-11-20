@@ -83,6 +83,7 @@ jobs:
             "04_PRISMA_2020_flow_template",
             "06_dataset_descriptive_characte",
             "12_characteristic_data_availabil",
+            "01_legacy_analysis_inventory",
             "12_data_validation_checks",
             "13_run_summary"
           ), 1, 31)
@@ -102,6 +103,27 @@ jobs:
           )
           if (!nrow(descriptive) || !all(required_descriptive_fields %in% names(descriptive))) {
             stop("Dataset descriptive-characteristics table is missing or incomplete.")
+          }
+
+          legacy_dir <- file.path(out, "009_Previous AI Analyses")
+          legacy_manifest_path <- file.path(legacy_dir, "01_legacy_analysis_inventory.csv")
+          legacy_manifest <- read.csv(legacy_manifest_path, stringsAsFactors = FALSE)
+          if (!all(c("Claude", "Gemini") %in% legacy_manifest$Source_analysis)) {
+            stop("Both Claude and Gemini legacy analyses must be archived.")
+          }
+          for (source in c("Claude", "Gemini")) {
+            target <- file.path(legacy_dir, source)
+            if (!dir.exists(target) || !length(list.files(target, recursive = TRUE, all.files = TRUE, no.. = TRUE))) {
+              stop("Legacy analysis archive is empty: ", source)
+            }
+          }
+          if (!file.exists(file.path(legacy_dir, "Claude", "Claude.R")) ||
+              !file.exists(file.path(legacy_dir, "Gemini", "gemini.R"))) {
+            stop("A Claude/Gemini source R script was not preserved.")
+          }
+          if (!file.exists(file.path(legacy_dir, "Claude", "tables", "all_tables.xlsx")) ||
+              !file.exists(file.path(legacy_dir, "Gemini", "01_tables", "Step4_Primary_Pooled_MetaAnalysis_21_Outcomes.csv"))) {
+            stop("A required legacy workbook or Gemini pooled-results table was not preserved.")
           }
 
           primary <- openxlsx::read.xlsx(xlsx, sheet = "03_primary_POOL_results")
@@ -154,6 +176,7 @@ jobs:
             paste0("Studies: ", metric[["Studies"]]),
             paste0("Dataset descriptive-characteristic rows: ", nrow(descriptive)),
             paste0("Domain composite figures validated: ", length(composite_png)),
+            paste0("Claude/Gemini legacy files archived: ", sum(legacy_manifest$Files_archived_including_script)),
             paste0("Primary pooled models: ", nrow(primary)),
             paste0("CR-POPF studies: ", popf$k_studies[1]),
             paste0("Major morbidity studies: ", morbidity$k_studies[1]),
