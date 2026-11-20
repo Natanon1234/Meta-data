@@ -613,3 +613,13 @@ run_summary = data.frame(
 save_tab(run_summary, "13_run_summary", "006_Summary")
 if (length(plot_index)) save_tab(do.call(rbind, plot_index), "14_figure_index", "006_Summary")
 
+# ---- 20 | Master workbook export ------------------------------------------
+# Assemble the workbook only after every current and historical table has been
+# registered in TABLES. The quality gate then appends its final QA sheet.
+master_workbook = file.path(output_path, "all_tables.xlsx")
+openxlsx::write.xlsx(TABLES, master_workbook, overwrite = TRUE)
+if (!file.exists(master_workbook) || file.info(master_workbook)$size <= 10000) {
+  stop("Master workbook was not created correctly: ", master_workbook, call. = FALSE)
+}
+
+
