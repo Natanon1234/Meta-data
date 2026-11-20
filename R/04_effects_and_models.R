@@ -110,7 +110,7 @@ fit_model = function(x, measure, tau_method = "REML") {
     return(meta::metacont(
       n.e = x$Exp_n_num, mean.e = x$Exp_analysis_value_num, sd.e = x$Exp_analysis_SD_num,
       n.c = x$Ctrl_n_num, mean.c = x$Ctrl_analysis_value_num, sd.c = x$Ctrl_analysis_SD_num,
-      studlab = x$Study, sm = measure, method = "Inverse", method.smd = "Hedges",
+      studlab = x$Study, sm = measure, method.smd = "Hedges",
       common = FALSE, random = TRUE, method.tau = tau_method,
       method.random.ci = "HK", adhoc.hakn.ci = "se",
       prediction = prediction, method.predict = "V",
