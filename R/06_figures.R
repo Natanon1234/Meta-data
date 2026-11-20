@@ -16,9 +16,6 @@ forest_axis_label = function(measure) {
 forest_direction_caption = function(measure, outcome = NULL, composite = FALSE) {
   if (measure == "RR") {
     if (composite) {
-      return("For success outcomes RR > 1 favours EUS-CDS; for adverse events RR < 1 favours EUS-CDS.")
-    }
-    if (composite) {
       return("Success: RR > 1 favours EUS-CDS; adverse events: RR < 1 favours EUS-CDS.")
     }
     if (!is.null(outcome) && grepl("success|R0 resection", outcome, ignore.case = TRUE)) {
@@ -295,6 +292,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
       study_plot = data.frame(
         Outcome_section = paste(
           x$Outcome, x$Definition_label, x$Study_design,
+          ifelse(x$Outcome == "Postoperative mortality", x$Mortality_window, ""),
           sep = "\n"
         ),
         Study_label = compact_study_label(x$Study, x$Dataset_class),
@@ -309,7 +307,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
       if (nrow(lane_summary)) {
         strata = unique(x[, c(
           "Outcome", "Definition_signature", "Definition_label",
-          "Study_design", "Protocol_category"
+          "Study_design", "Protocol_category", "Mortality_window"
         ), drop = FALSE])
         for (j in seq_len(nrow(strata))) {
           g = strata[j, , drop = FALSE]
@@ -318,13 +316,15 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
               lane_summary$Effect_measure == measure &
               lane_summary$Definition_signature == g$Definition_signature &
               lane_summary$Study_design == g$Study_design &
-              lane_summary$Protocol_category == g$Protocol_category,
+              lane_summary$Protocol_category == g$Protocol_category &
+              lane_summary$Mortality_window == g$Mortality_window,
             , drop = FALSE
           ]
           if (!nrow(pooled)) next
           pooled_parts[[length(pooled_parts) + 1L]] = data.frame(
             Outcome_section = paste(
               g$Outcome, g$Definition_label, g$Study_design,
+              ifelse(g$Outcome == "Postoperative mortality", g$Mortality_window, ""),
               sep = "\n"
             ),
             Study_label = "Pooled estimate",
