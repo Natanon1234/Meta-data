@@ -237,10 +237,21 @@ for (i in which(other_definition)) {
     paste(dat$Outcome_source[i], dat$Outcome[i], grade_clean[i]),
     ignore.case = TRUE, perl = TRUE
   )
-  # An explicit endpoint label of "grade B/C" defines a binary grade B/C
-  # event even when the paper's extraction table does not separately list
-  # the B and C counts. This permits like-for-like grade B/C pooling.
-  if (explicit_grade_bc_label && toupper(cl) %in% c("ISGPS", "ISGLS")) {
+  # Do not treat a copied extraction-row label as grade confirmation when
+  # the source comments explicitly state that the publication table did not
+  # report the grade. Such records remain eligible only for a separately
+  # labelled broad sensitivity analysis, never the strict grade B/C pool.
+  grade_unconfirmed_in_source = grepl(
+    "grade[s]? not stated|grade unspecified|not stated in the table|may include grade",
+    dat$Comments[i], ignore.case = TRUE
+  )
+  if (grade_unconfirmed_in_source) {
+    dat$Definition_label[i] = if (cl == "definition not stated") {
+      "Grade not stated in source"
+    } else {
+      paste0(cl, "; grade not stated")
+    }
+  } else if (explicit_grade_bc_label && toupper(cl) %in% c("ISGPS", "ISGLS")) {
     dat$Definition_label[i] = paste0(toupper(cl), " grade B/C")
   } else if (gr == "" || is.na(gr) || grepl("not stated|not reported", gr)) {
     dat$Definition_label[i] = if (cl == "definition not stated") "Definition not stated" else paste0(cl, "; grade not stated")
