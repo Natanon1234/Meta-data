@@ -221,8 +221,8 @@ if (object_ok) {
   )
 
   pooled_forest_entries = figure_index_qa[
-    plot_index$Analysis_set %in% c("POOL", "BROAD_POPF") &
-      grepl("004_Pooled Plot/", plot_index$Figure_PNG, fixed = TRUE),
+    figure_index_qa$Analysis_set %in% c("POOL", "BROAD_POPF") &
+      grepl("004_Pooled Plot/", figure_index_qa$Figure_PNG, fixed = TRUE),
     , drop = FALSE
   ]
   pooled_forest_ok = nrow(pooled_forest_entries) > 0L &&
@@ -239,7 +239,7 @@ if (object_ok) {
   )
 
   individual_forest_entries = figure_index_qa[
-    plot_index$Analysis_set == "INDIVIDUAL_EVIDENCE",
+    figure_index_qa$Analysis_set == "INDIVIDUAL_EVIDENCE",
     , drop = FALSE
   ]
   individual_forest_ok = nrow(individual_forest_entries) > 0L &&
@@ -257,7 +257,7 @@ if (object_ok) {
   )
 
   funnel_entries = figure_index_qa[
-    plot_index$Analysis_set == "PUBLICATION_BIAS",
+    figure_index_qa$Analysis_set == "PUBLICATION_BIAS",
     , drop = FALSE
   ]
   funnel_files_ok = nrow(funnel_entries) > 0L &&
