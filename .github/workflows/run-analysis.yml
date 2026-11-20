@@ -40,7 +40,7 @@ jobs:
     env:
       OUTPUT_DIR: "analyze_NK V1.4.0"
     steps:
-      - name: Checkout main
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
           persist-credentials: true
@@ -80,7 +80,7 @@ jobs:
           out <- Sys.getenv("OUTPUT_DIR")
           stopifnot(dir.exists(out))
           xlsx <- file.path(out, "all_tables.xlsx")
-          stopifnot(file.exists(xlsx), file.info(xlsx)$size > 1000)
+          stopifnot(file.exists(xlsx), file.info(xlsx)$size > 10000)
 
           sheets <- openxlsx::getSheetNames(xlsx)
           required_sheets <- substr(c(
