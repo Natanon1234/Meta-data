@@ -1456,7 +1456,7 @@ sensitivity_feasibility = data.frame(
     "Leave-one-out influence analysis",
     "Exclude high/serious/critical risk-of-bias studies",
     "Restrict to EUS-CDS device subtypes",
-    "Exclude median-to-mean conversions",
+    "Exclude median-summary records",
     "Exclude mathematically derived/caveated records",
     "Adjusted OR / adjusted effect estimate sensitivity",
     "Alternative first-intent / as-treated populations"
@@ -1465,7 +1465,7 @@ sensitivity_feasibility = data.frame(
     if (nrow(loo_df) > 0 && !"Note" %in% names(loo_df)) "Run for groups with at least three independent studies" else "Not applicable: no primary group has at least three independent studies",
     "Pending reviewer assessments; template provided and no risk-based exclusions applied",
     "Not estimable: device subtype is not available in maindata.csv",
-    "Implemented as POOL_NO_MEDIAN_CONVERSION using Wan 2014 conversions",
+    "Implemented as POOL_NO_MEDIAN_CONVERSION; excludes all median-summary rows whether extracted mean/SDs were supplied or estimated",
     "Implemented as POOL_NO_DERIVED and POOL_STRICT",
     "Not estimable: no adjusted OR/effect estimate field is populated in maindata.csv",
     "Separate SENS lane retained where supplied"
@@ -1528,7 +1528,7 @@ protocol_notes = c(
   "Major morbidity is harmonised only as Clavien-Dindo grade III or higher when the extracted grades support that definition. Other definitions remain separate.",
   "Mortality is eligible for protocol synthesis only when the extraction identifies a 30-day or 90-day window. In-hospital-only and unclear-window mortality remain descriptive and are not pooled with 30-/90-day mortality.",
   "Binary outcomes are pooled as risk ratios using inverse-variance random effects, REML tau-squared, Hartung-Knapp confidence intervals and the ad hoc SE safeguard. A 0.5 continuity correction is applied only to zero cells; double-zero and double-all-event tables are not used to estimate RR.",
-  "Continuous outcomes use mean differences when units are directly comparable and Hedges' g when SMD is explicitly specified. Median/IQR values are recalculated using the protocol-cited Wan et al. (2014) method; original extraction values are preserved. Unparseable unit-bearing ranges remain descriptive.",
+  "Continuous outcomes use mean differences when units are directly comparable and Hedges' g when SMD is explicitly specified. For median/IQR records, existing extracted analysis mean/SD values are retained when available; Wan et al. (2014) estimates are used only for arms without a complete extracted analysis pair and with compatible numeric median/IQR/sample-size inputs. Original extraction values are preserved. Unit-bearing or otherwise unconvertible median/range records remain descriptive.",
   "Hazard ratios are reconstructed from the supplied HR confidence limits where available. The current extraction contains single-study survival evidence and does not support pooled time-to-event synthesis.",
   "DerSimonian-Laird is reported as a secondary estimator. A metafor REML/Hartung-Knapp cross-check is exported for pooled groups. Harbord and Peters tests accompany Egger for binary outcomes only when at least 10 studies contribute; trim-and-fill is applied only after a flagged asymmetry test.",
   "Prediction intervals are reported only when at least three independent studies contribute. Funnel plots and Egger tests are performed only when at least 10 independent studies contribute.",
