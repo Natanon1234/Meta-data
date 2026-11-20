@@ -46,7 +46,7 @@ Interpret results in this order: protocol-defined endpoint and population; numbe
 
 ## 11. Risk of bias and GRADE
 
-The repository contains structured risk-of-bias and GRADE templates. These are not inferred from the extraction table when required domain-level information is absent. An incomplete assessment remains an explicit manuscript task rather than being silently classified as low risk. Technical pipeline validation is not equivalent to publication readiness: two independent reviewer judgements, consensus and source quotations/pages are required for RoB; GRADE requires domain-level judgements and reviewer consensus.
+The repository contains structured risk-of-bias and GRADE templates. These are not inferred from the extraction table when required domain-level information is absent. An incomplete assessment remains an explicit manuscript task rather than being silently classified as low risk. Technical pipeline validation is not equivalent to publication readiness: two independent reviewer judgements, consensus and source quotations/pages are required for RoB; GRADE requires domain-level judgements and reviewer consensus. The Fritzsche R0 resection denominators are inferred from rounded percentages, and some Belfil continuous-outcome arm sample sizes are assumed because outcome-specific n was not printed; these remain source-verification tasks.
 
 ## 12. Protocol-focused outcome harmonisation
 
