@@ -71,16 +71,17 @@ publication_bias_rows = list()
 if (nrow(primary_summary)) {
   for (i in seq_len(nrow(primary_summary))) {
     summary_row = primary_summary[i, , drop = FALSE]
+    same_mortality_window = if (is.na(summary_row$Mortality_window[1])) {
+      is.na(pool_data$Mortality_window)
+    } else {
+      pool_data$Mortality_window == summary_row$Mortality_window[1]
+    }
     z = pool_data[
       pool_data$Outcome == summary_row$Outcome &
         pool_data$Definition_signature == summary_row$Definition_signature &
         pool_data$Study_design == summary_row$Study_design &
         pool_data$Protocol_category == summary_row$Protocol_category &
-        if (is.na(summary_row$Mortality_window[1])) {
-          is.na(pool_data$Mortality_window)
-        } else {
-          pool_data$Mortality_window == summary_row$Mortality_window
-        },
+        same_mortality_window,
       , drop = FALSE
     ]
     k = dplyr::n_distinct(z$Study)
