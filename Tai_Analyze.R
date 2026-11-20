@@ -256,8 +256,10 @@ dat$Outcome = dat$Outcome_clean
 # ---- 06 | Clinical endpoint ontology and harmonisation --------------------
 outcome_key = tolower(dat$Outcome)
 dat$Outcome[outcome_key %in% c(
-  "postoperative pancreatic fistula, grade b/c", "cr-popf grade b/c"
-)] = "CR-POPF (ISGPS grade B/C)"
+  "postoperative pancreatic fistula, grade b/c", "cr-popf grade b/c",
+  "clinically significant postoperative pancreatic fistula",
+  "clinically relevant postoperative pancreatic fistula, grade b/c"
+)] = "Clinically significant POPF (ISGPS/ISGPF grade B/C)"
 dat$Outcome[outcome_key %in% c(
   "clavien-dindo >= iiia", "major postoperative complication"
 )] = "Major morbidity (Clavien-Dindo >= IIIa)"
@@ -270,9 +272,18 @@ dat$Outcome[outcome_key %in% c(
   "overall surgical complications"
 )] = "Any postoperative complication"
 dat$Outcome[outcome_key %in% c(
+  "hepaticojejunostomy biliary leak, grade b/c", "bile leak grade b/c"
+)] = "Bile leak, clinically significant (ISGLS grade B/C)"
+dat$Outcome[outcome_key %in% c(
+  "delayed gastric emptying grade b/c"
+)] = "Clinically significant delayed gastric emptying (ISGPS grade B/C)"
+dat$Outcome[outcome_key %in% c(
   "post-pancreatectomy haemorrhage grade b/c",
   "post-pancreatectomy hemorrhage grade b/c"
-)] = "Post-pancreatectomy haemorrhage grade B/C"
+)] = "Clinically significant post-pancreatectomy haemorrhage (ISGPS grade B/C)"
+dat$Outcome[outcome_key %in% c(
+  "reoperation", "revision surgery"
+)] = "Reoperation / revision surgery"
 
 rct_studies = c("Chen 2023 (ELEMENT)", "Bang 2018", "Anderloni 2026")
 observational_studies = c("Fritzsche 2025", "Janet 2023", "Belfil 2026")
@@ -315,7 +326,7 @@ class_std[grepl("isgls", class_std)] = "isgls"
 class_std[grepl("clavien", class_std)] = "clavien-dindo"
 
 dat$Definition_label = "Definition not stated"
-popf_rows = dat$Outcome == "CR-POPF (ISGPS grade B/C)"
+popf_rows = dat$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)"
 popf_grade_confirmed = grepl("grade b/c|\\(b,? ?c\\)", paste(dat$Outcome_source, grade_clean), ignore.case = TRUE)
 dat$Definition_label[popf_rows & popf_grade_confirmed] = "ISGPS grade B/C"
 dat$Definition_label[popf_rows & !popf_grade_confirmed] = "Grade definition not confirmed"
@@ -327,7 +338,7 @@ dat$Definition_label[major_rows & !major_grade_confirmed] = "Clavien-Dindo grade
 dat$Definition_label[mortality_rows] = paste0(dat$Mortality_window[mortality_rows], " mortality")
 
 other_definition = !dat$Outcome %in% c(
-  "CR-POPF (ISGPS grade B/C)", "Major morbidity (Clavien-Dindo >= IIIa)", "Postoperative mortality"
+  "Clinically significant POPF (ISGPS/ISGPF grade B/C)", "Major morbidity (Clavien-Dindo >= IIIa)", "Postoperative mortality"
 )
 for (i in which(other_definition)) {
   cl = class_std[i]
@@ -338,8 +349,9 @@ for (i in which(other_definition)) {
   else if (cl == "clavien-dindo") cl = "Clavien-Dindo"
   else cl = class_clean[i]
   explicit_grade_bc_label = grepl(
-    "grade[[:space:]]*b[[:space:]]*/[[:space:]]*c|grades[[:space:]]*b[[:space:]]*/[[:space:]]*c",
-    paste(dat$Outcome_source[i], dat$Outcome[i]), ignore.case = TRUE, perl = TRUE
+    "grade[[:space:]]*b[[:space:]]*/[[:space:]]*c|grades[[:space:]]*b[[:space:]]*/[[:space:]]*c|\\([[:space:]]*b[[:space:]]*,[[:space:]]*c[[:space:]]*\\)",
+    paste(dat$Outcome_source[i], dat$Outcome[i], grade_clean[i]),
+    ignore.case = TRUE, perl = TRUE
   )
   # An explicit endpoint label of "grade B/C" defines a binary grade B/C
   # event even when the paper's extraction table does not separately list
@@ -354,7 +366,7 @@ for (i in which(other_definition)) {
 }
 
 dat$Protocol_primary_outcome = dat$Outcome %in% c(
-  "CR-POPF (ISGPS grade B/C)",
+  "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
   "Major morbidity (Clavien-Dindo >= IIIa)",
   "Postoperative mortality"
 )
@@ -366,9 +378,24 @@ dat$Analysis_measure = ifelse(dat$Data_type == "binary", "RR",
   ifelse(dat$Data_type == "continuous" & toupper(dat$Effect_measure) == "SMD", "SMD",
     ifelse(dat$Data_type == "continuous", "MD",
       ifelse(dat$Data_type == "time-to-event", "HR", NA_character_))))
+dat$Complication_window = "not applicable"
+any_postop_complication_rows = dat$Outcome == "Any postoperative complication"
+complication_text = paste(dat$Classification, dat$Comments, dat$Verbatim_snippet)
+dat$Complication_window[any_postop_complication_rows &
+  grepl("90[ -]?day|to day 90|within 90 days", complication_text, ignore.case = TRUE)] = "90-day"
+dat$Complication_window[any_postop_complication_rows &
+  dat$Complication_window == "not applicable" &
+  grepl("30[ -]?day|within 30 days", complication_text, ignore.case = TRUE)] = "30-day"
+dat$Complication_window[any_postop_complication_rows &
+  dat$Complication_window == "not applicable" &
+  grepl("in[ -]?hospital|to hospital discharge", complication_text, ignore.case = TRUE)] = "In-hospital / unspecified"
+dat$Complication_window[any_postop_complication_rows &
+  dat$Complication_window == "not applicable"] = "Unclear / not stated"
+
 dat$Definition_signature = paste(
   dat$Data_type, dat$Definition_label, dat$Protocol_category,
   ifelse(dat$Outcome == "Postoperative mortality", dat$Mortality_window, "not applicable"),
+  ifelse(dat$Outcome == "Any postoperative complication", dat$Complication_window, "not applicable"),
   sep = " || "
 )
 dat$Derived_flag = !tolower(trimws(dat$Derived)) %in% c("", "no", "none")
@@ -471,7 +498,7 @@ dat$Outcome_direction = ifelse(
 # population, follow-up and protocol lane can be defended from the source.
 source_key = tolower(clean_text(dat$Outcome_source))
 dat$Outcome_harmonization_rule = dplyr::case_when(
-  dat$Outcome == "CR-POPF (ISGPS grade B/C)" &
+  dat$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)" &
     grepl("postoperative pancreatic fistula|cr-popf", source_key) ~
       "Explicit CR-POPF alias; retain only confirmed ISGPS/ISGPF grade B/C",
   dat$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)" &
@@ -483,9 +510,9 @@ dat$Outcome_harmonization_rule = dplyr::case_when(
   TRUE ~ "Source outcome retained; no broader clinical synonym inferred"
 )
 dat$Outcome_definition_scope = dplyr::case_when(
-  dat$Outcome == "CR-POPF (ISGPS grade B/C)" &
+  dat$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)" &
     dat$Definition_label == "ISGPS grade B/C" ~ "Confirmed ISGPS/ISGPF grade B/C",
-  dat$Outcome == "CR-POPF (ISGPS grade B/C)" ~ "Grade not confirmed — exclude from grade B/C pool",
+  dat$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)" ~ "Grade not confirmed — exclude from grade B/C pool",
   dat$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)" &
     dat$Definition_label == "Clavien-Dindo grade III or higher" ~ "Clavien-Dindo grade III or higher",
   dat$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)" ~ "Threshold not confirmed",
@@ -513,7 +540,7 @@ outcome_harmonization_audit = dat %>%
     Derived_records = sum(Derived_flag),
     Caution_records = sum(Comparability_caution),
     Pooling_rule = dplyr::case_when(
-      dplyr::first(Outcome) == "CR-POPF (ISGPS grade B/C)" &
+      dplyr::first(Outcome) == "Clinically significant POPF (ISGPS/ISGPF grade B/C)" &
         dplyr::first(Outcome_definition_scope) != "Confirmed ISGPS/ISGPF grade B/C" ~
           "Do not pool with confirmed grade B/C; retain as grade-unspecified fistula",
       dplyr::first(Outcome) == "Major morbidity (Clavien-Dindo >= IIIa)" &
@@ -1129,7 +1156,7 @@ pooling_record_audit = dat %>%
 save_tab(pooling_record_audit, "02_source_record_pooling_audit", "008_Protocol Audit")
 
 # Confirm primary co-primary endpoints use the exact pre-specified definitions.
-popf_pool_inputs = pool_data[pool_data$Outcome == "CR-POPF (ISGPS grade B/C)", , drop = FALSE]
+popf_pool_inputs = pool_data[pool_data$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)", , drop = FALSE]
 if (nrow(popf_pool_inputs) &&
     any(popf_pool_inputs$Definition_label != "ISGPS grade B/C")) {
   stop("Grade-unspecified pancreatic fistula has entered the CR-POPF B/C primary pool.", call. = FALSE)
@@ -1541,7 +1568,7 @@ broad_popf_summary = if (nrow(model_results_df)) {
 } else data.frame()
 
 popf_primary = primary_summary[
-  primary_summary$Outcome == "CR-POPF (ISGPS grade B/C)" &
+  primary_summary$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)" &
     primary_summary$Protocol_category == "Main", , drop = FALSE
 ]
 morbidity_primary = primary_summary[
@@ -1663,7 +1690,7 @@ save_tab(loo_df, "01_leave_one_out", "007_Additional")
 
 if (nrow(model_results_df)) {
   popf_scope_comparison = dplyr::bind_rows(
-    primary_summary[primary_summary$Outcome == "CR-POPF (ISGPS grade B/C)", , drop = FALSE],
+    primary_summary[primary_summary$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)", , drop = FALSE],
     broad_popf_summary
   )
   if (nrow(popf_scope_comparison)) {
@@ -2176,7 +2203,7 @@ legacy_readme = c(
   "This directory contains verbatim copies of the complete existing Claude and Gemini analysis folders, including CSV tables, Excel workbooks, figures (PNG/PDF), session information, manifests, and R source scripts.",
   "",
   "These historical analyses are retained in full for auditability and review. They are not re-run by the V1.3.0 workflow and their numerical estimates are not silently combined with the current protocol-locked analysis.",
-  "The analyses use different outcome harmonisation, cohort selection, pooling eligibility, indirect-evidence inclusion, and/or interval choices. Compare the original methods and tables before using a legacy estimate.",
+  "The analyses use different outcome harmonisation, cohort selection, pooling eligibility, indirect-evidence inclusion, and/or interval choices. Study-level descriptive data from Claude and Gemini are consolidated with source columns below; disagreements are retained rather than silently reconciled. Compare original methods and tables before using a legacy estimate.",
   "The current V1.3.0 primary analysis remains in 006_Summary. Current domain figures are separately labelled by analysis lane and effect measure.",
   "",
   "Archive inventory: 01_legacy_analysis_inventory.csv and the matching workbook sheet.",
@@ -2390,6 +2417,231 @@ legacy_table_sheet_map = data.frame(
 )
 save_tab(legacy_table_sheet_map, "02_legacy_table_sheet_map", "009_Previous AI Analyses")
 
+# ---- 11 | Integrate study-level descriptive evidence across all sources ----
+# Original CSVs remain archived and separate. This consolidated view keeps
+# source attribution in the column names and retains differences between tools.
+legacy_table = function(source, file_name) {
+  idx = which(
+    legacy_table_sheet_map$Source_analysis == source &
+      basename(legacy_table_sheet_map$Archived_CSV) == file_name
+  )
+  if (!length(idx)) return(data.frame())
+  LEGACY_TABLES[[legacy_table_sheet_map$Workbook_sheet[idx[1]]]]
+}
+
+claude_overview = legacy_table("Claude", "1a_study_overview.csv")
+claude_modifiers = legacy_table("Claude", "7e_study_level_modifiers.csv")
+gemini_inventory = legacy_table("Gemini", "Step1_Study_Paper_Inventory.csv")
+gemini_metrics = legacy_table("Gemini", "Step2_All_Study_Level_Metrics.csv")
+gemini_outcome_categories = legacy_table("Gemini", "Step1_Outcome_Metric_Categorization.csv")
+
+if (nrow(claude_overview)) {
+  claude_overview = claude_overview[nzchar(claude_overview$Study), , drop = FALSE]
+  names(claude_overview)[names(claude_overview) == "year"] = "Claude_year"
+  names(claude_overview)[names(claude_overview) == "datasets"] = "Claude_dataset_summary"
+  names(claude_overview)[names(claude_overview) == "max_EUS_CDS_n"] = "Claude_max_EUS_CDS_n"
+  names(claude_overview)[names(claude_overview) == "max_ERCP_n"] = "Claude_max_ERCP_n"
+  names(claude_overview)[names(claude_overview) == "outcomes_primary"] = "Claude_primary_outcomes"
+  names(claude_overview)[names(claude_overview) == "outcomes_any_data"] = "Claude_outcomes_with_any_data"
+  names(claude_overview)[names(claude_overview) == "rows_not_reported"] = "Claude_rows_not_reported"
+  names(claude_overview)[names(claude_overview) == "contributes"] = "Claude_analysis_contribution"
+  names(claude_overview)[names(claude_overview) == "Study"] = "Study"
+}
+if (nrow(claude_modifiers)) {
+  names(claude_modifiers)[names(claude_modifiers) == "design"] = "Claude_reported_design"
+  names(claude_modifiers)[names(claude_modifiers) == "rescue_EUS_CDS"] = "Claude_rescue_EUS_CDS"
+  names(claude_modifiers)[names(claude_modifiers) == "complication_window"] = "Claude_complication_window"
+  names(claude_modifiers)[names(claude_modifiers) == "mortality_window"] = "Claude_mortality_window"
+  names(claude_modifiers)[names(claude_modifiers) == "fistula_grade_stated"] = "Claude_fistula_grade_stated"
+}
+if (nrow(gemini_inventory)) {
+  names(gemini_inventory)[names(gemini_inventory) == "Study_Design"] = "Gemini_study_design"
+  names(gemini_inventory)[names(gemini_inventory) == "Stent_Type"] = "Gemini_stent_type"
+  names(gemini_inventory)[names(gemini_inventory) == "Protocol_Status"] = "Gemini_protocol_status"
+  for (nm in c("NODATA", "DESC", "INDIRECT", "POOL", "SENS", "SINGLE", "Total_Extracted_Rows")) {
+    if (nm %in% names(gemini_inventory)) names(gemini_inventory)[names(gemini_inventory) == nm] = paste0("Gemini_", nm)
+  }
+}
+if (nrow(gemini_metrics)) {
+  gemini_metrics = gemini_metrics[nzchar(gemini_metrics$Study), , drop = FALSE]
+  gemini_metric_summary = gemini_metrics %>%
+    dplyr::group_by(Study) %>%
+    dplyr::summarise(
+      Gemini_metric_records = dplyr::n(),
+      Gemini_metric_study_design = collapse_nonblank(Study_Design),
+      Gemini_dataset_labels = collapse_nonblank(Dataset),
+      Gemini_outcome_labels = collapse_nonblank(Outcome),
+      Gemini_data_types = collapse_nonblank(Data_type),
+      Gemini_metric_POOL_rows = sum(Role == "POOL"),
+      Gemini_metric_SENS_rows = sum(Role == "SENS"),
+      Gemini_metric_SINGLE_rows = sum(Role == "SINGLE"),
+      Gemini_metric_DESC_rows = sum(Role == "DESC"),
+      Gemini_metric_INDIRECT_rows = sum(Role == "INDIRECT"),
+      Gemini_metric_NODATA_rows = sum(Role == "NODATA"),
+      .groups = "drop"
+    )
+} else {
+  gemini_metric_summary = data.frame()
+}
+if (nrow(gemini_outcome_categories)) {
+  gemini_outcome_categories = gemini_outcome_categories[
+    nzchar(gemini_outcome_categories$Outcome), , drop = FALSE
+  ]
+  save_tab(gemini_outcome_categories, "10_gemini_outcome_category_descriptives", "009_Previous AI Analyses")
+}
+
+current_study_descriptives = dat %>%
+  dplyr::group_by(Study) %>%
+  dplyr::summarise(
+    Current_year = if (any(!is.na(Study_year))) max(Study_year, na.rm = TRUE) else NA_integer_,
+    Current_study_design = collapse_nonblank(Study_design),
+    Current_dataset_labels = collapse_nonblank(Dataset),
+    Current_extraction_records = dplyr::n(),
+    Current_distinct_outcomes = dplyr::n_distinct(Outcome[nzchar(Outcome)]),
+    Current_POOL_records = sum(Role == "POOL"),
+    Current_SENS_records = sum(Role == "SENS"),
+    Current_SINGLE_records = sum(Role == "SINGLE"),
+    Current_DESC_records = sum(Role == "DESC"),
+    Current_INDIRECT_records = sum(Role == "INDIRECT"),
+    Current_NODATA_records = sum(Role == "NODATA"),
+    Current_EUS_CDS_N_values = collapse_numeric_values(Exp_n_num),
+    Current_ERCP_N_values = collapse_numeric_values(Ctrl_n_num),
+    Current_sample_size_note = paste(
+      "Outcome-level denominators across cohort records;",
+      "not a unique participant count and not summed across datasets."
+    ),
+    .groups = "drop"
+  )
+
+integrated_study_descriptives = current_study_descriptives
+if (nrow(claude_overview)) {
+  integrated_study_descriptives = dplyr::full_join(
+    integrated_study_descriptives, claude_overview, by = "Study"
+  )
+}
+if (nrow(claude_modifiers)) {
+  integrated_study_descriptives = dplyr::full_join(
+    integrated_study_descriptives, claude_modifiers, by = "Study"
+  )
+}
+if (nrow(gemini_inventory)) {
+  integrated_study_descriptives = dplyr::full_join(
+    integrated_study_descriptives, gemini_inventory, by = "Study"
+  )
+}
+if (nrow(gemini_metric_summary)) {
+  integrated_study_descriptives = dplyr::full_join(
+    integrated_study_descriptives, gemini_metric_summary, by = "Study"
+  )
+}
+integrated_study_descriptives = integrated_study_descriptives %>%
+  dplyr::arrange(Current_year, Study)
+
+# Long-form provenance view makes every integrated descriptive value traceable.
+source_column_map = data.frame(
+  Column = c(
+    "Current_year", "Current_study_design", "Current_dataset_labels",
+    "Current_extraction_records", "Current_distinct_outcomes",
+    "Current_POOL_records", "Current_SENS_records", "Current_SINGLE_records",
+    "Current_DESC_records", "Current_INDIRECT_records", "Current_NODATA_records",
+    "Current_EUS_CDS_N_values", "Current_ERCP_N_values",
+    "Claude_year", "Claude_dataset_summary", "Claude_max_EUS_CDS_n",
+    "Claude_max_ERCP_n", "Claude_primary_outcomes", "Claude_outcomes_with_any_data",
+    "Claude_rows_not_reported", "Claude_analysis_contribution",
+    "Claude_reported_design", "Claude_rescue_EUS_CDS",
+    "Claude_complication_window", "Claude_mortality_window", "Claude_fistula_grade_stated",
+    "Gemini_study_design", "Gemini_stent_type", "Gemini_protocol_status",
+    "Gemini_NODATA", "Gemini_DESC", "Gemini_INDIRECT", "Gemini_POOL",
+    "Gemini_SENS", "Gemini_SINGLE", "Gemini_Total_Extracted_Rows",
+    "Gemini_metric_records", "Gemini_metric_study_design", "Gemini_dataset_labels",
+    "Gemini_outcome_labels", "Gemini_data_types", "Gemini_metric_POOL_rows",
+    "Gemini_metric_SENS_rows", "Gemini_metric_SINGLE_rows", "Gemini_metric_DESC_rows",
+    "Gemini_metric_INDIRECT_rows", "Gemini_metric_NODATA_rows"
+  ),
+  Source_analysis = c(
+    rep("Current maindata.csv", 13),
+    rep("Claude analysis", 13),
+    rep("Gemini analysis", 23)
+  ),
+  Source_table = c(
+    rep("maindata.csv", 13),
+    rep("1a_study_overview.csv / 7e_study_level_modifiers.csv", 13),
+    rep("Step1_Study_Paper_Inventory.csv / Step2_All_Study_Level_Metrics.csv", 23)
+  ),
+  stringsAsFactors = FALSE
+)
+study_descriptive_source_values = do.call(rbind, lapply(seq_len(nrow(integrated_study_descriptives)), function(i) {
+  row = integrated_study_descriptives[i, , drop = FALSE]
+  available = intersect(source_column_map$Column, names(row))
+  do.call(rbind, lapply(available, function(column) {
+    value = as.character(row[[column]][1])
+    if (!length(value) || is.na(value) || !nzchar(trimws(value))) return(NULL)
+    meta = source_column_map[source_column_map$Column == column, , drop = FALSE]
+    data.frame(
+      Study = row$Study[1],
+      Source_analysis = meta$Source_analysis[1],
+      Source_table = meta$Source_table[1],
+      Characteristic = column,
+      Value = value,
+      stringsAsFactors = FALSE
+    )
+  }))
+}))
+if (is.null(study_descriptive_source_values)) study_descriptive_source_values = data.frame()
+save_tab(integrated_study_descriptives, "08_integrated_study_descriptives", "002_Study Level Output")
+save_tab(study_descriptive_source_values, "09_study_descriptive_source_values", "009_Previous AI Analyses")
+
+# Descriptive information absent from every provided source remains explicitly missing.
+descriptive_data_availability = data.frame(
+  Characteristic = c(
+    "Study design", "Study-specific cohort labels", "Stent type / platform",
+    "Rescue EUS-CDS proportion", "Complication follow-up window",
+    "Mortality follow-up window", "Fistula grading availability",
+    "Country / geographic region", "Recruitment period", "Mean/median age",
+    "Sex distribution", "BMI / ASA / comorbidity profile", "Neoadjuvant treatment",
+    "Overall follow-up duration"
+  ),
+  Current_extraction = c(
+    "Inferred from study identity", "Captured in Dataset", "Not captured",
+    "Not captured", "Partially captured in outcome comments",
+    "Partially captured", "Partially captured", "Not captured", "Not captured",
+    "Not captured", "Not captured", "Not captured", "Not captured", "Not captured"
+  ),
+  Claude = c(
+    "Reported", "Reported", "Not reported in located study-level descriptive tables",
+    "Reported for three comparative cohorts", "Reported for three comparative cohorts",
+    "Reported for three comparative cohorts", "Reported for three comparative cohorts",
+    rep("Not reported in located descriptive tables", 7)
+  ),
+  Gemini = c(
+    "Reported", "Reported", "Reported in Step1 study inventory",
+    "Not reported in located study-level descriptive tables",
+    "Not reported in located study-level descriptive tables",
+    "Not reported in located study-level descriptive tables",
+    "Not reported in located study-level descriptive tables",
+    rep("Not reported in located descriptive tables", 7)
+  ),
+  Interpretation = c(
+    "Keep all source-specific study-design labels visible; do not infer randomisation from cohort descriptors.",
+    "Keep cohort/dataset labels separate rather than summing matched, unmatched, ITT, as-treated or per-attempt populations.",
+    "Gemini's stent-type field is retained verbatim and should be verified against the papers.",
+    "Claude reports rescue proportions for Fritzsche, Janet and Belfil; source text is retained verbatim.",
+    "Windows are study-level summaries and can differ from endpoint-specific time windows.",
+    "In-hospital, 30-day and 90-day windows are not interchangeable.",
+    "A grade-stated field does not establish grade B/C unless the endpoint label or extraction explicitly gives B/C.",
+    "No country/region field was present in the inspected extraction or descriptive tables.",
+    "No recruitment dates were present in the inspected extraction or descriptive tables.",
+    "No age summaries were present in the inspected extraction or descriptive tables.",
+    "No sex summaries were present in the inspected extraction or descriptive tables.",
+    "No BMI/ASA/comorbidity profile was present in the inspected extraction or descriptive tables.",
+    "No structured neoadjuvant-treatment distribution was present in the inspected extraction or descriptive tables.",
+    "Study-level follow-up duration was not reported consistently; endpoint windows are not a substitute."
+  ),
+  stringsAsFactors = FALSE
+)
+save_tab(descriptive_data_availability, "11_integrated_descriptive_data_availability", "002_Study Level Output")
+
+# ---- 12 | Standardise legacy pooled estimates for side-by-side comparison ----
 parse_ci_bounds = function(x) {
   z = as.character(x)
   hit = regmatches(z, regexec("\\[\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)\\s*,\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)\\s*\\]", z, perl = TRUE))
@@ -2401,7 +2653,7 @@ canonical_legacy_outcome = function(x) {
   z = tolower(clean_text(x))
   z = sub("^harmonized:[[:space:]]*", "", z)
   if (grepl("cr[- ]?popf|postoperative pancreatic fistula.*grade b/c|postoperative pancreatic fistula grade b/c", z)) {
-    return("CR-POPF (ISGPS grade B/C)")
+    return("Clinically significant POPF (ISGPS/ISGPF grade B/C)")
   }
   if (grepl("clavien[- ]?dindo.*iii|major morbidity|major postoperative complication", z)) {
     return("Major morbidity (Clavien-Dindo >= IIIa)")
