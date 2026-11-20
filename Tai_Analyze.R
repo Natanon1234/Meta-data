@@ -10,7 +10,7 @@ packages = c("meta", "metafor", "dplyr", "ggplot2", "openxlsx")
 missing_packages = packages[!vapply(packages, requireNamespace, logical(1), quietly = TRUE)]
 if (length(missing_packages)) {
   if (!auto_install_packages) stop("Install these packages first: ", paste(missing_packages, collapse = ", "))
-  install.packages(missing_packages, repos = "https://cloud.r-project.org")
+  install.packages(missing_packages, repos = c(CRAN = "https://packagemanager.posit.co/cran/latest"))
 }
 if (!all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   stop("Required packages are unavailable: ", paste(missing_packages, collapse = ", "))
