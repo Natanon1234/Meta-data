@@ -2805,12 +2805,21 @@ standardize_legacy_result = function(source_table, source_name, x) {
     )
   }
   if (is_claude) clinical_group = rep("", nrow(x))
+
+  # Canonicalise each legacy endpoint once, then reuse it in the report fields
+  # and comparability notes below.
+  legacy_outcome = as.character(outcome)
+  harmonized_outcome = vapply(legacy_outcome, canonical_legacy_outcome, character(1))
+  definition_scope = vapply(legacy_outcome, legacy_definition_scope, character(1))
+  is_popf = grepl("POPF|pancreatic fistula", harmonized_outcome, ignore.case = TRUE)
+  grade_not_stated = grepl("grade not stated", definition_scope, ignore.case = TRUE)
+
   data.frame(
     Source_analysis = source_name,
     Source_table = table_base,
-    Legacy_outcome = as.character(outcome),
-    Harmonized_outcome = vapply(as.character(outcome), canonical_legacy_outcome, character(1)),
-    Definition_scope = vapply(as.character(outcome), legacy_definition_scope, character(1)),
+    Legacy_outcome = legacy_outcome,
+    Harmonized_outcome = harmonized_outcome,
+    Definition_scope = definition_scope,
     Protocol_category = as.character(protocol),
     Clinical_group = as.character(clinical_group),
     Effect_measure = toupper(as.character(measure)),
@@ -2822,14 +2831,12 @@ standardize_legacy_result = function(source_table, source_name, x) {
     CI_method = ci_method,
     Population_scope = population_scope,
     Reanalysis_note = dplyr::case_when(
-      grepl("POPF|pancreatic fistula", vapply(as.character(outcome), canonical_legacy_outcome, character(1)), ignore.case = TRUE) &
-        source_name == "Gemini" & table_base == "Step4_Primary_Pooled_MetaAnalysis_21_Outcomes.csv" &
+      is_popf & source_name == "Gemini" & table_base == "Step4_Primary_Pooled_MetaAnalysis_21_Outcomes.csv" &
         k >= 3L ~ paste(
           "Not comparable with the current confirmed grade B/C pool: the Gemini k=3 contributor list includes Janet 2023",
           "grade-unspecified pancreatic fistula. Current primary pool uses only the two explicit ISGPS/ISGPF grade B/C records."
         ),
-      grepl("POPF|pancreatic fistula", vapply(as.character(outcome), canonical_legacy_outcome, character(1)), ignore.case = TRUE) &
-        grepl("grade not stated", vapply(as.character(outcome), legacy_definition_scope, character(1)), ignore.case = TRUE) ~
+      is_popf & grade_not_stated ~
           "Not compatible with explicit grade B/C CR-POPF pool.",
       grepl("Harmonized_Combined", table_base, fixed = TRUE) |
         grepl("Indirect RCT|Combined PD Cohorts", population_scope, ignore.case = TRUE) ~
