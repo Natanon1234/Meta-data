@@ -42,6 +42,11 @@ compact_study_label = function(study, dataset = NULL) {
   out = study
   dup = duplicated(study) | duplicated(study, fromLast = TRUE)
   out[dup & nzchar(dataset)] = paste0(study[dup & nzchar(dataset)], " (", dataset[dup & nzchar(dataset)], ")")
+  repeated = duplicated(out) | duplicated(out, fromLast = TRUE)
+  if (any(repeated)) {
+    suffix = ave(seq_along(out), out, FUN = seq_along)
+    out[repeated] = paste0(out[repeated], " ", suffix[repeated])
+  }
   out
 }
 
@@ -400,11 +405,13 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
         ) +
         ggplot2::scale_colour_manual(
           values = c("Study" = col_eus, "Pooled" = col_pool),
-          labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
+          labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"),
+          drop = lane != "INDIVIDUAL_EVIDENCE"
         ) +
         ggplot2::scale_shape_manual(
           values = c("Study" = 15, "Pooled" = 18),
-          labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
+          labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"),
+          drop = lane != "INDIVIDUAL_EVIDENCE"
         ) +
         ggplot2::facet_wrap(
           ~Outcome_section,
@@ -419,7 +426,14 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
             paste(domain, "outcomes", ifelse(lane == "POOL", "", paste0("— ", tolower(lane), " analysis")))
           },
           x = forest_axis_label(measure), y = NULL, colour = NULL, shape = NULL,
-          caption = paste(forest_direction_caption(measure, composite = TRUE), forest_ci_caption)
+          caption = paste(
+            forest_direction_caption(measure, composite = TRUE),
+            if (lane == "INDIVIDUAL_EVIDENCE") {
+              "Squares = study estimates; dashed line = no effect."
+            } else {
+              forest_ci_caption
+            }
+          )
         ) +
         theme_pub(8.5) +
         ggplot2::theme(
