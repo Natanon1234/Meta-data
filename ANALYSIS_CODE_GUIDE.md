@@ -17,7 +17,8 @@
 | 11 | Protocol-primary, sensitivity, exploratory and broadened POPF lanes |
 | 12–13 | Outcome-specific and combined clinical-domain forest plots |
 | 14–15 | Additional analyses, protocol templates and narrative evidence |
-| 16 | Claude/Gemini import, crosswalks, standardized results and workbook export |
+| 16–19 | Historical Claude/Gemini import, descriptive integration, provenance crosswalks and standardized legacy comparisons |
+| 20 | Master workbook assembly and final export |
 
 ## Pooling design
 
@@ -51,7 +52,11 @@ Arm denominators shown in descriptive summaries are outcome-level values or maxi
 - `008_Protocol Audit`: record-level eligibility, pooling trace, harmonization crosswalk and protocol templates.
 - `009_Previous AI Analyses`: verbatim Claude/Gemini archives and standardized legacy/current comparisons.
 
-The master workbook `all_tables.xlsx` contains current tables plus separately named Claude/Gemini source tables. Every forest plot marks individual study effects with squares and pooled estimates with filled diamonds spanning the pooled 95% CI.
+The master workbook `all_tables.xlsx` contains current tables plus separately named Claude/Gemini source tables. Forest plots use short titles, compact lane labels and concise axes. Definition/design strata appear once as panel headers, not repeatedly beside every study. Individual studies use squares; pooled estimates use filled diamonds spanning the pooled 95% CI. Funnel and coverage plots omit explanatory captions when the displayed axes and legend already provide the needed context.
+
+## Code simplification and figure conventions
+
+The legacy CSV loader caches each file so descriptive summaries and workbook sheets reuse the same import. Legacy outcome names and definition scopes are canonicalized once per result row. A shared forest-diamond helper and shared axis-label function keep individual and composite forest plots consistent. Repeated subtitles and captions have been removed; clinical caveats remain in the methods notes and audit tables.
 
 ## Reproducibility and checks
 
