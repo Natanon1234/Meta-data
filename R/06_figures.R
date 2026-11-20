@@ -484,7 +484,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
         ggplot2::scale_colour_manual(
           values = c("Study" = col_eus, "Pooled" = col_pool),
           labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"),
-          drop = lane != "INDIVIDUAL_EVIDENCE"
+          drop = TRUE
         ) +
         ggplot2::scale_shape_manual(
           values = c("Study" = 15, "Pooled" = 18),
@@ -518,7 +518,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
           axis.text.y = ggplot2::element_text(size = 7.0),
           strip.text = ggplot2::element_text(hjust = 0, face = "bold", size = 8.5),
           panel.spacing = grid::unit(0.9, "lines"),
-          legend.position = "bottom"
+          legend.position = if (lane == "INDIVIDUAL_EVIDENCE") "none" else "bottom"
         )
       if (measure %in% c("RR", "HR")) p = p + ggplot2::scale_x_log10()
 
@@ -1001,9 +1001,9 @@ dataset_plot_data = dataset_characteristics %>%
   )
 dataset_n_long = dplyr::bind_rows(
   dataset_plot_data %>%
-    dplyr::transmute(Dataset_label, Study, Dataset_class_short, Arm = "EUS-CDS", N = EUS_CDS_N_max),
+    dplyr::transmute(Dataset_label, Study, Arm = "EUS-CDS", N = EUS_CDS_N_max),
   dataset_plot_data %>%
-    dplyr::transmute(Dataset_label, Study, Dataset_class_short, Arm = "ERCP", N = ERCP_N_max)
+    dplyr::transmute(Dataset_label, Study, Arm = "ERCP", N = ERCP_N_max)
 ) %>% dplyr::filter(is.finite(N), N > 0)
 dataset_n_levels = rev(dataset_plot_data$Dataset_label[
   dataset_plot_data$Dataset_label %in% unique(as.character(dataset_n_long$Dataset_label))
