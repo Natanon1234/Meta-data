@@ -144,7 +144,7 @@ and
 
 The gate checks the key scientific invariants, the independent REML/Hartung-Knapp cross-check, publication figure exports, workbook creation, legacy-source exclusion and analysis version.
 
-A hard technical failure stops the run. Technical validation is reported separately from publication readiness. The run flags incomplete two-reviewer risk-of-bias assessments, incomplete GRADE judgements, and assumed continuous-outcome denominators in `98_publication_readiness_status.csv`; these must be resolved before manuscript submission. The GRADE and RoB sheets in the master workbook mirror the audit templates. A technical pipeline PASS does not mean the review is publication-ready.
+A hard technical failure stops the run. Technical validation is reported separately from publication readiness. The run flags incomplete two-reviewer risk-of-bias assessments, incomplete GRADE judgements, assumed continuous-outcome denominators, and the Fritzsche R0 denominators inferred from rounded percentages in `98_publication_readiness_status.csv`; these must be resolved before manuscript submission. The GRADE and RoB sheets in the master workbook mirror the audit templates. A technical pipeline PASS does not mean the review is publication-ready.
 
 ## Latest protocol-focused analysis update (20 November 2026)
 
