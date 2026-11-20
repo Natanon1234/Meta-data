@@ -1061,7 +1061,7 @@ exploratory_sens_data = exploratory_rows[exploratory_rows$Role == "SENS", , drop
 # The mixed definition is disclosed in the label and must not be described as
 # the strict clinically significant (grade B/C) endpoint.
 broad_popf_data = effect_rows[
-  grepl("pancreatic fistula|cr[- ]?popf", tolower(paste(effect_rows$Outcome_source,
+  grepl("pancreatic fistula|cr[- ]?popf|popf", tolower(paste(effect_rows$Outcome_source,
       effect_rows$Outcome)), perl = TRUE) &
     effect_rows$Role == "POOL" &
     effect_rows$Protocol_category == "Main" &
@@ -1123,7 +1123,7 @@ pooling_audit_data = dat
 pooling_audit_data$Broad_POPF_sensitivity_candidate = broad_popf_record_match
 pooling_audit_data$Broad_POPF_sensitivity_definition = ifelse(
   broad_popf_record_match,
-  "Reported POPF; mixed grading certainty (not strict B/C)",
+  paste("Reported POPF; source definition:", dat$Definition_label),
   ""
 )
 pooling_record_audit = pooling_audit_data %>%
