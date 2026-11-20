@@ -353,7 +353,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
       if (measure %in% c("RR", "HR")) p = p + ggplot2::scale_x_log10()
 
       n_sections = dplyr::n_distinct(plot_data$Outcome_section)
-      n_rows_per_col = ceiling(n_sections / 2),
+      n_rows_per_col = ceiling(n_sections / 2)
       height = min(20, max(6.5, 2.6 + 0.62 * n_rows_per_col + 0.32 * nrow(plot_data)))
       filename = paste(lane, measure, safe_name(domain), "combined", sep = "_")
       save_plot(p, filename, "004_Pooled Plot", width = 12.5, height = height)
