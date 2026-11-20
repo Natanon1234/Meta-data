@@ -442,8 +442,9 @@ save_tab(parse_audit, "03_numeric_parse_audit")
 eligibility_audit = dat[, c(
   "ES_number", "Study", "Study_year", "Study_design", "Outcome_source", "Outcome",
   "Protocol_category", "Domain", "Classification", grade_column, "Definition_label",
-  "Definition_signature", "Data_type", "Dataset", "Dataset_class", "Statistic", "Role",
-  "Derived", "Derived_flag", "Comparability_caution", "Binary_valid", "Binary_informative",
+  "Definition_signature", "Protocol_primary_outcome", "Data_type", "Dataset", "Dataset_class", "Statistic", "Role",
+  "Derived", "Derived_flag", "Median_conversion_flag", "Median_conversion_method", "Median_conversion_status",
+  "Comparability_caution", "Binary_valid", "Binary_informative",
   "Continuous_valid", "HR_valid", "Numeric_meta_eligible", "Mortality_window",
   "Mortality_window_eligible", "Protocol_meta_eligible", "Meta_exclusion_reason",
   "Exp_value", "Exp_n", "Ctrl_value", "Ctrl_n", "Comments"
@@ -1157,7 +1158,23 @@ narrative_evidence$Ctrl_event_pct = ifelse(
     parse_num(narrative_evidence$Ctrl_n) > 0,
   100 * parse_num(narrative_evidence$Ctrl_value) / parse_num(narrative_evidence$Ctrl_n), NA_real_
 )
+narrative_evidence$Exp_analysis_mean_used = dat$Exp_analysis_value_num[narrative_rows]
+narrative_evidence$Exp_analysis_SD_used = dat$Exp_analysis_SD_num[narrative_rows]
+narrative_evidence$Ctrl_analysis_mean_used = dat$Ctrl_analysis_value_num[narrative_rows]
+narrative_evidence$Ctrl_analysis_SD_used = dat$Ctrl_analysis_SD_num[narrative_rows]
 save_tab(narrative_evidence, "01_study_level_narrative_evidence", "007_Additional")
+
+median_conversion_audit = dat[dat$Median_conversion_flag, c(
+  "ES_number", "Study", "Outcome_source", "Statistic",
+  "Exp_value", "Exp_disp", "Exp_n", "Ctrl_value", "Ctrl_disp", "Ctrl_n",
+  "Exp_analysis_value", "Exp_analysis_SD", "Ctrl_analysis_value", "Ctrl_analysis_SD",
+  "Exp_analysis_value_source_num", "Exp_analysis_SD_source_num",
+  "Ctrl_analysis_value_source_num", "Ctrl_analysis_SD_source_num",
+  "Exp_analysis_value_num", "Exp_analysis_SD_num",
+  "Ctrl_analysis_value_num", "Ctrl_analysis_SD_num",
+  "Median_conversion_method", "Median_conversion_status"
+), drop = FALSE]
+save_tab(median_conversion_audit, "03_median_conversion_review", "008_Protocol Audit")
 
 narrative_inventory = dat %>%
   dplyr::filter(Role %in% c("POOL", "SENS", "SINGLE", "DESC", "INDIRECT")) %>%
@@ -1201,6 +1218,20 @@ study_eligibility_template = data.frame(
   stringsAsFactors = FALSE
 )
 save_tab(study_eligibility_template, "03_study_eligibility_review_template", "008_Protocol Audit")
+
+author_contact_template = data.frame(
+  Study = sort(unique(dat$Study)),
+  Missing_data_or_clarification = "",
+  Relevant_ES_numbers = "",
+  Corresponding_author_or_contact = "",
+  Date_contacted = "",
+  Response_received = "",
+  Response_summary = "",
+  Follow_up_required = "",
+  Resolved_by_reviewer = "",
+  stringsAsFactors = FALSE
+)
+save_tab(author_contact_template, "10_author_contact_missing_data_log", "008_Protocol Audit")
 
 prisma_stages = c(
   "Records identified from databases", "Records identified from other sources",
@@ -1261,6 +1292,7 @@ grade_template = grade_base
 grade_template$Independent_studies = NA_integer_
 grade_template$n_EUS_CDS = NA_real_
 grade_template$n_ERCP = NA_real_
+grade_template$Effect_measure = ""
 grade_template$Pooled_effect = ""
 grade_template$Risk_of_bias = "Not assessed"
 grade_template$Inconsistency = "Not assessed"
@@ -1284,6 +1316,7 @@ if (nrow(primary_summary)) {
       grade_template$Independent_studies[i] = m$k_studies[1]
       grade_template$n_EUS_CDS[i] = m$n_EUS_CDS[1]
       grade_template$n_ERCP[i] = m$n_ERCP[1]
+      grade_template$Effect_measure[i] = m$Effect_measure[1]
       grade_template$Pooled_effect[i] = fmt_ci(m$Random_effect_estimate[1], m$CI95_low[1], m$CI95_high[1])
     }
   }
@@ -1363,7 +1396,7 @@ sensitivity_feasibility = data.frame(
 save_tab(sensitivity_feasibility, "09_sensitivity_analysis_feasibility", "008_Protocol Audit")
 
 # ---- Export ------------------------------------------------------------------
-section("STEP 6  Export and run summary")
+section("STEP 7  Export and run summary")
 
 if (length(exclusion_log)) {
   exclusion_df = do.call(rbind, exclusion_log)
@@ -1420,10 +1453,10 @@ protocol_notes = c(
   "Hazard ratios are reconstructed from the supplied HR confidence limits where available. The current extraction contains single-study survival evidence and does not support pooled time-to-event synthesis.",
   "DerSimonian-Laird is reported as a secondary estimator. A metafor REML/Hartung-Knapp cross-check is exported for pooled groups. Harbord and Peters tests accompany Egger for binary outcomes only when at least 10 studies contribute; trim-and-fill is applied only after a flagged asymmetry test.",
   "Prediction intervals are reported only when at least three independent studies contribute. Funnel plots and Egger tests are performed only when at least 10 independent studies contribute.",
-  "Each outcome has its own forest figure. Panels separate endpoint definitions, study-design strata and protocol categories; POOL and SENS figures are separate.",
+  "Each outcome has its own forest figure. Panels separate endpoint definitions, study-design strata and protocol categories; protocol POOL/SENS and exploratory figures are kept in separate lanes.",
   "Exploratory outcomes outside the amended protocol are analyzed in separate EXPLORATORY_POOL and EXPLORATORY_SENS lanes and never enter the protocol primary summary. The extraction lacks device subtype, initial EUS indication, neoadjuvant-treatment, and geographic fields; these subgroup analyses are not inferred.",
   "The dataset contains overlapping cohort structures and derived/caveated values. Review dataset comparability, eligibility, mortality-window, and strict-sensitivity tables before interpreting pooled estimates.",
-  "Risk-of-bias, study-eligibility, PRISMA, and GRADE templates are exported for independent reviewer completion; no reviewer judgements or certainty ratings are inferred from the outcome CSV.",
+  "Risk-of-bias, study-eligibility, PRISMA, GRADE, and missing-data author-contact templates are exported for independent reviewer completion; no reviewer judgements or certainty ratings are inferred from the outcome CSV.",
   "The current extraction does not contain adjusted ORs/effect estimates or the clinical covariates needed for the planned device, neoadjuvant, indication, and region subgroup analyses."
 )
 writeLines(protocol_notes, file.path(output_path, "008_Protocol Audit", "methods_and_interpretation_notes.txt"), useBytes = TRUE)
