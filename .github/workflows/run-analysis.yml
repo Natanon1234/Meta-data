@@ -84,6 +84,11 @@ jobs:
             "06_dataset_descriptive_characte",
             "12_characteristic_data_availabil",
             "01_legacy_analysis_inventory",
+            "02_source_record_pooling_audit",
+            "02_legacy_table_sheet_map",
+            "03_legacy_results_standardized",
+            "07_outcome_harmonization_crosswalk",
+            "15_harmonized_outcome_results_all_lanes",
             "12_data_validation_checks",
             "13_run_summary"
           ), 1, 31)
@@ -126,6 +131,80 @@ jobs:
             stop("A required legacy workbook or Gemini pooled-results table was not preserved.")
           }
 
+          legacy_table_map <- read.csv(
+            file.path(legacy_dir, "02_legacy_table_sheet_map.csv"),
+            stringsAsFactors = FALSE
+          )
+          if (!nrow(legacy_table_map) ||
+              !all(c("Claude", "Gemini") %in% legacy_table_map$Source_analysis) ||
+              any(!legacy_table_map$Workbook_sheet %in% sheets)) {
+            stop("Claude/Gemini CSV tables were not all copied into the master workbook.")
+          }
+          legacy_results <- read.csv(
+            file.path(legacy_dir, "03_legacy_results_standardized.csv"),
+            stringsAsFactors = FALSE, check.names = FALSE
+          )
+          required_legacy_fields <- c(
+            "Source_analysis", "Legacy_outcome", "Harmonized_outcome",
+            "Effect_measure", "k_studies", "Effect_estimate", "CI95_low",
+            "CI95_high", "CI_method", "Reanalysis_note"
+          )
+          if (!nrow(legacy_results) ||
+              !all(required_legacy_fields %in% names(legacy_results)) ||
+              !all(c("Claude", "Gemini") %in% legacy_results$Source_analysis)) {
+            stop("Legacy pooled outcomes were not standardized into a common result schema.")
+          }
+          gemini_popf <- legacy_results[
+            legacy_results$Source_analysis == "Gemini" &
+              legacy_results$Source_table == "Step4_Primary_Pooled_MetaAnalysis_21_Outcomes.csv" &
+              legacy_results$Harmonized_outcome == "CR-POPF (ISGPS grade B/C)",
+            , drop = FALSE
+          ]
+          if (nrow(gemini_popf) &&
+              any(gemini_popf$k_studies >= 3L &
+                    !grepl("grade-unspecified pancreatic fistula", gemini_popf$Reanalysis_note, ignore.case = TRUE))) {
+            stop("Gemini's legacy CR-POPF k=3 result is missing the grade-unspecified contributor warning.")
+          }
+
+          pool_audit <- read.csv(
+            file.path(out, "008_Protocol Audit", "02_source_record_pooling_audit.csv"),
+            stringsAsFactors = FALSE, check.names = FALSE
+          )
+          if (nrow(pool_audit) != 122L || anyDuplicated(pool_audit$ES_number)) {
+            stop("Source-record pooling audit is incomplete or contains duplicate extraction IDs.")
+          }
+          required_pool_fields <- c(
+            "ES_number", "Study", "Outcome_source", "Outcome", "Definition_label",
+            "Study_design", "Role", "Pooling_lane", "Pooling_reason",
+            "Outcome_harmonization_rule", "Outcome_definition_scope", "Pool_compatibility_key"
+          )
+          if (!all(required_pool_fields %in% names(pool_audit))) {
+            stop("Source-record pooling audit is missing required provenance fields.")
+          }
+          janet_fistula <- pool_audit[
+            pool_audit$Study == "Janet 2023" &
+              grepl("pancreatic fistula", pool_audit$Outcome_source, ignore.case = TRUE),
+            , drop = FALSE
+          ]
+          if (nrow(janet_fistula) &&
+              any(janet_fistula$Outcome == "CR-POPF (ISGPS grade B/C)")) {
+            stop("Grade-unspecified Janet 2023 pancreatic fistula was incorrectly merged into the CR-POPF B/C pool.")
+          }
+          popf_input <- pool_audit[
+            pool_audit$Role == "POOL" &
+              pool_audit$Outcome == "CR-POPF (ISGPS grade B/C)",
+            , drop = FALSE
+          ]
+          if (nrow(popf_input) != 2L ||
+              any(popf_input$Outcome_definition_scope != "Confirmed ISGPS/ISGPF grade B/C")) {
+            stop("Current CR-POPF primary pool must contain only the two confirmed grade B/C source records.")
+          }
+          harmonization_audit <- read.csv(
+            file.path(out, "002_Study Level Output", "07_outcome_harmonization_crosswalk.csv"),
+            stringsAsFactors = FALSE
+          )
+          if (!nrow(harmonization_audit)) stop("Outcome harmonization crosswalk is empty.")
+
           primary <- openxlsx::read.xlsx(xlsx, sheet = "03_primary_POOL_results")
           if (!nrow(primary)) stop("No primary pooled models were produced.")
           if (any(grepl("Exploratory", primary$Protocol_category, ignore.case = TRUE))) {
@@ -133,7 +212,11 @@ jobs:
           }
           popf <- primary[primary$Outcome == "CR-POPF (ISGPS grade B/C)", , drop = FALSE]
           morbidity <- primary[primary$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)", , drop = FALSE]
-          if (nrow(popf) != 1L || popf$k_studies[1] != 2L) stop("CR-POPF primary pool did not contain exactly two studies.")
+          if (nrow(popf) != 1L || popf$k_studies[1] != 2L ||
+              popf$n_EUS_CDS[1] != 74 || popf$n_ERCP[1] != 204 ||
+              popf$events_EUS_CDS[1] != 14 || popf$events_ERCP[1] != 46) {
+            stop("CR-POPF grade B/C pool does not match the two compatible source cohorts.")
+          }
           if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 2L) stop("Major morbidity primary pool did not contain exactly two studies.")
           if (any(primary$Outcome == "Postoperative mortality")) stop("Single-study 90-day mortality was incorrectly pooled.")
 
@@ -160,6 +243,18 @@ jobs:
           if (!any(grepl("POOL_RR_Postoperative_combined\\.png$", composite_png))) {
             stop("Combined postoperative RR figure is missing.")
           }
+          plot_index <- read.csv(
+            file.path(out, "006_Summary", "14_figure_index.csv"),
+            stringsAsFactors = FALSE, check.names = FALSE
+          )
+          pooled_composite <- plot_index[
+            grepl("004_Pooled Plot", plot_index$Figure_PNG, fixed = TRUE) &
+              plot_index$Pooled_estimates > 0,
+            , drop = FALSE
+          ]
+          if (!nrow(pooled_composite)) {
+            stop("Composite forest charts do not contain any pooled summaries/diamonds.")
+          }
 
           for (f in png_files) {
             img <- png::readPNG(f, native = FALSE)
@@ -177,6 +272,10 @@ jobs:
             paste0("Dataset descriptive-characteristic rows: ", nrow(descriptive)),
             paste0("Domain composite figures validated: ", length(composite_png)),
             paste0("Claude/Gemini legacy files archived: ", sum(legacy_manifest$Files_archived_including_script)),
+            paste0("Claude/Gemini CSV tables copied into workbook: ", nrow(legacy_table_map)),
+            paste0("Legacy pooled result rows standardized: ", nrow(legacy_results)),
+            paste0("Source records reconciled in pooling audit: ", nrow(pool_audit)),
+            paste0("Outcome compatibility groups documented: ", nrow(harmonization_audit)),
             paste0("Primary pooled models: ", nrow(primary)),
             paste0("CR-POPF studies: ", popf$k_studies[1]),
             paste0("Major morbidity studies: ", morbidity$k_studies[1]),
