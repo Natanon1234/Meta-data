@@ -379,8 +379,9 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
       x = domain_rows[domain_rows$Analysis_measure == measure, , drop = FALSE]
       if (!nrow(x)) next
 
+      x$Outcome_section = compact_outcome_panel(x)
       study_plot = data.frame(
-        Outcome_section = compact_outcome_panel(x),
+        Outcome_section = x$Outcome_section,
         Study_label = compact_study_label(x$Study, x$Dataset_class),
         Estimate = x$Estimate,
         CI_low = x$CI95_low_calc,
