@@ -1,6 +1,12 @@
 name: Actions runner smoke test
 
-on:
+"on":
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/actions-smoke-test.yml"
   pull_request:
     branches:
       - main
