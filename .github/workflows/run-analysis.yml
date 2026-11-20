@@ -96,6 +96,7 @@ jobs:
             "03_gemini_study_inventory",
             "04_gemini_outcome_metrics_profile",
             "05_integrated_study_descriptives",
+            "09_study_descriptive_source_values",
             "12_data_validation_checks",
             "13_run_summary"
           ), 1, 31)
@@ -199,7 +200,7 @@ jobs:
           gemini_popf <- legacy_results[
             legacy_results$Source_analysis == "Gemini" &
               legacy_results$Source_table == "Step4_Primary_Pooled_MetaAnalysis_21_Outcomes.csv" &
-              legacy_results$Harmonized_outcome == "CR-POPF (ISGPS grade B/C)",
+              legacy_results$Harmonized_outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
             , drop = FALSE
           ]
           if (nrow(gemini_popf) &&
@@ -229,12 +230,12 @@ jobs:
             , drop = FALSE
           ]
           if (nrow(janet_fistula) &&
-              any(janet_fistula$Outcome == "CR-POPF (ISGPS grade B/C)")) {
+              any(janet_fistula$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)")) {
             stop("Grade-unspecified Janet 2023 pancreatic fistula was incorrectly merged into the CR-POPF B/C pool.")
           }
           popf_input <- pool_audit[
             pool_audit$Role == "POOL" &
-              pool_audit$Outcome == "CR-POPF (ISGPS grade B/C)",
+              pool_audit$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
             , drop = FALSE
           ]
           if (nrow(popf_input) != 2L ||
@@ -253,20 +254,42 @@ jobs:
           )
           pooled_dge <- model_all[
             model_all$Analysis_set == "POOL" &
-              model_all$Outcome == "Delayed gastric emptying grade B/C",
+              model_all$Outcome == "Clinically significant delayed gastric emptying (ISGPS grade B/C)",
             , drop = FALSE
           ]
           pooled_pph <- model_all[
             model_all$Analysis_set == "POOL" &
-              model_all$Outcome == "Post-pancreatectomy haemorrhage grade B/C",
+              model_all$Outcome == "Clinically significant post-pancreatectomy haemorrhage (ISGPS grade B/C)",
+            , drop = FALSE
+          ]
+          pooled_bile_leak <- model_all[
+            model_all$Analysis_set == "POOL" &
+              model_all$Outcome == "Bile leak, clinically significant (ISGLS grade B/C)",
+            , drop = FALSE
+          ]
+          pooled_reoperation <- model_all[
+            model_all$Analysis_set == "POOL" &
+              model_all$Outcome == "Reoperation / revision surgery",
             , drop = FALSE
           ]
           if (nrow(pooled_dge) != 1L || pooled_dge$k_studies[1] != 2L ||
-              nrow(pooled_pph) != 1L || pooled_pph$k_studies[1] != 2L) {
-            stop("Compatible explicit grade-B/C postoperative outcomes were not pooled across both available studies.")
+              nrow(pooled_pph) != 1L || pooled_pph$k_studies[1] != 2L ||
+              nrow(pooled_bile_leak) != 1L || pooled_bile_leak$k_studies[1] != 2L ||
+              nrow(pooled_reoperation) != 1L || pooled_reoperation$k_studies[1] != 2L) {
+            stop("Clinically compatible B/C or reoperation endpoints were not pooled across the two available studies.")
           }
           if (!any(harmonization_audit$Outcome_definition_scope == "ISGPS grade B/C")) {
             stop("Explicit ISGPS grade-B/C endpoint definition is absent from harmonization crosswalk.")
+          }
+
+          broad_complications <- model_all[
+            model_all$Analysis_set == "POOL" &
+              model_all$Outcome == "Any postoperative complication",
+            , drop = FALSE
+          ]
+          if (nrow(broad_complications) > 1L &&
+              any(broad_complications$k_studies > 1L)) {
+            stop("Any-postoperative-complication data with differing follow-up windows have been pooled together.")
           }
           broad_popf_audit <- pool_audit[
             pool_audit$Broad_POPF_sensitivity_candidate %in% TRUE,
@@ -284,7 +307,7 @@ jobs:
           if (any(grepl("Exploratory", primary$Protocol_category, ignore.case = TRUE))) {
             stop("Exploratory outcomes leaked into the protocol primary model table.")
           }
-          popf <- primary[primary$Outcome == "CR-POPF (ISGPS grade B/C)", , drop = FALSE]
+          popf <- primary[primary$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)", , drop = FALSE]
           morbidity <- primary[primary$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)", , drop = FALSE]
           if (nrow(popf) != 1L || popf$k_studies[1] != 2L ||
               popf$n_EUS_CDS[1] != 74 || popf$n_ERCP[1] != 204 ||
@@ -372,7 +395,7 @@ jobs:
             paste0("Compatible delayed gastric emptying B/C studies pooled: ", pooled_dge$k_studies[1]),
             paste0("Compatible post-pancreatectomy haemorrhage B/C studies pooled: ", pooled_pph$k_studies[1]),
             paste0("Primary pooled models: ", nrow(primary)),
-            paste0("CR-POPF studies: ", popf$k_studies[1]),
+            paste0("Strict clinically significant POPF studies: ", popf$k_studies[1]),
             paste0("Major morbidity studies: ", morbidity$k_studies[1]),
             paste0("Median audit rows with Wan-derived estimates: ", sum(converted, na.rm = TRUE), "/", nrow(median_audit)),
             paste0("Median audit rows retaining extracted analysis mean/SDs: ", sum(source_retained, na.rm = TRUE), "/", nrow(median_audit)),
