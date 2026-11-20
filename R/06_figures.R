@@ -39,6 +39,14 @@ compact_study_label = function(study, dataset = NULL) {
   study = as.character(study)
   dataset = as.character(dataset)
   dataset[is.na(dataset)] = ""
+  dataset_short = dataset
+  dataset_short[grepl("propensity-score matched", dataset, ignore.case = TRUE)] = "PSM"
+  dataset_short[grepl("intention-to-treat", dataset, ignore.case = TRUE)] = "ITT"
+  dataset_short[grepl("other / unclear", dataset, ignore.case = TRUE)] = "cohort"
+  dataset_short[grepl("as-treated", dataset, ignore.case = TRUE)] = "as-treated"
+  dataset_short[grepl("unmatched", dataset, ignore.case = TRUE)] = "unmatched"
+  dataset_short[grepl("per attempt", dataset, ignore.case = TRUE)] = "per attempt"
+  dataset = dataset_short
   out = study
   dup = duplicated(study) | duplicated(study, fromLast = TRUE)
   out[dup & nzchar(dataset)] = paste0(study[dup & nzchar(dataset)], " (", dataset[dup & nzchar(dataset)], ")")
@@ -952,17 +960,24 @@ plot_index[[length(plot_index) + 1L]] = data.frame(
 dataset_plot_data = dataset_characteristics %>%
   dplyr::mutate(
     Dataset_class = ifelse(is.na(Dataset_class) | !nzchar(Dataset_class), "Other/unclear", Dataset_class),
-    Dataset_class_short = dplyr::recode(
-      Dataset_class,
-      "Intention-to-treat" = "ITT",
-      "Propensity-score matched" = "PSM",
-      "Other / unclear" = "Other cohort",
-      "As-treated" = "As-treated",
-      "Unmatched" = "Unmatched",
-      "Per attempt" = "Per-attempt",
-      .default = Dataset_class
+    Dataset_short = dplyr::case_when(
+      grepl("whole randomized cohort", Dataset, ignore.case = TRUE) ~ "Whole RCT (ITT)",
+      grepl("PD subgroup by randomized arm", Dataset, ignore.case = TRUE) ~ "PD subgroup by arm",
+      grepl("^PD subgroup$", trimws(Dataset), ignore.case = TRUE) ~ "PD subgroup",
+      grepl("ITT and as-treated", Dataset, ignore.case = TRUE) ~ "ITT / as-treated",
+      grepl("ITT: first-intent", Dataset, ignore.case = TRUE) ~ "ITT (PD-only)",
+      grepl("PSM.*PDAC", Dataset, ignore.case = TRUE) ~ "Matched PDAC",
+      grepl("unmatched", Dataset, ignore.case = TRUE) ~ "Unmatched PD-only",
+      grepl("PSM|matched", Dataset, ignore.case = TRUE) ~ "Matched PD-only",
+      grepl("as-treated", Dataset, ignore.case = TRUE) ~ "As-treated PD-only",
+      grepl("per attempt", Dataset, ignore.case = TRUE) ~ "Per attempt",
+      grepl("mixed EUS-BD", Dataset, ignore.case = TRUE) ~ "Mixed EUS-BD",
+      grepl("EUS-CDS arm only", Dataset, ignore.case = TRUE) ~ "EUS-CDS only",
+      grepl("all-comer", Dataset, ignore.case = TRUE) ~ "All-comer RCT",
+      grepl("^all$", trimws(Dataset), ignore.case = TRUE) ~ "All cohort",
+      TRUE ~ "Other cohort"
     ),
-    Dataset_label = paste0(Study, " — ", Dataset_class_short, " ", ave(seq_along(Study), Study, FUN = seq_along)),
+    Dataset_label = paste0(Study, " — ", Dataset_short),
     EUS_CDS_N_max = as.numeric(EUS_CDS_N_max),
     ERCP_N_max = as.numeric(ERCP_N_max)
   )
@@ -987,9 +1002,9 @@ p_dataset_n = ggplot2::ggplot(
   ) +
   ggplot2::scale_colour_manual(values = c("EUS-CDS" = col_eus, "ERCP" = col_pool)) +
   ggplot2::labs(
-    title = "Maximum reported arm denominator by dataset",
+    title = "Reported arm sizes by cohort",
     x = "Participants (log scale)", y = NULL, colour = NULL, shape = NULL,
-    caption = "Largest outcome-level denominator per arm; overlapping cohorts are not summed."
+    caption = "Largest outcome-level N per arm; overlapping cohorts are not summed."
   ) +
   theme_pub(8.5) +
   ggplot2::theme(axis.text.y = ggplot2::element_text(size = 7.2))
