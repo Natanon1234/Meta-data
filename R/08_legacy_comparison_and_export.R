@@ -77,7 +77,7 @@ gemini_outcome_categories = legacy_table("Gemini", "Step1_Outcome_Metric_Categor
 if (nrow(claude_overview)) {
   claude_overview = claude_overview[nzchar(claude_overview$Study), , drop = FALSE]
   names(claude_overview)[names(claude_overview) == "year"] = "Claude_year"
-  names(claude_overview)[names(claude_overview) == "datasets"] = "Claude_dataset_summary"
+  names(claude_overview)[names(claude_overview) == "datasets"] = "Claude_dataset_descriptions"
   names(claude_overview)[names(claude_overview) == "max_EUS_CDS_n"] = "Claude_max_EUS_CDS_n"
   names(claude_overview)[names(claude_overview) == "max_ERCP_n"] = "Claude_max_ERCP_n"
   names(claude_overview)[names(claude_overview) == "outcomes_primary"] = "Claude_primary_outcomes"
@@ -99,6 +99,9 @@ if (nrow(gemini_inventory)) {
   names(gemini_inventory)[names(gemini_inventory) == "Protocol_Status"] = "Gemini_protocol_status"
   for (nm in c("NODATA", "DESC", "INDIRECT", "POOL", "SENS", "SINGLE", "Total_Extracted_Rows")) {
     if (nm %in% names(gemini_inventory)) names(gemini_inventory)[names(gemini_inventory) == nm] = paste0("Gemini_", nm)
+  }
+  if ("Gemini_Total_Extracted_Rows" %in% names(gemini_inventory)) {
+    names(gemini_inventory)[names(gemini_inventory) == "Gemini_Total_Extracted_Rows"] = "Gemini_total_extracted_rows"
   }
 }
 if (nrow(gemini_metrics)) {
@@ -175,6 +178,21 @@ if (nrow(gemini_metric_summary)) {
 }
 integrated_study_descriptives = integrated_study_descriptives %>%
   dplyr::arrange(Current_year, Study)
+
+coverage_columns = names(integrated_study_descriptives)
+coverage_source = vapply(seq_len(nrow(integrated_study_descriptives)), function(i) {
+  present = vapply(coverage_columns, function(column) {
+    value = integrated_study_descriptives[[column]][i]
+    length(value) == 1L && !is.na(value) && nzchar(trimws(as.character(value)))
+  }, logical(1))
+  sources = c(
+    if (any(present & grepl("^Current_", coverage_columns))) "Current maindata" else NULL,
+    if (any(present & grepl("^Claude_", coverage_columns))) "Claude" else NULL,
+    if (any(present & grepl("^Gemini_", coverage_columns))) "Gemini" else NULL
+  )
+  paste(sources, collapse = "; ")
+}, character(1))
+integrated_study_descriptives$Descriptive_source_coverage = coverage_source
 
 # Stable source-profile sheets are retained in the master workbook for the
 # current/legacy comparison audit and are also used by CI to verify that all
