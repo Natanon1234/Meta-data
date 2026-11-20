@@ -2217,7 +2217,25 @@ standardize_legacy_result = function(source_table, source_name, x) {
     ci = parse_ci_bounds(x$modHK_CI)
     lo = ci$CI95_low; hi = ci$CI95_high
     k = suppressWarnings(as.integer(x$k))
-    studies = if ("model" %in% names(x)) as.character(x$model) else rep("", nrow(x))
+    study_index = which(
+      legacy_table_sheet_map$Source_analysis == "Claude" &
+        basename(legacy_csv_paths) == "2a_individual_effect_sizes.csv"
+    )
+    studies = rep("", nrow(x))
+    if (length(study_index)) {
+      individual = LEGACY_TABLES[[legacy_sheet_names[study_index[1]]]]
+      if (all(c("Study", "outcome", "Role", "measure") %in% names(individual))) {
+        individual_outcomes = vapply(
+          as.character(individual$outcome), canonical_legacy_outcome, character(1)
+        )
+        studies = vapply(seq_len(nrow(x)), function(i) {
+          keep = toupper(as.character(individual$Role)) == "POOL" &
+            individual_outcomes == canonical_legacy_outcome(as.character(outcome[i])) &
+            toupper(as.character(individual$measure)) == toupper(as.character(measure[i]))
+          paste(sort(unique(individual$Study[keep])), collapse = "; ")
+        }, character(1))
+      }
+    }
     n_e = suppressWarnings(as.numeric(x$n_EUS_CDS))
     n_c = suppressWarnings(as.numeric(x$n_ERCP))
     events_e = suppressWarnings(as.numeric(x$events_EUS_CDS))
