@@ -1,0 +1,35 @@
+MAINDATA ANALYSIS SUMMARY
+=========================
+Input file: /Users/natanon/Desktop/Meta-data/maindata.csv
+Output folder: /Users/natanon/Desktop/Meta-data/maindata_analysis_outputs
+Rows: 122
+Columns in original CSV: 31
+Distinct studies: 7
+Distinct outcomes: 37
+Complete effect estimates with both CI limits: 86
+
+Records by role:
+  DESC: 14
+  INDIRECT: 9
+  NODATA: 13
+  POOL: 48
+  SENS: 36
+  SINGLE: 2
+
+Records by study:
+  Fritzsche 2025: 41
+  Janet 2023: 38
+  Belfil 2026: 25
+  Chen 2023 (ELEMENT): 9
+  Bang 2018: 7
+  Anderloni 2026: 1
+  Tyberg 2023: 1
+
+Data-quality flags: 0
+
+Interpretation cautions:
+- Rows are extraction records, not necessarily unique patients, cohorts, or independent studies.
+- POOL, SENS, DESC, NODATA, INDIRECT, and SINGLE remain separate source-coded roles.
+- Forest plots display individual source-extracted effects; no cross-study pooling is performed.
+- Ratios use 1 as the null value; mean differences use 0. Outcome direction varies by endpoint.
+- Check data_quality_flags.csv and the original source snippets before final interpretation.

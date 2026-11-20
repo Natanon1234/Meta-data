@@ -1,0 +1,7 @@
+"Check","Flagged_records"
+"Duplicate ES_number",0
+"Incomplete effect fields",0
+"CI lower > CI upper",0
+"Non-positive RR or RR CI",0
+"Experimental event count / denominator out of range",0
+"Control event count / denominator out of range",0

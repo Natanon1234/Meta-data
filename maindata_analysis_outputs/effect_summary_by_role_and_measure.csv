@@ -1,0 +1,6 @@
+"Role","Effect_measure","Records","CI_excludes_null_n"
+"POOL","MD",9,5
+"SENS","MD",10,5
+"POOL","RR",39,4
+"SENS","RR",26,1
+"SINGLE","RR",2,0

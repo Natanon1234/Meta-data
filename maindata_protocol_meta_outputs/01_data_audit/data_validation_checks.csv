@@ -1,0 +1,12 @@
+"Check","Status","Value"
+"CSV contains rows","PASS",122
+"All 31 expected columns present","PASS",31
+"ES_number unique and nonblank","PASS",122
+"Only known role values","PASS",0
+"Only known Data_type values","PASS",0
+"Binary rows eligible after min-n check","PASS",87
+"Continuous rows eligible after min-n check","PASS",17
+"Rows flagged derived","INFO",28
+"Rows with comparability cautions","INFO",44
+"NODATA rows retained","INFO",13
+"INDIRECT rows retained","INFO",9

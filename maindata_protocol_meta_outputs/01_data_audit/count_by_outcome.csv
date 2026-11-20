@@ -1,0 +1,38 @@
+"Outcome","n"
+"Clavien-Dindo >= IIIa",7
+"CR-POPF grade B/C",7
+"Postoperative length of stay (days)",7
+"Bile leak grade B/C",5
+"Delayed gastric emptying grade B/C",5
+"Overall postoperative complications",5
+"Perioperative mortality",5
+"Post-drainage pancreatitis",5
+"Post-pancreatectomy haemorrhage grade B/C",5
+"Preoperative (drainage-related) adverse events",5
+"Technical success",5
+"Chyle leak grade B/C",4
+"Clinical success",4
+"Days from drainage to surgery (no neoadjuvant)",4
+"Operative time (min)",4
+"Recurrent biliary obstruction / stent dysfunction before surgery",4
+"Reoperation",4
+"Blood loss (mL)",3
+"Cholangitis before surgery",3
+"Intra-abdominal infection or collection",3
+"Intraoperative complications",3
+"R0 resection",3
+"Gastric or digestive fistula",2
+"ICU admission",2
+"Pneumonia",2
+"Postoperative reintervention (any)",2
+"Readmission within 30 days",2
+"Recurrent biliary obstruction / stent dysfunction",2
+"Surgical site infection",2
+"All outcomes",1
+"All surgical outcomes",1
+"Days from drainage to surgery",1
+"Days from drainage to surgery (all patients)",1
+"Overall survival (PDAC, PSM)",1
+"R0 resection; OS; PFS",1
+"RBC transfusion",1
+"Readmission within 90 days",1

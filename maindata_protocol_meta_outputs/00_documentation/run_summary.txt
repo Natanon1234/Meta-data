@@ -1,0 +1,26 @@
+maindata.csv protocol-led analysis summary
+Input: /Users/natanon/Desktop/Meta-data/maindata.csv
+Output: /Users/natanon/Desktop/Meta-data/maindata_protocol_meta_outputs
+Rows: 122 | columns: 31
+Studies: 7 | outcomes: 37
+Roles: DESC 14; INDIRECT 9; NODATA 13; POOL 48; SENS 36; SINGLE 2
+Protocol categories: Additional: intraoperative 10; Additional: other adverse event 17; Additional: postoperative 27; Additional: preoperative 4; Exploratory (not in amended list) 45; Main 19
+Data types: binary 98; continuous 20; NA 3; time-to-event 1
+Valid binary rows after minimum-n check: 87
+Valid continuous rows after minimum-n check: 17
+Eligible rows by role: DESC 12; INDIRECT 9; POOL 48; SENS 33; SINGLE 2
+POOL valid rows: 48 | SENS valid rows: 33
+Strict POOL rows: 15 | no-derived POOL rows: 34
+Pooled model outputs across all lanes: 37 | Forest plots: 62
+POOL candidate groups: 21 | POOL groups eligible for pooling: 21
+SENS candidate groups: 22 | SENS groups eligible for pooling: 9
+Logged exclusions/errors: 61
+
+Interpretation guardrails:
+- A row is an extracted analysis result, not a unique participant.
+- Main, Additional and Exploratory protocol categories remain separated in models; Domain is audited and reported but does not split an otherwise identical outcome label/category/type.
+- A model is pooled only across >=2 distinct studies within one analysis key.
+- Single-study and non-pool evidence is displayed without a diamond or weight.
+- NR/NA/blank/non-numeric values are not replaced with zero; no statistical imputation is used.
+- Review POOL_dataset_comparability_review.csv and record-level caveats before accepting each pool.
+- Check whether protocol windows/definitions and the 5-per-arm criterion match the final protocol.

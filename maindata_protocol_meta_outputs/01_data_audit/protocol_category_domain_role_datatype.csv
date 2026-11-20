@@ -1,0 +1,33 @@
+"Protocol_category","Domain","Role","Data_type","Freq"
+"Additional: other adverse event","not in protocol","DESC","binary",6
+"Exploratory (not in amended list)","not in protocol","DESC","binary",2
+"Additional: other adverse event","other","DESC","binary",2
+"Exploratory (not in amended list)","other","DESC","binary",1
+"Additional: postoperative","secondary","DESC","binary",1
+"Exploratory (not in amended list)","indirect","INDIRECT","binary",9
+"Additional: preoperative","primary","NODATA","binary",1
+"Main","primary","NODATA","binary",5
+"Additional: intraoperative","secondary","NODATA","binary",3
+"Additional: postoperative","secondary","NODATA","binary",1
+"Additional: preoperative","primary","POOL","binary",2
+"Main","primary","POOL","binary",4
+"Additional: other adverse event","secondary","POOL","binary",5
+"Additional: postoperative","secondary","POOL","binary",14
+"Exploratory (not in amended list)","secondary","POOL","binary",10
+"Main","secondary","POOL","binary",4
+"Additional: preoperative","primary","SENS","binary",1
+"Main","primary","SENS","binary",3
+"Additional: other adverse event","secondary","SENS","binary",4
+"Additional: postoperative","secondary","SENS","binary",10
+"Exploratory (not in amended list)","secondary","SENS","binary",5
+"Main","secondary","SENS","binary",3
+"Additional: postoperative","secondary","SINGLE","binary",1
+"Exploratory (not in amended list)","secondary","SINGLE","binary",1
+"Exploratory (not in amended list)","secondary","DESC","continuous",1
+"Additional: intraoperative","secondary","POOL","continuous",4
+"Exploratory (not in amended list)","secondary","POOL","continuous",5
+"Additional: intraoperative","secondary","SENS","continuous",3
+"Exploratory (not in amended list)","secondary","SENS","continuous",7
+"Exploratory (not in amended list)","primary","NODATA","NA",2
+"Exploratory (not in amended list)","secondary","NODATA","NA",1
+"Exploratory (not in amended list)","secondary","DESC","time-to-event",1

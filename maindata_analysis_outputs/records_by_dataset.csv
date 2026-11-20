@@ -1,0 +1,17 @@
+"Dataset","n"
+"as-treated, UNMATCHED (PD-only)",22
+"PSM-matched 1:3 (PD-only)",20
+"unmatched (PD-only)",19
+"as-treated (""per protocol""): stent in place at surgery (PD-only)",18
+"ITT: first-intent strategy (PD-only)",17
+"whole randomized cohort (ITT), 93% never resected",5
+"PD subgroup",4
+"whole randomized cohort (ITT), 85% never resected",4
+"all",3
+"PD subgroup by randomized arm",3
+"ITT and as-treated",2
+"all-comer MDBO RCT 111 vs 109",1
+"EUS-CDS arm only",1
+"mixed EUS-BD 58 (CDS 24, HGS 29, rendezvous 5) vs ERCP 87; Whipple 41 vs 56",1
+"per attempt (procedures attempted, incl. failures converted)",1
+"PSM PDAC subgroup (n = 37 analysed)",1

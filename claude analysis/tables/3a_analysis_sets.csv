@@ -1,0 +1,42 @@
+outcome,order,category,measure,k,studies,datasets
+CR-POPF (ISGPS grade B/C),1,Main,RR,1,Belfil 2026,"Belfil 2026 (As-treated, unmatched)"
+Major morbidity (Clavien-Dindo >= IIIa),2,Main,RR,1,Belfil 2026,"Belfil 2026 (As-treated, unmatched)"
+Postoperative mortality,3,Main,RR,2,Fritzsche 2025; Belfil 2026,"Fritzsche 2025 (Matched (PSM)); Belfil 2026 (As-treated, unmatched)"
+Stent dysfunction before surgery,4,Additional: preoperative,RR,1,Belfil 2026,"Belfil 2026 (As-treated, unmatched)"
+Operative time (min),5,Additional: intraoperative,MD,2,Fritzsche 2025; Belfil 2026,"Fritzsche 2025 (Matched (PSM)); Belfil 2026 (As-treated, unmatched)"
+Intraoperative blood loss (mL),6,Additional: intraoperative,MD,2,Fritzsche 2025; Belfil 2026,"Fritzsche 2025 (Matched (PSM)); Belfil 2026 (As-treated, unmatched)"
+R0 resection,8,Additional: postoperative,RR,2,Fritzsche 2025; Belfil 2026,"Fritzsche 2025 (Matched (PSM)); Belfil 2026 (As-treated, unmatched)"
+Bile leak (grade B/C),10,Additional: postoperative,RR,1,Belfil 2026,"Belfil 2026 (As-treated, unmatched)"
+Chyle leak (grade B/C),11,Additional: postoperative,RR,1,Fritzsche 2025,Fritzsche 2025 (Matched (PSM))
+Post-pancreatectomy haemorrhage (grade B/C),12,Additional: postoperative,RR,2,Fritzsche 2025; Belfil 2026,"Fritzsche 2025 (Matched (PSM)); Belfil 2026 (As-treated, unmatched)"
+Intra-abdominal infection or collection,13,Additional: postoperative,RR,2,Janet 2023; Belfil 2026,"Janet 2023 (As-treated); Belfil 2026 (As-treated, unmatched)"
+Surgical site infection,14,Additional: postoperative,RR,1,Fritzsche 2025,Fritzsche 2025 (Unmatched)
+Delayed gastric emptying (grade B/C),15,Additional: other adverse event,RR,2,Fritzsche 2025; Belfil 2026,"Fritzsche 2025 (Matched (PSM)); Belfil 2026 (As-treated, unmatched)"
+Reoperation,16,Additional: other adverse event,RR,1,Fritzsche 2025,Fritzsche 2025 (Matched (PSM))
+Days from drainage to surgery,22,Exploratory (not in amended list),MD,1,Janet 2023,Janet 2023 (As-treated)
+Postoperative length of stay (days),23,Exploratory (not in amended list),MD,2,Janet 2023; Belfil 2026,"Janet 2023 (As-treated); Belfil 2026 (As-treated, unmatched)"
+Post-drainage pancreatitis,24,Exploratory (not in amended list),RR,1,Belfil 2026,"Belfil 2026 (As-treated, unmatched)"
+Cholangitis before surgery,25,Exploratory (not in amended list),RR,2,Belfil 2026; Janet 2023,"Belfil 2026 (As-treated, unmatched); Janet 2023 (As-treated)"
+Drainage-related adverse events,26,Exploratory (not in amended list),RR,1,Belfil 2026,"Belfil 2026 (As-treated, unmatched)"
+Technical success,27,Exploratory (not in amended list),RR,2,Janet 2023; Belfil 2026,Janet 2023 (Intention-to-treat); Belfil 2026 (Per attempt)
+Clinical success,28,Exploratory (not in amended list),RR,2,Janet 2023; Belfil 2026,"Janet 2023 (Intention-to-treat); Belfil 2026 (As-treated, unmatched)"
+RBC transfusion,29,Exploratory (not in amended list),RR,1,Belfil 2026,"Belfil 2026 (As-treated, unmatched)"
+Any postoperative complication ,99,Additional: postoperative,RR,1,Fritzsche 2025,Fritzsche 2025 (Matched (PSM))
+Biliary fistula,99,Additional: postoperative,RR,1,Janet 2023,Janet 2023 (As-treated)
+Bleeding,99,Additional: postoperative,RR,1,Janet 2023,Janet 2023 (As-treated)
+Chylous ascites,99,Additional: postoperative,RR,1,Janet 2023,Janet 2023 (As-treated)
+Delayed gastric emptying,99,Additional: other adverse event,RR,1,Janet 2023,Janet 2023 (As-treated)
+"Hepaticojejunostomy biliary leak, grade B/C",99,Additional: postoperative,RR,1,Fritzsche 2025,Fritzsche 2025 (Matched (PSM))
+"Length of hospital stay,1 days ▪ Mean (95 %CI) ",99,Exploratory (not in amended list),MD,1,Fritzsche 2025,Fritzsche 2025 (Matched (PSM))
+Major postoperative complication,99,Exploratory (not in amended list),RR,1,Fritzsche 2025,Fritzsche 2025 (Matched (PSM))
+Obstruction,99,Additional: preoperative,RR,1,Janet 2023,Janet 2023 (As-treated)
+Overall endoscopic complications,99,Exploratory (not in amended list),RR,1,Janet 2023,Janet 2023 (As-treated)
+Overall surgical complications,99,Additional: postoperative,RR,1,Janet 2023,Janet 2023 (As-treated)
+Pancreatic fistula,99,Exploratory (not in amended list),RR,1,Janet 2023,Janet 2023 (As-treated)
+Postoperative death,99,Exploratory (not in amended list),RR,1,Janet 2023,Janet 2023 (As-treated)
+"Postoperative pancreatic fistu-
+la, grade B/C",99,Exploratory (not in amended list),RR,1,Fritzsche 2025,Fritzsche 2025 (Matched (PSM))
+Revision surgery,99,Additional: other adverse event,RR,1,Janet 2023,Janet 2023 (As-treated)
+"Time to surgery,1 median (IQR),
+days",99,Exploratory (not in amended list),MD,1,Fritzsche 2025,Fritzsche 2025 (Matched (PSM))
+pancreatitis,99,Exploratory (not in amended list),RR,1,Janet 2023,Janet 2023 (As-treated)

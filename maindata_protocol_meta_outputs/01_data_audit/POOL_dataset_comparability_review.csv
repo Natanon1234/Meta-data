@@ -1,0 +1,22 @@
+"Outcome","Protocol_category","Domain_labels","n_domains","k_studies","n_dataset_definitions","Dataset_definitions","Any_derived","Any_comparability_caution"
+"Bile leak grade B/C","Additional: postoperative","secondary",1,3,3,"PSM-matched 1:3 (PD-only) || as-treated (""per protocol""): stent in place at surgery (PD-only) || as-treated, UNMATCHED (PD-only)",FALSE,TRUE
+"Blood loss (mL)","Additional: intraoperative","secondary",1,2,2,"PSM-matched 1:3 (PD-only) || as-treated, UNMATCHED (PD-only)",FALSE,TRUE
+"Cholangitis before surgery","Exploratory (not in amended list)","secondary",1,2,2,"as-treated, UNMATCHED (PD-only) || as-treated (""per protocol""): stent in place at surgery (PD-only)",TRUE,FALSE
+"Chyle leak grade B/C","Additional: postoperative","secondary",1,2,2,"PSM-matched 1:3 (PD-only) || as-treated (""per protocol""): stent in place at surgery (PD-only)",FALSE,TRUE
+"Clavien-Dindo >= IIIa","Main","primary",1,2,2,"PSM-matched 1:3 (PD-only) || as-treated, UNMATCHED (PD-only)",TRUE,FALSE
+"Clinical success","Exploratory (not in amended list)","secondary",1,2,2,"ITT: first-intent strategy (PD-only) || as-treated, UNMATCHED (PD-only)",TRUE,FALSE
+"CR-POPF grade B/C","Main","secondary; primary",2,3,3,"PSM-matched 1:3 (PD-only) || as-treated (""per protocol""): stent in place at surgery (PD-only) || as-treated, UNMATCHED (PD-only)",FALSE,TRUE
+"Days from drainage to surgery (no neoadjuvant)","Exploratory (not in amended list)","secondary",1,2,2,"PSM-matched 1:3 (PD-only) || as-treated (""per protocol""): stent in place at surgery (PD-only)",TRUE,FALSE
+"Delayed gastric emptying grade B/C","Additional: other adverse event","secondary",1,3,3,"PSM-matched 1:3 (PD-only) || as-treated (""per protocol""): stent in place at surgery (PD-only) || as-treated, UNMATCHED (PD-only)",TRUE,TRUE
+"Intra-abdominal infection or collection","Additional: postoperative","secondary",1,2,2,"as-treated (""per protocol""): stent in place at surgery (PD-only) || as-treated, UNMATCHED (PD-only)",FALSE,TRUE
+"Operative time (min)","Additional: intraoperative","secondary",1,2,2,"PSM-matched 1:3 (PD-only) || as-treated, UNMATCHED (PD-only)",FALSE,TRUE
+"Overall postoperative complications","Additional: postoperative","secondary",1,2,2,"PSM-matched 1:3 (PD-only) || as-treated (""per protocol""): stent in place at surgery (PD-only)",FALSE,FALSE
+"Perioperative mortality","Main","secondary",1,3,3,"PSM-matched 1:3 (PD-only) || as-treated (""per protocol""): stent in place at surgery (PD-only) || as-treated, UNMATCHED (PD-only)",TRUE,TRUE
+"Post-drainage pancreatitis","Exploratory (not in amended list)","secondary",1,2,2,"as-treated (""per protocol""): stent in place at surgery (PD-only) || as-treated, UNMATCHED (PD-only)",TRUE,TRUE
+"Post-pancreatectomy haemorrhage grade B/C","Additional: postoperative","secondary",1,3,3,"PSM-matched 1:3 (PD-only) || as-treated (""per protocol""): stent in place at surgery (PD-only) || as-treated, UNMATCHED (PD-only)",FALSE,TRUE
+"Postoperative length of stay (days)","Exploratory (not in amended list)","secondary",1,3,3,"PSM-matched 1:3 (PD-only) || as-treated (""per protocol""): stent in place at surgery (PD-only) || as-treated, UNMATCHED (PD-only)",FALSE,TRUE
+"Preoperative (drainage-related) adverse events","Exploratory (not in amended list)","secondary",1,2,2,"as-treated (""per protocol""): stent in place at surgery (PD-only) || as-treated, UNMATCHED (PD-only)",TRUE,FALSE
+"R0 resection","Additional: postoperative","secondary",1,2,2,"PSM-matched 1:3 (PD-only) || as-treated, UNMATCHED (PD-only)",TRUE,FALSE
+"Recurrent biliary obstruction / stent dysfunction before surgery","Additional: preoperative","primary",1,2,2,"as-treated (""per protocol""): stent in place at surgery (PD-only) || as-treated, UNMATCHED (PD-only)",TRUE,TRUE
+"Reoperation","Additional: other adverse event","secondary",1,2,2,"PSM-matched 1:3 (PD-only) || as-treated (""per protocol""): stent in place at surgery (PD-only)",FALSE,FALSE
+"Technical success","Exploratory (not in amended list)","secondary",1,2,2,"ITT: first-intent strategy (PD-only) || per attempt (procedures attempted, incl. failures converted)",TRUE,TRUE
