@@ -643,7 +643,11 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
   ]
   if (!nrow(x)) return(invisible(NULL))
 
-  x$Endpoint_panel = compact_outcome_panel(x)
+  x$Endpoint_panel = paste(
+    compact_outcome_panel(x),
+    vapply(x$Outcome, forest_direction_label, character(1)),
+    sep = "\n"
+  )
 
   study_plot = data.frame(
     Endpoint_panel = x$Endpoint_panel,
