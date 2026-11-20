@@ -1582,7 +1582,7 @@ protocol_outcome_status = data.frame(
     "Any postoperative complication",
     "Biliary leak / fistula",
     "Chyle leak / chylous ascites",
-    "Post-pancreatectomy haemorrhage",
+    "Postoperative bleeding / PPH (broad sensitivity)",
     "Intra-abdominal infection / collection",
     "Surgical site infection"
   ),
@@ -1600,7 +1600,7 @@ protocol_outcome_status = data.frame(
     count_focus_studies(focused_secondary_data[grepl("^Any postoperative complication", focused_secondary_data$Outcome), ]),
     count_focus_studies(focused_secondary_data[grepl("^Biliary leak", focused_secondary_data$Outcome), ]),
     count_focus_studies(focused_secondary_data[grepl("^Chyle leak", focused_secondary_data$Outcome), ]),
-    count_focus_studies(focused_secondary_data[grepl("^Post-pancreatectomy haemorrhage", focused_secondary_data$Outcome), ]),
+    count_focus_studies(focused_secondary_data[focused_secondary_data$Outcome == "Postoperative bleeding / PPH (broad sensitivity)", , drop = FALSE]),
     count_focus_studies(focused_secondary_data[grepl("^Intra-abdominal infection", focused_secondary_data$Outcome), ]),
     dplyr::n_distinct(ssi_records$Study)
   ),
@@ -1618,7 +1618,7 @@ protocol_outcome_status = data.frame(
     if (any(grepl("^Any postoperative complication", focused_secondary_summary$Outcome))) focused_secondary_summary$k_studies[grepl("^Any postoperative complication", focused_secondary_summary$Outcome)][1] else 0L,
     if (any(grepl("^Biliary leak", focused_secondary_summary$Outcome))) focused_secondary_summary$k_studies[grepl("^Biliary leak", focused_secondary_summary$Outcome)][1] else 0L,
     if (any(grepl("^Chyle leak", focused_secondary_summary$Outcome))) focused_secondary_summary$k_studies[grepl("^Chyle leak", focused_secondary_summary$Outcome)][1] else 0L,
-    if (any(grepl("^Post-pancreatectomy haemorrhage", focused_secondary_summary$Outcome))) focused_secondary_summary$k_studies[grepl("^Post-pancreatectomy haemorrhage", focused_secondary_summary$Outcome)][1] else 0L,
+    if (any(focused_secondary_summary$Outcome == "Postoperative bleeding / PPH (broad sensitivity)")) focused_secondary_summary$k_studies[focused_secondary_summary$Outcome == "Postoperative bleeding / PPH (broad sensitivity)"][1] else 0L,
     if (any(grepl("^Intra-abdominal infection", focused_secondary_summary$Outcome))) focused_secondary_summary$k_studies[grepl("^Intra-abdominal infection", focused_secondary_summary$Outcome)][1] else 0L,
     0L
   ),
@@ -1636,7 +1636,7 @@ protocol_outcome_status = data.frame(
     "Pool separately as mixed 30-/90-day follow-up sensitivity",
     "Pool broad leak/fistula sensitivity; grade B/C is not confirmed in all cohorts",
     "Pool broad sensitivity; grade definitions differ or are unstated",
-    "Pool broad sensitivity; grade B/C is not confirmed in all cohorts",
+    "Pool broad postoperative bleeding/PPH sensitivity; Janet uses a broader bleeding label",
     "Pool broad infection/collection category; interpretation cautious",
     "Not poolable: one usable study and a second internally inconsistent extraction"
   ),
