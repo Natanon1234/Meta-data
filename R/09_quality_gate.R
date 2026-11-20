@@ -417,11 +417,11 @@ if (object_ok) {
   # Refresh the numerical fields in the GRADE worksheet without changing any
   # reviewer judgements. Preserve reviewer-entered domains if they already exist.
   format_effect_ci = function(est, lo, hi) {
-    paste0(
-      formatC(est, digits = 3, format = "fg"), " [",
-      formatC(lo, digits = 3, format = "fg"), ", ",
-      formatC(hi, digits = 3, format = "fg"), "]"
-    )
+    fmt = function(z) {
+      if (!is.finite(z)) return("NA")
+      format(signif(z, 3), scientific = FALSE, trim = TRUE)
+    }
+    paste0(fmt(est), " [", fmt(lo), ", ", fmt(hi), "]")
   }
   update_grade_row = function(outcome_name, model, design) {
     idx = which(
