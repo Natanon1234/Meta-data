@@ -120,7 +120,7 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
 
     p = ggplot2::ggplot(
       plot_data,
-      ggplot2::aes(x = Estimate, y = Study_label, colour = Series, shape = Series)
+      ggplot2::aes(x = Estimate, y = Y_key, colour = Series, shape = Series)
     ) +
       ggplot2::geom_vline(xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4) +
       ggplot2::geom_errorbar(
@@ -300,9 +300,16 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
         wrap_forest_strip(plot_data$Outcome_section, 34),
         levels = wrap_forest_strip(sort(unique(plot_data$Outcome_section)), 34)
       )
-      plot_data$Study_label = factor(
-        plot_data$Study_label, levels = rev(unique(plot_data$Study_label))
-      )
+      plot_data$Y_key = paste(plot_data$Outcome_section, plot_data$Study_label, sep = " ||| ")
+      panel_y_levels = lapply(split(plot_data, plot_data$Outcome_section), function(g) {
+        study_keys = unique(g$Y_key[g$Series == "Study"])
+        pooled_keys = unique(g$Y_key[g$Series == "Pooled"])
+        rev(c(study_keys, pooled_keys))
+      })
+      y_levels = unique(unlist(panel_y_levels, use.names = FALSE))
+      plot_data$Y_key = factor(plot_data$Y_key, levels = y_levels)
+      y_labels = setNames(plot_data$Study_label, plot_data$Y_key)
+
       study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
       pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
       pooled_diamonds = pooled_plot_data
@@ -311,7 +318,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
       scale_mode = if (measure %in% c("RR", "HR")) "free_y" else "free"
       p = ggplot2::ggplot(
         plot_data,
-        ggplot2::aes(x = Estimate, y = Study_label, colour = Series, shape = Series)
+        ggplot2::aes(x = Estimate, y = Y_key, colour = Series, shape = Series)
       ) +
         ggplot2::geom_vline(
           xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4
@@ -332,7 +339,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
           size = 3.2, shape = 18
         ) +
         ggplot2::scale_y_discrete(
-          limits = levels(plot_data$Study_label),
+          labels = y_labels,
           drop = TRUE,
           expand = ggplot2::expansion(add = 0.35)
         ) +
@@ -483,15 +490,21 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
   # discrete, facetting can now drop unused study rows independently.
   study_levels = unique(study_plot$Study_label)
   pooled_levels = unique(pooled_parts[[1]]$Study_label)
-  plot_data$Study_label = factor(
-    plot_data$Study_label,
-    levels = rev(unique(c(study_levels, pooled_levels)))
-  )
   plot_data$Endpoint_panel = factor(
     wrap_forest_strip(plot_data$Endpoint_panel, 52),
     levels = wrap_forest_strip(unique(study_plot$Endpoint_panel), 52)
   )
   plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
+
+  plot_data$Y_key = paste(plot_data$Endpoint_panel, plot_data$Study_label, sep = " ||| ")
+  panel_y_levels = lapply(split(plot_data, plot_data$Endpoint_panel), function(g) {
+    study_keys = unique(g$Y_key[g$Series == "Study"])
+    pooled_keys = unique(g$Y_key[g$Series == "Pooled"])
+    rev(c(study_keys, pooled_keys))
+  })
+  y_levels = unique(unlist(panel_y_levels, use.names = FALSE))
+  plot_data$Y_key = factor(plot_data$Y_key, levels = y_levels)
+  y_labels = setNames(plot_data$Study_label, plot_data$Y_key)
 
   study_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
   pooled_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
@@ -537,7 +550,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
       strip.position = "top"
     ) +
     ggplot2::scale_y_discrete(
-      limits = levels(plot_data$Study_label),
+      labels = y_labels,
       drop = TRUE,
       expand = ggplot2::expansion(add = 0.35)
     ) +
