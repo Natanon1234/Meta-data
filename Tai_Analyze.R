@@ -1198,6 +1198,37 @@ run_lane("POOL_NO_MEDIAN_CONVERSION", no_median_data)
 # ---- 12 | Forest-plot generation ------------------------------------------
 section("STEP 4  Create outcome-specific figures")
 
+forest_axis_label = function(measure) {
+  if (measure == "RR") return("Risk ratio (log scale)")
+  if (measure == "HR") return("Hazard ratio (log scale)")
+  if (measure == "SMD") return("Hedges' g")
+  "Mean difference (EUS-CDS − ERCP)"
+}
+forest_ci_caption = "Dashed line = no effect; pooled diamonds span the 95% CI."
+
+make_summary_diamonds = function(x, panel_field, half_height = 0.30) {
+  if (!nrow(x)) {
+    out = data.frame(
+      Diamond_group = character(), Diamond_x = numeric(), Diamond_y = numeric()
+    )
+    out[[panel_field]] = x[[panel_field]][0]
+    return(out[c(panel_field, "Diamond_group", "Diamond_x", "Diamond_y")])
+  }
+  parts = lapply(seq_len(nrow(x)), function(i) {
+    y = x$Y_position[i]
+    z = data.frame(
+      Diamond_group = paste0("pooled_", i),
+      Diamond_x = c(x$CI_low[i], x$Estimate[i], x$CI_high[i], x$Estimate[i]),
+      Diamond_y = c(y, y + half_height, y, y - half_height)
+    )
+    z[[panel_field]] = x[[panel_field]][i]
+    z[c(panel_field, "Diamond_group", "Diamond_x", "Diamond_y")]
+  })
+  out = do.call(rbind, parts)
+  rownames(out) = NULL
+  out
+}
+
 write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
   if (!nrow(lane_rows)) return(invisible(NULL))
   figure_groups = split(seq_len(nrow(lane_rows)),
@@ -1249,25 +1280,8 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
     plot_data$Y_position = as.numeric(plot_data$Study_label)
     study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
     pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
-    pooled_diamonds = if (nrow(pooled_plot_data)) {
-      do.call(rbind, lapply(seq_len(nrow(pooled_plot_data)), function(j) {
-        z = pooled_plot_data[j, , drop = FALSE]
-        data.frame(
-          Panel_label = z$Panel_label,
-          Diamond_group = paste0("pooled_", j),
-          Diamond_x = c(z$CI_low, z$Estimate, z$CI_high, z$Estimate),
-          Diamond_y = c(z$Y_position, z$Y_position + 0.30,
-                        z$Y_position, z$Y_position - 0.30),
-          stringsAsFactors = FALSE
-        )
-      }))
-    } else {
-      data.frame(
-        Panel_label = factor(character(), levels = levels(plot_data$Panel_label)),
-        Diamond_group = character(), Diamond_x = numeric(), Diamond_y = numeric()
-      )
-    }
-    null_value = if (measure %in% c("RR", "HR")) 1 else 0
+    pooled_diamonds = make_summary_diamonds(pooled_plot_data, "Panel_label")
+
     p = ggplot2::ggplot(
       plot_data,
       ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series)
@@ -1301,12 +1315,9 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
       ggplot2::labs(
         title = outcome,
         subtitle = lane,
-        x = if (measure == "RR") "Risk ratio (log scale)" else
-          if (measure == "HR") "Hazard ratio (log scale)" else
-            if (measure == "SMD") "Hedges' g" else
-              "Mean difference (EUS-CDS − ERCP)",
+        x = forest_axis_label(measure),
         y = NULL,
-        caption = "Dashed line = no effect; pooled diamonds span the 95% CI.",
+        caption = forest_ci_caption,
         colour = NULL, shape = NULL
       ) +
       theme_pub(9) +
@@ -1429,34 +1440,9 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
       plot_data$Y_position = as.numeric(plot_data$Study_label)
       study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
       pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
-      pooled_diamonds = if (nrow(pooled_plot_data)) {
-        do.call(rbind, lapply(seq_len(nrow(pooled_plot_data)), function(j) {
-          z = pooled_plot_data[j, , drop = FALSE]
-          data.frame(
-            Outcome_section = z$Outcome_section,
-            Diamond_group = paste0("pooled_", j),
-            Diamond_x = c(z$CI_low, z$Estimate, z$CI_high, z$Estimate),
-            Diamond_y = c(z$Y_position, z$Y_position + 0.30,
-                          z$Y_position, z$Y_position - 0.30),
-            stringsAsFactors = FALSE
-          )
-        }))
-      } else {
-        data.frame(
-          Outcome_section = factor(character(), levels = levels(plot_data$Outcome_section)),
-          Diamond_group = character(), Diamond_x = numeric(), Diamond_y = numeric()
-        )
-      }
+      pooled_diamonds = make_summary_diamonds(pooled_plot_data, "Outcome_section")
+
       null_value = if (measure %in% c("RR", "HR")) 1 else 0
-      x_label = if (measure == "RR") {
-        "Risk ratio (EUS-CDS versus ERCP; log scale)"
-      } else if (measure == "HR") {
-        "Hazard ratio (log scale)"
-      } else if (measure == "SMD") {
-        "Standardised mean difference (Hedges' g; outcome-specific scale)"
-      } else {
-        "Mean difference (EUS-CDS minus ERCP; outcome-specific units and scale)"
-      }
       scale_mode = if (measure %in% c("RR", "HR")) "free_y" else "free"
       p = ggplot2::ggplot(
         plot_data,
@@ -1495,7 +1481,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
         ggplot2::labs(
           title = paste(domain, "outcomes"),
           subtitle = lane,
-          x = x_label, y = NULL, colour = NULL, shape = NULL,
+          x = forest_axis_label(measure), y = NULL, colour = NULL, shape = NULL,
           caption = "Dashed line = no effect; pooled diamonds span the 95% CI."
         ) +
         theme_pub(8.5) +
