@@ -56,6 +56,12 @@ legacy_table_sheet_map = if (length(legacy_map_rows)) {
 }
 save_tab(legacy_table_sheet_map, "02_legacy_table_sheet_map", "009_Previous AI Analyses")
 
+# Copy every archived Claude/Gemini CSV table into the master workbook using
+# the collision-safe sheet names recorded above.
+for (sheet_name in names(LEGACY_TABLES)) {
+  save_tab(LEGACY_TABLES[[sheet_name]], sheet_name, "009_Previous AI Analyses")
+}
+
 # ---- 18 | Merge source-prefixed study profiles and provenance ------------
 # Original CSVs remain archived and separate. This consolidated view keeps
 # source attribution in the column names and retains differences between tools.
