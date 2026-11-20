@@ -184,6 +184,7 @@ save_tab(claude_modifiers, "02_claude_clinical_modifiers", "009_Previous AI Anal
 save_tab(gemini_inventory, "03_gemini_study_inventory", "009_Previous AI Analyses")
 save_tab(gemini_metrics, "04_gemini_outcome_metrics_p", "009_Previous AI Analyses")
 save_tab(integrated_study_descriptives, "05_integrated_study_descriptives", "009_Previous AI Analyses")
+save_tab(integrated_study_descriptives, "05_integrated_study_descriptives", "002_Study Level Output")
 
 # Long-form provenance view makes every integrated descriptive value traceable.
 descriptor_columns = grep("^(Current|Claude|Gemini)_", names(integrated_study_descriptives), value = TRUE)
