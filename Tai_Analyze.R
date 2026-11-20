@@ -921,7 +921,10 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
 
     p = ggplot2::ggplot(plot_data, ggplot2::aes(x = Estimate, y = Study_label, colour = Series, shape = Series)) +
       ggplot2::geom_vline(xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4) +
-      ggplot2::geom_errorbarh(ggplot2::aes(xmin = CI_low, xmax = CI_high), height = 0.18, linewidth = 0.55) +
+      ggplot2::geom_errorbar(
+        ggplot2::aes(xmin = CI_low, xmax = CI_high),
+        width = 0.18, orientation = "y", linewidth = 0.55
+      ) +
       ggplot2::geom_point(size = 2.5) +
       ggplot2::scale_colour_manual(values = c("Study" = col_eus, "Pooled" = col_pool), drop = FALSE) +
       ggplot2::scale_shape_manual(values = c("Study" = 15, "Pooled" = 18), drop = FALSE) +
@@ -1247,11 +1250,14 @@ narrative_inventory = dat %>%
     DESC_records = sum(Role == "DESC"),
     INDIRECT_records = sum(Role == "INDIRECT"),
     Quantitative_records = sum(Protocol_meta_eligible & Role %in% c("POOL", "SENS")),
-    Narrative_status = ifelse(
-      Protocol_category == "Exploratory (not in amended list)",
+    Narrative_status = dplyr::if_else(
+      dplyr::first(Protocol_category) == "Exploratory (not in amended list)",
       "Exploratory evidence; not part of protocol synthesis",
-      ifelse(Independent_studies < 2, "Narrative only: fewer than two independent studies",
-             "Review definition compatibility and dataset overlap before pooling")
+      dplyr::if_else(
+        Independent_studies < 2,
+        "Narrative only: fewer than two independent studies",
+        "Review definition compatibility and dataset overlap before pooling"
+      )
     ),
     .groups = "drop"
   ) %>%
