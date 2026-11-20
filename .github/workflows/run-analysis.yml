@@ -1,6 +1,7 @@
 name: Validate and publish meta-analysis
+run-name: Validate meta-analysis (${{ github.ref_name }})
 
-on:
+"on":
   workflow_dispatch:
   push:
     branches:
