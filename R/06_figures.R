@@ -190,6 +190,45 @@ make_summary_diamonds = function(x, panel_field, half_height = 0.30) {
   out
 }
 
+# Assign unique numeric y coordinates per forest row so the summary marker
+# can be drawn as a true four-point confidence-interval diamond.
+add_forest_y_positions = function(x, panel_field, label_field = "Study_label") {
+  x$Y_position = NA_real_
+  cursor = 0
+  panels = unique(as.character(x[[panel_field]]))
+  for (panel in panels) {
+    idx = which(as.character(x[[panel_field]]) == panel)
+    pooled_idx = idx[as.character(x$Series[idx]) == "Pooled"]
+    study_idx = idx[as.character(x$Series[idx]) == "Study"]
+    if (length(pooled_idx)) {
+      x$Y_position[pooled_idx] = cursor
+      cursor = cursor + 1
+    }
+    if (length(study_idx)) {
+      x$Y_position[study_idx] = cursor + rev(seq_along(study_idx))
+      cursor = cursor + length(study_idx) + 2
+    }
+  }
+  x
+}
+make_forest_ci_diamonds = function(x, half_height = 0.30) {
+  x = x[as.character(x$Series) == "Pooled", , drop = FALSE]
+  if (!nrow(x)) {
+    return(data.frame(
+      Diamond_group = character(), Diamond_x = numeric(), Diamond_y = numeric()
+    ))
+  }
+  parts = lapply(seq_len(nrow(x)), function(i) {
+    y = x$Y_position[i]
+    data.frame(
+      Diamond_group = paste0("pooled_", i),
+      Diamond_x = c(x$CI_low[i], x$Estimate[i], x$CI_high[i], x$Estimate[i]),
+      Diamond_y = c(y, y + half_height, y, y - half_height)
+    )
+  })
+  do.call(rbind, parts)
+}
+
 write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
   if (!nrow(lane_rows)) return(invisible(NULL))
   figure_groups = split(seq_len(nrow(lane_rows)),
@@ -436,28 +475,18 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
         wrap_forest_strip(plot_data$Outcome_section, 34),
         levels = wrap_forest_strip(sort(unique(plot_data$Outcome_section)), 34)
       )
-      plot_data$Y_key = paste(plot_data$Outcome_section, plot_data$Study_label, sep = " ||| ")
-      panel_y_levels = lapply(split(plot_data, plot_data$Outcome_section), function(g) {
-        study_keys = unique(g$Y_key[g$Series == "Study"])
-        pooled_keys = unique(g$Y_key[g$Series == "Pooled"])
-        c(study_keys, pooled_keys)
-      })
-      y_levels = unique(unlist(panel_y_levels, use.names = FALSE))
-      plot_data$Y_key = factor(plot_data$Y_key, levels = y_levels)
-      if (anyNA(plot_data$Y_key)) {
-        stop("A pooled or study row has no matching domain-panel key: ", domain, call. = FALSE)
-      }
-      y_labels = setNames(plot_data$Study_label, plot_data$Y_key)
+      plot_data = add_forest_y_positions(plot_data, "Outcome_section")
+      y_breaks = plot_data$Y_position
+      y_labels = plot_data$Study_label
 
       study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
       pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
-      pooled_diamonds = pooled_plot_data
+      diamond_data = make_forest_ci_diamonds(plot_data)
 
       null_value = if (measure %in% c("RR", "HR")) 1 else 0
-      scale_mode = if (measure %in% c("RR", "HR")) "free_y" else "free"
       p = ggplot2::ggplot(
         plot_data,
-        ggplot2::aes(x = Estimate, y = Y_key, colour = Series, shape = Series)
+        ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series)
       ) +
         ggplot2::geom_vline(
           xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4
@@ -468,19 +497,19 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
           width = 0.18, orientation = "y", linewidth = 0.5
         ) +
         ggplot2::geom_point(data = study_plot_data, size = 2.2, shape = 15) +
-        ggplot2::geom_errorbar(
-          data = pooled_diamonds,
-          ggplot2::aes(xmin = CI_low, xmax = CI_high),
-          width = 0.18, orientation = "y", linewidth = 0.9
+        ggplot2::geom_polygon(
+          data = diamond_data,
+          ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
+          inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.7
         ) +
         ggplot2::geom_point(
-          data = pooled_diamonds,
-          size = 3.2, shape = 18
+          data = pooled_plot_data,
+          ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series),
+          size = 2.8, fill = col_pool
         ) +
-        ggplot2::scale_y_discrete(
-          labels = y_labels,
-          drop = TRUE,
-          expand = ggplot2::expansion(add = 0.35)
+        ggplot2::scale_y_continuous(
+          breaks = y_breaks, labels = y_labels,
+          expand = ggplot2::expansion(add = 0.45)
         ) +
         ggplot2::scale_colour_manual(
           values = c("Study" = col_eus, "Pooled" = col_pool),
@@ -488,7 +517,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
           drop = TRUE
         ) +
         ggplot2::scale_shape_manual(
-          values = c("Study" = 15, "Pooled" = 18),
+          values = c("Study" = 15, "Pooled" = 23),
           labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"),
           drop = TRUE
         ) +
