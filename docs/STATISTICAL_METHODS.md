@@ -20,7 +20,7 @@ Binary effects are calculated from extracted event counts and denominators. The 
 
 ## 5. Primary meta-analysis
 
-Primary pooled models use inverse-variance random effects with REML estimation of tau-squared and Hartung-Knapp confidence intervals. DerSimonian-Laird is retained as a secondary estimator/check, and `metafor::rma.uni()` provides an independent REML/Hartung-Knapp cross-check.
+Primary pooled models use generic inverse-variance random effects with REML estimation of tau-squared and Hartung-Knapp confidence intervals. Canonical study-level effects and variances are calculated once and passed unchanged to both `meta::metagen()` and `metafor::rma.uni()`. Both packages use the ad-hoc Hartung-Knapp safeguard, so the cross-check compares the same study-level inputs and inferential adjustment. DerSimonian-Laird is retained as a secondary estimator/check.
 
 The pooled estimate is not allowed to combine different clinical endpoints, endpoint definitions, protocol categories, randomized and observational designs, mortality windows, or repeated rows from the same study.
 
@@ -46,11 +46,11 @@ Interpret results in this order: protocol-defined endpoint and population; numbe
 
 ## 11. Risk of bias and GRADE
 
-The repository contains structured risk-of-bias and GRADE templates. These are not inferred from the extraction table when required domain-level information is absent. An incomplete assessment remains an explicit manuscript task rather than being silently classified as low risk.
+The repository contains structured risk-of-bias and GRADE templates. These are not inferred from the extraction table when required domain-level information is absent. An incomplete assessment remains an explicit manuscript task rather than being silently classified as low risk. Technical pipeline validation is not equivalent to publication readiness: two independent reviewer judgements, consensus and source quotations/pages are required for RoB; GRADE requires domain-level judgements and reviewer consensus.
 
 ## 12. Protocol-focused outcome harmonisation
 
-The focused package in `010_Protocol Outcomes/` converts binary study results to events and non-events in both arms and pools them as risk ratios only when the endpoint, population and event construct are sufficiently comparable. Clinical outcomes are never combined with each other to create a larger sample. For secondary outcomes with incompletely reported grading or mixed follow-up, an explicitly named broad sensitivity analysis is used; it does not replace the stricter protocol-defined outcome. Continuous outcomes are kept in their original units and pooled as mean differences only when units match. A pooled confidence interval is drawn as a filled diamond spanning its lower and upper limits.
+The focused package in `010_Protocol Outcomes/` converts binary study results to events and non-events in both arms and pools them as risk ratios only when the endpoint, population and event construct are sufficiently comparable. Clinical outcomes are never combined with each other to create a larger sample. For secondary outcomes with incompletely reported grading or mixed follow-up, an explicitly named broad sensitivity analysis is used; it does not replace the stricter protocol-defined outcome. Continuous outcomes are kept in their original units and pooled as mean differences only when units match. A pooled confidence interval is drawn as a filled diamond spanning its lower and upper limits. Every RR panel labels which side of the null favours EUS-CDS versus ERCP; success outcomes such as R0 resection reverse the adverse-event direction. Continuous-outcome panels label negative versus positive mean differences and state the clinical interpretation of lower values.
 
 ## 13. Reproducibility
 
