@@ -50,7 +50,17 @@ The repository contains structured risk-of-bias and GRADE templates. These are n
 
 ## 12. Protocol-focused outcome harmonisation
 
-The focused package in `010_Protocol Outcomes/` converts binary study results to events and non-events in both arms and pools them as risk ratios only when the endpoint, population and event construct are sufficiently comparable. Clinical outcomes are never combined with each other to create a larger sample. For secondary outcomes with incompletely reported grading or mixed follow-up, an explicitly named broad sensitivity analysis is used; it does not replace the stricter protocol-defined outcome. Continuous outcomes are kept in their original units and pooled as mean differences only when units match. A pooled confidence interval is drawn as a filled diamond spanning its lower and upper limits. Every RR panel labels which side of the null favours EUS-CDS versus ERCP; success outcomes such as R0 resection reverse the adverse-event direction. Continuous-outcome panels label negative versus positive mean differences and state the clinical interpretation of lower values.
+The focused package in `010_Protocol Outcomes/` converts binary study results to events and non-events in both arms and pools them as risk ratios only when the endpoint, population and event construct are sufficiently comparable. Clinical outcomes are never combined with each other to create a larger sample.
+
+The strict primary outcomes remain separate: CR-POPF requires confirmed ISGPS/ISGPF grade B/C; major morbidity requires Clavien-Dindo grade III or higher; and mortality retains the prespecified 30-/90-day windows. A separately labelled broad POPF sensitivity includes the grade-unspecified Janet 2023 cohort. A separate all-reported mortality sensitivity retains in-hospital, unspecified and 90-day follow-up but is not interpreted as a uniform time-window endpoint.
+
+Secondary postoperative synthesis includes broad, explicitly labelled pools for overall complications, biliary leak/fistula, delayed gastric emptying, postoperative bleeding/PPH, chyle leak/ascites, intra-abdominal abscess/collection, reoperation/revision, R0 resection, operative time, blood loss and hospital length of stay where source data permit. Janet 2023's broader postoperative bleeding label is retained only in the broad bleeding/PPH sensitivity. Hospital length of stay is exploratory because reporting differs (mean/CI versus median/IQR) and outcome-specific arm sample sizes are assumed where not printed.
+
+Preoperative drainage outcomes are kept in a distinct exploratory lane: overall drainage-related adverse events, cholangitis/sepsis, and post-drainage pancreatitis are analysed separately. They are not pooled with postoperative outcomes or with each other.
+
+Clavien-Dindo III+ morbidity and CR-POPF are displayed as separate outcomes, not added together. CR-POPF may itself contribute to the Clavien-Dindo morbidity count, and the source data do not provide patient-level de-duplicated composite counts. Combining them would risk double-counting and would change the estimand.
+
+Continuous outcomes are kept in their original units and pooled as mean differences only when units match. Filled diamonds span the fitted pooled 95% confidence intervals. The protocol-focused forest figures use a compact source-data table on the left (study, EUS-CDS n/N or mean/SD, ERCP n/N or mean/SD), study and pooled estimates, and short outcome-specific direction labels below the effect axis. Adverse outcomes and success outcomes (such as R0 resection) use the correct, reversed favour directions.
 
 ## 13. Reproducibility
 
