@@ -2328,6 +2328,79 @@ legacy_results_standardized = if (length(legacy_result_parts)) {
 if (!nrow(legacy_results_standardized)) stop("No Claude/Gemini legacy pooled result tables were standardized.")
 save_tab(legacy_results_standardized, "03_legacy_results_standardized", "009_Previous AI Analyses")
 
+# Unified reporting schema for current recalculated models and Claude/Gemini
+# aggregate summaries. Legacy pooled estimates are comparison-only and are
+# never added back into the source-level meta-analysis.
+current_studies_by_model = if (nrow(model_results_df)) {
+  vapply(seq_len(nrow(model_results_df)), function(i) {
+    z = study_results_df[
+      study_results_df$Outcome == model_results_df$Outcome[i] &
+        study_results_df$Definition_signature == model_results_df$Definition_signature[i] &
+        study_results_df$Study_design == model_results_df$Study_design[i] &
+        study_results_df$Protocol_category == model_results_df$Protocol_category[i],
+      , drop = FALSE
+    ]
+    paste(sort(unique(z$Study)), collapse = "; ")
+  }, character(1))
+} else {
+  character()
+}
+current_standardized_results = if (nrow(model_results_df)) {
+  data.frame(
+    Source_analysis = "Current V1.3.0",
+    Source_table = "Recalculated from maindata.csv",
+    Analysis_set = model_results_df$Analysis_set,
+    Outcome = model_results_df$Outcome,
+    Definition_scope = model_results_df$Definition_label,
+    Protocol_category = model_results_df$Protocol_category,
+    Clinical_group = "",
+    Effect_measure = model_results_df$Effect_measure,
+    k_studies = model_results_df$k_studies,
+    Studies = current_studies_by_model,
+    n_EUS_CDS = model_results_df$n_EUS_CDS,
+    events_EUS_CDS = model_results_df$events_EUS_CDS,
+    n_ERCP = model_results_df$n_ERCP,
+    events_ERCP = model_results_df$events_ERCP,
+    Effect_estimate = model_results_df$Random_effect_estimate,
+    CI95_low = model_results_df$CI95_low,
+    CI95_high = model_results_df$CI95_high,
+    CI_method = model_results_df$Method,
+    Population_scope = model_results_df$Study_design,
+    Reanalysis_note = "Recalculated from independent source-level extraction records under current protocol; historical aggregate estimates excluded from model fitting.",
+    stringsAsFactors = FALSE
+  )
+} else {
+  data.frame()
+}
+legacy_standardized_results = data.frame(
+  Source_analysis = legacy_results_standardized$Source_analysis,
+  Source_table = legacy_results_standardized$Source_table,
+  Analysis_set = "Legacy pooled result",
+  Outcome = legacy_results_standardized$Harmonized_outcome,
+  Definition_scope = legacy_results_standardized$Definition_scope,
+  Protocol_category = legacy_results_standardized$Protocol_category,
+  Clinical_group = legacy_results_standardized$Clinical_group,
+  Effect_measure = legacy_results_standardized$Effect_measure,
+  k_studies = legacy_results_standardized$k_studies,
+  Studies = legacy_results_standardized$Studies,
+  n_EUS_CDS = legacy_results_standardized$n_EUS_CDS,
+  events_EUS_CDS = legacy_results_standardized$events_EUS_CDS,
+  n_ERCP = legacy_results_standardized$n_ERCP,
+  events_ERCP = legacy_results_standardized$events_ERCP,
+  Effect_estimate = legacy_results_standardized$Effect_estimate,
+  CI95_low = legacy_results_standardized$CI95_low,
+  CI95_high = legacy_results_standardized$CI95_high,
+  CI_method = legacy_results_standardized$CI_method,
+  Population_scope = legacy_results_standardized$Population_scope,
+  Reanalysis_note = legacy_results_standardized$Reanalysis_note,
+  stringsAsFactors = FALSE
+)
+current_legacy_comparison = dplyr::bind_rows(
+  current_standardized_results, legacy_standardized_results
+) %>%
+  dplyr::arrange(Outcome, Effect_measure, Source_analysis, Analysis_set)
+save_tab(current_legacy_comparison, "04_current_vs_legacy_standardized", "009_Previous AI Analyses")
+
 run_summary = data.frame(
   Metric = c(
     "Input rows", "Studies", "Outcome labels after conservative harmonisation",
