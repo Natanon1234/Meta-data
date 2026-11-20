@@ -1,32 +1,1107 @@
 # =============================================================================
 
 # ---- Setup and Imports ------------------------------------------------------
+options(stringsAsFactors = FALSE, scipen = 999, width = 120)
+set.seed(20261120)
 
-# ---- Run Variables ---------
+auto_install_packages = TRUE
+packages = c("meta", "metafor", "dplyr", "ggplot2", "openxlsx")
+missing_packages = packages[!vapply(packages, requireNamespace, logical(1), quietly = TRUE)]
+if (length(missing_packages)) {
+  if (!auto_install_packages) stop("Install these packages first: ", paste(missing_packages, collapse = ", "))
+  install.packages(missing_packages, repos = "https://cloud.r-project.org")
+}
+if (!all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
+  stop("Required packages are unavailable: ", paste(missing_packages, collapse = ", "))
+}
+suppressPackageStartupMessages(invisible(lapply(packages, library, character.only = TRUE)))
+
+# ---- Run Variables ----------------------------------------------------------
 in_file = "maindata.csv"
-analyze_version = "V1.0.0"
-out_dir = "analyze_NK V1.0.0"
+analyze_version = "V1.1.0"
+out_dir = paste0("analyze_NK ", analyze_version)
+min_arm_n = 5L
+arm_experimental = "EUS-CDS"
+arm_control = "ERCP"
 
-# ---- Configuration ---------
+# ---- Configuration ----------------------------------------------------------
+col_eus = "#1F4E79"
+col_pool = "#B2182B"
+col_grey = "grey45"
 
-#put stuff here
+# ---- Setup WD and output ----------------------------------------------------
+find_input = function(file) {
+  candidates = file.path(getwd(), file)
+  script_arg = grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)
+  if (length(script_arg)) {
+    script_path = sub("^--file=", "", script_arg[1])
+    candidates = c(candidates, file.path(dirname(normalizePath(script_path, winslash = "/", mustWork = FALSE)), file))
+  }
+  found = candidates[file.exists(candidates)]
+  if (!length(found)) stop("Cannot find ", file, ". Set the working directory to the project folder.", call. = FALSE)
+  normalizePath(found[1], winslash = "/", mustWork = TRUE)
+}
+input_path = find_input(in_file)
+project_dir = dirname(input_path)
+output_path = file.path(project_dir, out_dir)
+output_dirs = c(
+  "001_Input Analyze", "002_Study Level Output", "003_Forrest Plot",
+  "004_Pooled Plot", "005_Publication Bias", "006_Summary",
+  "007_Additional", "008_Protocol Audit"
+)
+for (folder in output_dirs) dir.create(file.path(output_path, folder), recursive = TRUE, showWarnings = FALSE)
 
-# ---- Setup WD and out ------
-dir.create(out_dir)
-dir.create(paste0(out_dir,"/001_Input Analyze"))
-dir.create(paste0(out_dir,"/002_Study Level Output"))
-dir.create(paste0(out_dir,"/003_Forrest Plot"))
-dir.create(paste0(out_dir,"/004_Pooled Plot"))
-dir.create(paste0(out_dir,"/005_Publication Bias"))
-dir.create(paste0(out_dir,"/006_Summary"))
-dir.create(paste0(out_dir,"/007_Additional"))
+theme_pub = function(base = 10) {
+  ggplot2::theme_classic(base_size = base, base_family = "sans") +
+    ggplot2::theme(
+      axis.text = ggplot2::element_text(colour = "black"),
+      axis.line = ggplot2::element_line(linewidth = 0.4),
+      axis.ticks = ggplot2::element_line(linewidth = 0.4),
+      plot.title = ggplot2::element_text(face = "bold", size = base + 1),
+      plot.caption = ggplot2::element_text(colour = col_grey, hjust = 0, size = max(6, base - 2)),
+      strip.background = ggplot2::element_blank(),
+      strip.text = ggplot2::element_text(face = "bold"),
+      legend.position = "bottom"
+    )
+}
+save_plot = function(plot, name, folder, width = 9, height = 6) {
+  target = file.path(output_path, folder)
+  dir.create(target, recursive = TRUE, showWarnings = FALSE)
+  ggplot2::ggsave(file.path(target, paste0(name, ".png")), plot, width = width, height = height, dpi = 300, bg = "white")
+  ggplot2::ggsave(file.path(target, paste0(name, ".pdf")), plot, width = width, height = height,
+                  device = grDevices::cairo_pdf, bg = "white")
+}
+TABLES = list()
+save_tab = function(x, name, folder = "001_Input Analyze") {
+  target = file.path(output_path, folder)
+  dir.create(target, recursive = TRUE, showWarnings = FALSE)
+  utils::write.csv(x, file.path(target, paste0(name, ".csv")), row.names = FALSE, na = "", fileEncoding = "UTF-8")
+  sheet = substr(gsub("[^A-Za-z0-9_]", "_", name), 1, 31)
+  if (sheet %in% names(TABLES)) sheet = substr(paste0(sheet, "_", length(TABLES) + 1L), 1, 31)
+  TABLES[[sheet]] <<- x
+  invisible(x)
+}
+safe_name = function(x) {
+  z = gsub("[^A-Za-z0-9]+", "_", as.character(x))
+  z = gsub("^_+|_+$", "", z)
+  ifelse(is.na(z) | z == "", "unnamed", z)
+}
+fmt = function(x, digits = 2) ifelse(is.na(x), "", formatC(x, format = "f", digits = digits))
+fmt_ci = function(est, lo, hi, digits = 2) {
+  ifelse(is.na(est) | is.na(lo) | is.na(hi), "", sprintf("%s [%s, %s]", fmt(est, digits), fmt(lo, digits), fmt(hi, digits)))
+}
+section = function(x) cat("\n", strrep("=", 74), "\n", x, "\n", strrep("=", 74), "\n", sep = "")
 
 # ---- Data Setup -------------------------------------------------------------
-# ---- Parse and describe ----
-parser = read.csv(in_file, check.names = FALSE, na.strings = c("", "NA"), stringsAsFactors = FALSE)
-print("Included Studes__________________")
-print(unique(parser[[2]]))
+section("STEP 1  Read and validate the extraction file")
 
-# ---- Outcome Definitions ----
+expected_columns = c(
+  "ES_number", "Study", "Outcome", "Protocol_category", "Domain", "Classification",
+  "Grades_counted (ISGPS A=0,B=1,C=2; Clavien-Dindo I-V=1-5)", "Data_type", "Dataset",
+  "Statistic", "Exp_value", "Exp_disp", "Exp_n", "Ctrl_value", "Ctrl_disp", "Ctrl_n",
+  "Role", "Derived", "Source_URL", "Source_location", "Verbatim_snippet", "Comments",
+  "Effect_measure", "Effect_estimate", "CI95_low", "CI95_high", "Conversion",
+  "Exp_analysis_value", "Exp_analysis_SD", "Ctrl_analysis_value", "Ctrl_analysis_SD"
+)
 
+raw = utils::read.csv(
+  input_path, header = TRUE, stringsAsFactors = FALSE, check.names = FALSE,
+  colClasses = "character", na.strings = NULL, strip.white = TRUE,
+  fileEncoding = "UTF-8", comment.char = ""
+)
+raw = raw[apply(raw, 1, function(z) any(nzchar(trimws(z)))), , drop = FALSE]
+missing_columns = setdiff(expected_columns, names(raw))
+if (length(missing_columns)) {
+  stop("Required column(s) missing from maindata.csv: ", paste(missing_columns, collapse = ", "), call. = FALSE)
+}
+for (nm in names(raw)) {
+  raw[[nm]] = trimws(raw[[nm]])
+  raw[[nm]][is.na(raw[[nm]])] = ""
+}
+dat = raw
 
+parse_num = function(x) {
+  z = trimws(as.character(x))
+  z[z == "" | toupper(z) %in% c("NR", "NA", "N/A", "NOT REPORTED", "NOT AVAILABLE", "NOT APPLICABLE")] = NA_character_
+  z = gsub(",", "", z, fixed = TRUE)
+  suppressWarnings(as.numeric(z))
+}
+parse_pair = function(x) {
+  z = trimws(as.character(x))
+  if (is.na(z) || z == "") return(c(NA_real_, NA_real_))
+  hit = regmatches(z, regexec("^\\s*(-?[0-9]+(?:\\.[0-9]+)?)\\s*[-–—−]\\s*(-?[0-9]+(?:\\.[0-9]+)?)\\s*$", z, perl = TRUE))[[1]]
+  if (length(hit) == 3) return(c(as.numeric(hit[2]), as.numeric(hit[3])))
+  c(NA_real_, NA_real_)
+}
+clean_text = function(x) {
+  z = gsub("-[[:space:]]*[\r\n]+[[:space:]]*", "", as.character(x), perl = TRUE)
+  z = gsub("[\r\n]+", " ", z, perl = TRUE)
+  trimws(gsub("[[:space:]]+", " ", z, perl = TRUE))
+}
+numeric_fields = c(
+  "ES_number", "Exp_value", "Exp_n", "Ctrl_value", "Ctrl_n", "Effect_estimate",
+  "CI95_low", "CI95_high", "Exp_analysis_value", "Exp_analysis_SD",
+  "Ctrl_analysis_value", "Ctrl_analysis_SD"
+)
+for (nm in numeric_fields) dat[[paste0(nm, "_num")]] = parse_num(dat[[nm]])
+dat$ES_number_num = as.integer(dat$ES_number_num)
+year_text = ifelse(grepl("(19|20)[0-9]{2}", dat$Study),
+                   sub(".*?((19|20)[0-9]{2}).*", "\\1", dat$Study, perl = TRUE), NA_character_)
+dat$Study_year = suppressWarnings(as.integer(year_text))
+dat$Outcome_source = dat$Outcome
+dat$Outcome_clean = clean_text(dat$Outcome_source)
+dat$Outcome = dat$Outcome_clean
+
+# ---- Outcome Definitions ----------------------------------------------------
+outcome_key = tolower(dat$Outcome)
+dat$Outcome[outcome_key %in% c(
+  "postoperative pancreatic fistula, grade b/c", "cr-popf grade b/c"
+)] = "CR-POPF (ISGPS grade B/C)"
+dat$Outcome[outcome_key %in% c(
+  "clavien-dindo >= iiia", "major postoperative complication"
+)] = "Major morbidity (Clavien-Dindo >= IIIa)"
+dat$Outcome[outcome_key %in% c(
+  "perioperative mortality", "postoperative death"
+)] = "Postoperative mortality"
+
+rct_studies = c("Chen 2023 (ELEMENT)", "Bang 2018", "Anderloni 2026")
+observational_studies = c("Fritzsche 2025", "Janet 2023", "Belfil 2026")
+dat$Study_design = ifelse(
+  dat$Study %in% rct_studies, "Randomized controlled trial",
+  ifelse(dat$Study %in% observational_studies, "Comparative observational cohort",
+         "Other / unclear design")
+)
+dat$Dataset_class = ifelse(
+  grepl("PSM|matched", dat$Dataset, ignore.case = TRUE), "Propensity-score matched",
+  ifelse(grepl("unmatched", dat$Dataset, ignore.case = TRUE), "Unmatched",
+         ifelse(grepl("per attempt", dat$Dataset, ignore.case = TRUE), "Per attempt",
+                ifelse(grepl("ITT|first-intent|randomized", dat$Dataset, ignore.case = TRUE), "Intention-to-treat",
+                       ifelse(grepl("as-treated|per protocol", dat$Dataset, ignore.case = TRUE), "As-treated",
+                              "Other / unclear"))))
+)
+
+dat$Mortality_window = "not applicable"
+mortality_rows = dat$Outcome == "Postoperative mortality"
+mortality_text = paste(dat$Classification, dat$Comments)
+dat$Mortality_window[mortality_rows & grepl("window not stated|not stated", mortality_text, ignore.case = TRUE)] = "Unclear / not stated"
+dat$Mortality_window[mortality_rows & dat$Mortality_window == "not applicable" &
+                       grepl("90[ -]?day", dat$Classification, ignore.case = TRUE)] = "90-day"
+dat$Mortality_window[mortality_rows & dat$Mortality_window == "not applicable" &
+                       grepl("30[ -]?day", dat$Classification, ignore.case = TRUE)] = "30-day"
+dat$Mortality_window[mortality_rows & dat$Mortality_window == "not applicable" &
+                       grepl("in[ -]?hospital", dat$Classification, ignore.case = TRUE)] = "In-hospital"
+dat$Mortality_window[mortality_rows & dat$Mortality_window == "not applicable" &
+                       grepl("90[ -]?day", dat$Comments, ignore.case = TRUE)] = "90-day"
+dat$Mortality_window[mortality_rows & dat$Mortality_window == "not applicable" &
+                       grepl("30[ -]?day", dat$Comments, ignore.case = TRUE)] = "30-day"
+dat$Mortality_window[mortality_rows & dat$Mortality_window == "not applicable"] = "Unclear / not stated"
+
+grade_column = "Grades_counted (ISGPS A=0,B=1,C=2; Clavien-Dindo I-V=1-5)"
+grade_clean = clean_text(dat[[grade_column]])
+class_clean = clean_text(dat$Classification)
+class_std = tolower(class_clean)
+class_std[grepl("isgps|isgpf", class_std)] = "isgps"
+class_std[grepl("isgls", class_std)] = "isgls"
+class_std[grepl("clavien", class_std)] = "clavien-dindo"
+
+dat$Definition_label = "Definition not stated"
+popf_rows = dat$Outcome == "CR-POPF (ISGPS grade B/C)"
+popf_grade_confirmed = grepl("grade b/c|\\(b,? ?c\\)", paste(dat$Outcome_source, grade_clean), ignore.case = TRUE)
+dat$Definition_label[popf_rows & popf_grade_confirmed] = "ISGPS grade B/C"
+dat$Definition_label[popf_rows & !popf_grade_confirmed] = "Grade definition not confirmed"
+
+major_rows = dat$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)"
+major_grade_confirmed = grepl("3\\s*[-–]\\s*5|>=\\s*iii|iii\\s*[-–]\\s*v", paste(dat$Outcome_source, grade_clean), ignore.case = TRUE)
+dat$Definition_label[major_rows & major_grade_confirmed] = "Clavien-Dindo grade III or higher"
+dat$Definition_label[major_rows & !major_grade_confirmed] = "Clavien-Dindo grade not confirmed"
+dat$Definition_label[mortality_rows] = paste0(dat$Mortality_window[mortality_rows], " mortality")
+
+other_definition = !dat$Outcome %in% c(
+  "CR-POPF (ISGPS grade B/C)", "Major morbidity (Clavien-Dindo >= IIIa)", "Postoperative mortality"
+)
+for (i in which(other_definition)) {
+  cl = class_std[i]
+  gr = tolower(gsub("[[:space:]]+", "", grade_clean[i]))
+  if (cl == "" || is.na(cl)) cl = "definition not stated"
+  else if (cl == "isgps") cl = "ISGPS"
+  else if (cl == "isgls") cl = "ISGLS"
+  else if (cl == "clavien-dindo") cl = "Clavien-Dindo"
+  else cl = class_clean[i]
+  if (gr == "" || is.na(gr) || grepl("not stated|not reported", gr)) {
+    dat$Definition_label[i] = if (cl == "definition not stated") "Definition not stated" else paste0(cl, "; grade not stated")
+  } else {
+    dat$Definition_label[i] = paste0(cl, "; grades ", grade_clean[i])
+  }
+}
+
+dat$Protocol_primary_outcome = dat$Outcome %in% c(
+  "CR-POPF (ISGPS grade B/C)",
+  "Major morbidity (Clavien-Dindo >= IIIa)",
+  "Postoperative mortality"
+)
+
+# ---- Eligibility and data quality -------------------------------------------
+dat$Role = toupper(trimws(dat$Role))
+dat$Data_type = tolower(trimws(dat$Data_type))
+dat$Analysis_measure = ifelse(dat$Data_type == "binary", "RR",
+                              ifelse(dat$Data_type == "continuous", "MD",
+                                     ifelse(dat$Data_type == "time-to-event", "HR", NA_character_)))
+dat$Definition_signature = paste(
+  dat$Data_type, dat$Definition_label, dat$Protocol_category,
+  ifelse(dat$Outcome == "Postoperative mortality", dat$Mortality_window, "not applicable"),
+  sep = " || "
+)
+dat$Derived_flag = !tolower(trimws(dat$Derived)) %in% c("", "no", "none")
+caution_pattern = paste(
+  "grade not stated", "may include grades", "window not stated",
+  "denominator[s]? derived", "denominator[s]? not printed",
+  "n with data not printed", "arm n assumed", "assumed from",
+  "internally inconsistent", "source inconsistency",
+  "interpretation unconfirmed", "not confirmed", "not stated in the table",
+  "composite built", "counted twice", "not the protocol population",
+  sep = "|"
+)
+dat$Comparability_caution = grepl(
+  caution_pattern, paste(dat$Comments, dat$Classification),
+  ignore.case = TRUE, perl = TRUE
+)
+dat$Mortality_window_eligible = !mortality_rows | dat$Mortality_window %in% c("90-day", "30-day")
+
+n_ok = function(x) !is.na(x) & x >= min_arm_n & abs(x - round(x)) < 1e-8
+int_ok = function(x) !is.na(x) & abs(x - round(x)) < 1e-8
+
+dat$Binary_valid = with(dat,
+  Data_type == "binary" & Statistic == "events" &
+    Effect_measure %in% c("RR", "") &
+    !is.na(Exp_value_num) & !is.na(Ctrl_value_num) &
+    n_ok(Exp_n_num) & n_ok(Ctrl_n_num) &
+    int_ok(Exp_value_num) & int_ok(Ctrl_value_num) &
+    Exp_value_num >= 0 & Ctrl_value_num >= 0 &
+    Exp_value_num <= Exp_n_num & Ctrl_value_num <= Ctrl_n_num
+)
+dat$Binary_informative = dat$Binary_valid & !(
+  (dat$Exp_value_num == 0 & dat$Ctrl_value_num == 0) |
+  (dat$Exp_value_num == dat$Exp_n_num & dat$Ctrl_value_num == dat$Ctrl_n_num)
+)
+dat$Continuous_valid = with(dat,
+  Data_type == "continuous" & Effect_measure %in% c("MD", "") &
+    Statistic %in% c("median_iqr", "mean_sd", "mean_ci") &
+    n_ok(Exp_n_num) & n_ok(Ctrl_n_num) &
+    !is.na(Exp_analysis_value_num) & !is.na(Ctrl_analysis_value_num) &
+    !is.na(Exp_analysis_SD_num) & Exp_analysis_SD_num > 0 &
+    !is.na(Ctrl_analysis_SD_num) & Ctrl_analysis_SD_num > 0
+)
+dat$HR_lower = NA_real_
+dat$HR_upper = NA_real_
+for (i in which(dat$Data_type == "time-to-event" & dat$Statistic == "HR")) {
+  hr_ci = parse_pair(dat$Exp_disp[i])
+  dat$HR_lower[i] = hr_ci[1]
+  dat$HR_upper[i] = hr_ci[2]
+}
+dat$HR_valid = dat$Data_type == "time-to-event" & dat$Statistic == "HR" &
+  !is.na(dat$Exp_value_num) & dat$Exp_value_num > 0 &
+  !is.na(dat$HR_lower) & !is.na(dat$HR_upper) &
+  dat$HR_lower > 0 & dat$HR_upper > dat$HR_lower
+
+dat$Numeric_meta_eligible = dat$Binary_informative | dat$Continuous_valid | dat$HR_valid
+dat$Protocol_meta_eligible = dat$Numeric_meta_eligible & dat$Mortality_window_eligible
+dat$Meta_exclusion_reason = ""
+for (i in seq_len(nrow(dat))) {
+  if (dat$Data_type[i] == "binary" && !dat$Binary_valid[i]) {
+    if (is.na(dat$Exp_value_num[i]) || is.na(dat$Ctrl_value_num[i]) ||
+        is.na(dat$Exp_n_num[i]) || is.na(dat$Ctrl_n_num[i])) {
+      dat$Meta_exclusion_reason[i] = "Missing, NR, NA, or non-numeric event/denominator."
+    } else if (!n_ok(dat$Exp_n_num[i]) || !n_ok(dat$Ctrl_n_num[i])) {
+      dat$Meta_exclusion_reason[i] = paste0("Arm sample size below ", min_arm_n, " or not an integer.")
+    } else {
+      dat$Meta_exclusion_reason[i] = "Event counts must be integers within the arm denominators."
+    }
+  } else if (dat$Binary_valid[i] && !dat$Binary_informative[i]) {
+    dat$Meta_exclusion_reason[i] = "Double-zero or double-all-event table; RR is not estimable."
+  } else if (dat$Data_type[i] == "continuous" && !dat$Continuous_valid[i]) {
+    if (dat$Statistic[i] == "median_range") {
+      dat$Meta_exclusion_reason[i] = "Median/range retained descriptively; not converted."
+    } else if (!n_ok(dat$Exp_n_num[i]) || !n_ok(dat$Ctrl_n_num[i])) {
+      dat$Meta_exclusion_reason[i] = paste0("Arm sample size missing, below ", min_arm_n, ", or not an integer.")
+    } else {
+      dat$Meta_exclusion_reason[i] = "No valid analysis mean and positive SD in both arms."
+    }
+  } else if (dat$Data_type[i] == "time-to-event" && !dat$HR_valid[i]) {
+    dat$Meta_exclusion_reason[i] = "Hazard ratio or confidence interval could not be parsed."
+  } else if (mortality_rows[i] && !dat$Mortality_window_eligible[i]) {
+    dat$Meta_exclusion_reason[i] = paste0(
+      "Mortality window is ", dat$Mortality_window[i],
+      "; protocol requires 30- or 90-day mortality."
+    )
+  } else if (dat$Role[i] %in% c("NODATA", "INDIRECT", "DESC", "SINGLE")) {
+    dat$Meta_exclusion_reason[i] = paste0("Role ", dat$Role[i], " is retained outside the primary POOL lane.")
+  } else if (dat$Statistic[i] == "NR" || dat$Data_type[i] == "na") {
+    dat$Meta_exclusion_reason[i] = "Not reported or not applicable."
+  }
+}
+dat$Outcome_direction = ifelse(
+  dat$Outcome %in% c("R0 resection", "Technical success", "Clinical success"), "higher is better",
+  ifelse(dat$Outcome == "Days from drainage to surgery", "neutral",
+         ifelse(dat$Data_type == "continuous", "lower is better",
+                ifelse(dat$Data_type == "time-to-event", "lower hazard is better", "lower risk is better")))
+)
+
+# ---- Input audit outputs -----------------------------------------------------
+column_dictionary = data.frame(
+  Column = expected_columns,
+  Storage_type = vapply(expected_columns, function(nm) class(dat[[nm]])[1], character(1)),
+  Nonblank_n = vapply(expected_columns, function(nm) sum(nzchar(dat[[nm]])), integer(1)),
+  Unique_nonblank_n = vapply(expected_columns, function(nm) length(unique(dat[[nm]][nzchar(dat[[nm]])])), integer(1)),
+  Example = vapply(expected_columns, function(nm) {
+    z = dat[[nm]][nzchar(dat[[nm]])]
+    if (!length(z)) "" else substr(z[1], 1, 100)
+  }, character(1)),
+  stringsAsFactors = FALSE
+)
+save_tab(column_dictionary, "01_column_dictionary")
+
+missingness = do.call(rbind, lapply(expected_columns, function(nm) {
+  z = toupper(trimws(dat[[nm]]))
+  data.frame(
+    Column = nm, Blank_n = sum(z == ""),
+    NR_n = sum(z %in% c("NR", "NOT REPORTED", "NOT AVAILABLE")),
+    NA_token_n = sum(z %in% c("NA", "N/A", "NOT APPLICABLE")),
+    Nonblank_n = sum(z != ""), stringsAsFactors = FALSE
+  )
+}))
+save_tab(missingness, "02_missingness_by_column")
+
+parse_audit = do.call(rbind, lapply(numeric_fields, function(nm) {
+  data.frame(
+    ES_number = dat$ES_number, Study = dat$Study, Outcome = dat$Outcome_source,
+    Field = nm, Original_value = dat[[nm]],
+    Parsed_numeric = dat[[paste0(nm, "_num")]],
+    Parse_status = ifelse(dat[[nm]] == "", "blank",
+                          ifelse(is.na(dat[[paste0(nm, "_num")]]), "non-numeric / NR / NA", "numeric")),
+    stringsAsFactors = FALSE
+  )
+}))
+save_tab(parse_audit, "03_numeric_parse_audit")
+
+eligibility_audit = dat[, c(
+  "ES_number", "Study", "Study_year", "Study_design", "Outcome_source", "Outcome",
+  "Protocol_category", "Domain", "Classification", grade_column, "Definition_label",
+  "Definition_signature", "Data_type", "Dataset", "Dataset_class", "Statistic", "Role",
+  "Derived", "Derived_flag", "Comparability_caution", "Binary_valid", "Binary_informative",
+  "Continuous_valid", "HR_valid", "Numeric_meta_eligible", "Mortality_window",
+  "Mortality_window_eligible", "Protocol_meta_eligible", "Meta_exclusion_reason",
+  "Exp_value", "Exp_n", "Ctrl_value", "Ctrl_n", "Comments"
+)]
+save_tab(eligibility_audit, "04_record_level_eligibility")
+
+study_overview = dat %>%
+  dplyr::group_by(Study, Study_year, Study_design) %>%
+  dplyr::summarise(
+    records = dplyr::n(), POOL = sum(Role == "POOL"), SENS = sum(Role == "SENS"),
+    SINGLE = sum(Role == "SINGLE"), DESC = sum(Role == "DESC"),
+    INDIRECT = sum(Role == "INDIRECT"), NODATA = sum(Role == "NODATA"),
+    datasets = paste(unique(Dataset[nzchar(Dataset)]), collapse = "; "),
+    .groups = "drop"
+  ) %>% dplyr::arrange(Study_year, Study)
+save_tab(study_overview, "05_study_overview", "002_Study Level Output")
+
+outcome_inventory = dat %>%
+  dplyr::group_by(Outcome, Definition_label, Protocol_category, Data_type) %>%
+  dplyr::summarise(
+    studies = dplyr::n_distinct(Study), records = dplyr::n(),
+    POOL = sum(Role == "POOL"), SENS = sum(Role == "SENS"),
+    SINGLE = sum(Role == "SINGLE"), DESC = sum(Role == "DESC"),
+    INDIRECT = sum(Role == "INDIRECT"), NODATA = sum(Role == "NODATA"),
+    .groups = "drop"
+  ) %>% dplyr::arrange(Protocol_category, Outcome, Definition_label)
+save_tab(outcome_inventory, "06_outcome_inventory")
+
+domain_audit = dat %>%
+  dplyr::group_by(Outcome, Definition_label, Protocol_category) %>%
+  dplyr::summarise(
+    Domain_labels = paste(sort(unique(Domain[nzchar(Domain)])), collapse = "; "),
+    n_domains = dplyr::n_distinct(Domain[nzchar(Domain)]),
+    Study_labels = paste(sort(unique(Study)), collapse = "; "),
+    .groups = "drop"
+  )
+save_tab(domain_audit, "07_domain_consistency")
+
+dataset_audit = dat %>%
+  dplyr::filter(Role %in% c("POOL", "SENS")) %>%
+  dplyr::group_by(Outcome, Definition_label, Protocol_category, Study_design) %>%
+  dplyr::summarise(
+    Studies = dplyr::n_distinct(Study),
+    Dataset_definitions = paste(sort(unique(Dataset)), collapse = " || "),
+    Dataset_classes = paste(sort(unique(Dataset_class)), collapse = "; "),
+    Any_derived = any(Derived_flag),
+    Any_caution = any(Comparability_caution),
+    .groups = "drop"
+  )
+save_tab(dataset_audit, "08_dataset_comparability")
+
+mortality_audit = dat[mortality_rows, c(
+  "ES_number", "Study", "Outcome_source", "Outcome", "Classification",
+  "Mortality_window", "Role", "Dataset", "Exp_value", "Exp_n",
+  "Ctrl_value", "Ctrl_n", "Protocol_meta_eligible", "Meta_exclusion_reason", "Comments"
+)]
+save_tab(mortality_audit, "09_mortality_window_review", "008_Protocol Audit")
+
+source_rr = dat[dat$Binary_valid, , drop = FALSE]
+if (nrow(source_rr)) {
+  source_rr$Crude_RR_no_correction = with(source_rr,
+    (Exp_value_num / Exp_n_num) / (Ctrl_value_num / Ctrl_n_num)
+  )
+  source_rr$Relative_difference_vs_source_pct = ifelse(
+    !is.na(source_rr$Effect_estimate_num) & is.finite(source_rr$Crude_RR_no_correction) &
+      source_rr$Effect_estimate_num != 0,
+    100 * (source_rr$Crude_RR_no_correction - source_rr$Effect_estimate_num) / source_rr$Effect_estimate_num,
+    NA_real_
+  )
+  save_tab(source_rr[, c(
+    "ES_number", "Study", "Outcome", "Role", "Dataset",
+    "Exp_value", "Exp_n", "Ctrl_value", "Ctrl_n", "Effect_estimate",
+    "Crude_RR_no_correction", "Relative_difference_vs_source_pct", "Derived", "Comments"
+  )], "10_source_rr_crosscheck", "008_Protocol Audit")
+}
+
+# ---- Effect Sizes ------------------------------------------------------------
+section("STEP 2  Calculate study-level effects")
+
+effect_rows = dat[
+  dat$Numeric_meta_eligible &
+    dat$Role %in% c("POOL", "SENS", "SINGLE", "DESC", "INDIRECT"),
+  , drop = FALSE
+]
+effect_rows$TE = NA_real_
+effect_rows$seTE = NA_real_
+effect_rows$Variance = NA_real_
+effect_rows$Estimate = NA_real_
+effect_rows$CI95_low_calc = NA_real_
+effect_rows$CI95_high_calc = NA_real_
+
+binary_idx = which(effect_rows$Analysis_measure == "RR")
+if (length(binary_idx)) {
+  es_rr = metafor::escalc(
+    measure = "RR",
+    ai = effect_rows$Exp_value_num[binary_idx],
+    n1i = effect_rows$Exp_n_num[binary_idx],
+    ci = effect_rows$Ctrl_value_num[binary_idx],
+    n2i = effect_rows$Ctrl_n_num[binary_idx],
+    add = 0.5, to = "only0", drop00 = TRUE
+  )
+  effect_rows$TE[binary_idx] = as.numeric(es_rr$yi)
+  effect_rows$Variance[binary_idx] = as.numeric(es_rr$vi)
+}
+continuous_idx = which(effect_rows$Analysis_measure == "MD")
+if (length(continuous_idx)) {
+  es_md = metafor::escalc(
+    measure = "MD",
+    m1i = effect_rows$Exp_analysis_value_num[continuous_idx],
+    sd1i = effect_rows$Exp_analysis_SD_num[continuous_idx],
+    n1i = effect_rows$Exp_n_num[continuous_idx],
+    m2i = effect_rows$Ctrl_analysis_value_num[continuous_idx],
+    sd2i = effect_rows$Ctrl_analysis_SD_num[continuous_idx],
+    n2i = effect_rows$Ctrl_n_num[continuous_idx]
+  )
+  effect_rows$TE[continuous_idx] = as.numeric(es_md$yi)
+  effect_rows$Variance[continuous_idx] = as.numeric(es_md$vi)
+}
+hr_idx = which(effect_rows$Analysis_measure == "HR")
+if (length(hr_idx)) {
+  effect_rows$TE[hr_idx] = log(effect_rows$Exp_value_num[hr_idx])
+  effect_rows$seTE[hr_idx] = (
+    log(effect_rows$HR_upper[hr_idx]) - log(effect_rows$HR_lower[hr_idx])
+  ) / (2 * qnorm(0.975))
+  effect_rows$Variance[hr_idx] = effect_rows$seTE[hr_idx]^2
+}
+effect_rows$seTE = ifelse(is.na(effect_rows$seTE), sqrt(effect_rows$Variance), effect_rows$seTE)
+effect_rows$Estimate = ifelse(effect_rows$Analysis_measure %in% c("RR", "HR"), exp(effect_rows$TE), effect_rows$TE)
+effect_rows$CI95_low_calc = ifelse(
+  effect_rows$Analysis_measure %in% c("RR", "HR"),
+  exp(effect_rows$TE - qnorm(0.975) * effect_rows$seTE),
+  effect_rows$TE - qnorm(0.975) * effect_rows$seTE
+)
+effect_rows$CI95_high_calc = ifelse(
+  effect_rows$Analysis_measure %in% c("RR", "HR"),
+  exp(effect_rows$TE + qnorm(0.975) * effect_rows$seTE),
+  effect_rows$TE + qnorm(0.975) * effect_rows$seTE
+)
+hr_effect = effect_rows$Analysis_measure == "HR"
+effect_rows$CI95_low_calc[hr_effect] = effect_rows$HR_lower[hr_effect]
+effect_rows$CI95_high_calc[hr_effect] = effect_rows$HR_upper[hr_effect]
+effect_rows$Estimate[hr_effect] = effect_rows$Exp_value_num[hr_effect]
+save_tab(effect_rows, "01_individual_effect_sizes", "002_Study Level Output")
+
+# ---- Analysis Groups ---------------------------------------------------------
+analysis_key = function(x) paste(
+  x$Outcome, x$Definition_signature, x$Study_design,
+  sep = " || "
+)
+order_studies = function(x) {
+  x[order(is.na(x$Study_year), x$Study_year, x$Study, x$ES_number_num), , drop = FALSE]
+}
+extract_value = function(object, field) {
+  z = object[[field]]
+  if (is.null(z) || !length(z)) return(NA_real_)
+  suppressWarnings(as.numeric(z[1]))
+}
+to_natural = function(x, measure) if (measure %in% c("RR", "HR")) exp(x) else x
+
+fit_model = function(x, measure, tau_method = "REML") {
+  x = order_studies(x)
+  prediction = length(unique(x$Study)) >= 3
+  if (measure == "RR") {
+    return(meta::metabin(
+      event.e = x$Exp_value_num, n.e = x$Exp_n_num,
+      event.c = x$Ctrl_value_num, n.c = x$Ctrl_n_num,
+      studlab = x$Study, sm = "RR", method = "Inverse",
+      incr = 0.5, method.incr = "only0", allstudies = FALSE,
+      common = FALSE, random = TRUE, method.tau = tau_method,
+      method.random.ci = "HK", adhoc.hakn.ci = "se",
+      prediction = prediction, method.predict = "V",
+      label.e = arm_experimental, label.c = arm_control,
+      keepdata = TRUE, warn = TRUE
+    ))
+  }
+  if (measure == "MD") {
+    return(meta::metacont(
+      n.e = x$Exp_n_num, mean.e = x$Exp_analysis_value_num, sd.e = x$Exp_analysis_SD_num,
+      n.c = x$Ctrl_n_num, mean.c = x$Ctrl_analysis_value_num, sd.c = x$Ctrl_analysis_SD_num,
+      studlab = x$Study, sm = "MD", method = "Inverse",
+      common = FALSE, random = TRUE, method.tau = tau_method,
+      method.random.ci = "HK", adhoc.hakn.ci = "se",
+      prediction = prediction, method.predict = "V",
+      label.e = arm_experimental, label.c = arm_control,
+      keepdata = TRUE, warn = TRUE
+    ))
+  }
+  if (measure == "HR") {
+    return(meta::metagen(
+      TE = x$TE, seTE = x$seTE, studlab = x$Study, sm = "HR",
+      common = FALSE, random = TRUE, method.tau = tau_method,
+      method.random.ci = "HK", adhoc.hakn.ci = "se",
+      prediction = prediction, method.predict = "V",
+      keepdata = TRUE, warn = TRUE
+    ))
+  }
+  stop("Unsupported effect measure: ", measure, call. = FALSE)
+}
+
+model_results = list()
+study_results = list()
+crosscheck_results = list()
+exclusion_log = list()
+plot_index = list()
+model_objects = list()
+
+log_exclusion = function(lane, x, stage, reason) {
+  exclusion_log[[length(exclusion_log) + 1L]] <<- data.frame(
+    Analysis_set = lane,
+    Outcome = if (nrow(x)) x$Outcome[1] else "",
+    Definition = if (nrow(x)) x$Definition_label[1] else "",
+    Protocol_category = if (nrow(x)) x$Protocol_category[1] else "",
+    Study_design = if (nrow(x)) x$Study_design[1] else "",
+    Stage = stage, Reason = reason,
+    ES_numbers = if (nrow(x)) paste(x$ES_number, collapse = ";") else "",
+    stringsAsFactors = FALSE
+  )
+}
+
+make_model_plan = function(x, lane) {
+  if (!nrow(x)) return(data.frame())
+  groups = split(seq_len(nrow(x)), analysis_key(x))
+  do.call(rbind, lapply(groups, function(ii) {
+    z = x[ii, , drop = FALSE]
+    duplicate = anyDuplicated(z$Study) > 0L
+    k = length(unique(z$Study))
+    data.frame(
+      Analysis_set = lane, Outcome = z$Outcome[1],
+      Definition = z$Definition_label[1],
+      Protocol_category = z$Protocol_category[1],
+      Data_type = z$Data_type[1], Study_design = z$Study_design[1],
+      Mortality_window = z$Mortality_window[1],
+      Records = nrow(z), Independent_studies = k,
+      Duplicate_study_rows = duplicate,
+      Derived_records = sum(z$Derived_flag),
+      Caution_records = sum(z$Comparability_caution),
+      Pooling_decision = if (duplicate) "Not pooled: duplicate study rows" else if (k >= 2) "Eligible for pooling" else "Single study: unpooled",
+      ES_numbers = paste(z$ES_number, collapse = ";"),
+      stringsAsFactors = FALSE
+    )
+  }))
+}
+
+run_lane = function(lane, lane_data) {
+  if (!nrow(lane_data)) return(invisible(NULL))
+  groups = split(seq_len(nrow(lane_data)), analysis_key(lane_data))
+  for (ii in groups) {
+    x = order_studies(lane_data[ii, , drop = FALSE])
+    measure = unique(x$Analysis_measure)[1]
+    k = length(unique(x$Study))
+    duplicate = anyDuplicated(x$Study) > 0L
+    if (length(unique(x$Analysis_measure)) != 1L) {
+      log_exclusion(lane, x, "model eligibility", "Mixed effect measures in one endpoint-definition group.")
+      next
+    }
+    if (duplicate || k < 2L) {
+      x$Random_effect_weight = NA_real_
+      x$Pooling_status = if (duplicate) "Unpooled: repeated rows from one study" else "Single study; not pooled"
+      study_results[[length(study_results) + 1L]] <<- x
+      log_exclusion(
+        lane, x, "pooling eligibility",
+        if (duplicate) "Repeated rows from one study within this exact outcome-definition-design stratum; not treated as independent."
+        else "Only one independent study; no pooled estimate or prediction interval."
+      )
+      next
+    }
+    fit = tryCatch(fit_model(x, measure, "REML"), error = function(e) {
+      log_exclusion(lane, x, "REML model", conditionMessage(e))
+      NULL
+    })
+    if (is.null(fit)) next
+    model_key = paste(lane, safe_name(x$Outcome[1]), safe_name(x$Definition_label[1]),
+                      safe_name(x$Protocol_category[1]), safe_name(x$Study_design[1]), sep = "_")
+    model_objects[[model_key]] <<- fit
+    x$Random_effect_weight = if (!is.null(fit$w.random)) as.numeric(fit$w.random) else NA_real_
+    x$Pooling_status = "Contributes to random-effects model"
+    study_results[[length(study_results) + 1L]] <<- x
+
+    estimate = to_natural(extract_value(fit, "TE.random"), measure)
+    ci_low = to_natural(extract_value(fit, "lower.random"), measure)
+    ci_high = to_natural(extract_value(fit, "upper.random"), measure)
+    prediction_low = extract_value(fit, "lower.predict")
+    prediction_high = extract_value(fit, "upper.predict")
+    if (measure %in% c("RR", "HR")) {
+      prediction_low = ifelse(is.na(prediction_low), NA_real_, exp(prediction_low))
+      prediction_high = ifelse(is.na(prediction_high), NA_real_, exp(prediction_high))
+    }
+
+    fit_dl = tryCatch(fit_model(x, measure, "DL"), error = function(e) NULL)
+    dl_estimate = if (is.null(fit_dl)) NA_real_ else to_natural(extract_value(fit_dl, "TE.random"), measure)
+    dl_low = if (is.null(fit_dl)) NA_real_ else to_natural(extract_value(fit_dl, "lower.random"), measure)
+    dl_high = if (is.null(fit_dl)) NA_real_ else to_natural(extract_value(fit_dl, "upper.random"), measure)
+
+    model_results[[length(model_results) + 1L]] <<- data.frame(
+      Analysis_set = lane, Outcome = x$Outcome[1],
+      Definition_label = x$Definition_label[1],
+      Definition_signature = x$Definition_signature[1],
+      Protocol_category = x$Protocol_category[1], Study_design = x$Study_design[1],
+      Mortality_window = x$Mortality_window[1],
+      Data_type = x$Data_type[1], Effect_measure = measure,
+      k_studies = k, k_records = nrow(x),
+      n_EUS_CDS = sum(x$Exp_n_num, na.rm = TRUE),
+      n_ERCP = sum(x$Ctrl_n_num, na.rm = TRUE),
+      events_EUS_CDS = if (measure == "RR") sum(x$Exp_value_num, na.rm = TRUE) else NA_real_,
+      events_ERCP = if (measure == "RR") sum(x$Ctrl_value_num, na.rm = TRUE) else NA_real_,
+      Random_effect_estimate = estimate, CI95_low = ci_low, CI95_high = ci_high,
+      tau2_REML = extract_value(fit, "tau2"), I2_pct = extract_value(fit, "I2"),
+      Q = extract_value(fit, "Q"), p_heterogeneity = extract_value(fit, "pval.Q"),
+      p_overall = extract_value(fit, "pval.random"),
+      Prediction_low = prediction_low, Prediction_high = prediction_high,
+      DL_estimate = dl_estimate, DL_CI95_low = dl_low, DL_CI95_high = dl_high,
+      Method = "Inverse-variance random effects; REML tau-squared; Hartung-Knapp CI with ad hoc SE safeguard",
+      stringsAsFactors = FALSE
+    )
+
+    crosscheck = tryCatch(
+      metafor::rma.uni(yi = x$TE, vi = x$Variance, method = "REML", test = "knha"),
+      error = function(e) NULL
+    )
+    if (!is.null(crosscheck)) {
+      cf_est = to_natural(as.numeric(crosscheck$b[1, 1]), measure)
+      cf_low = to_natural(as.numeric(crosscheck$ci.lb), measure)
+      cf_high = to_natural(as.numeric(crosscheck$ci.ub), measure)
+      crosscheck_results[[length(crosscheck_results) + 1L]] <<- data.frame(
+        Analysis_set = lane, Outcome = x$Outcome[1],
+        Definition_label = x$Definition_label[1],
+        Protocol_category = x$Protocol_category[1], Study_design = x$Study_design[1],
+        Effect_measure = measure, k_studies = k,
+        meta_REML_estimate = estimate, meta_CI95_low = ci_low, meta_CI95_high = ci_high,
+        metafor_REML_estimate = cf_est, metafor_CI95_low = cf_low, metafor_CI95_high = cf_high,
+        Absolute_estimate_difference = abs(estimate - cf_est),
+        Method = "metafor::rma.uni(method='REML', test='knha')",
+        stringsAsFactors = FALSE
+      )
+    }
+  }
+  invisible(NULL)
+}
+
+# ---- Run protocol and sensitivity lanes -------------------------------------
+protocol_rows = effect_rows[
+  effect_rows$Protocol_meta_eligible &
+    effect_rows$Role %in% c("POOL", "SENS"),
+  , drop = FALSE
+]
+pool_data = protocol_rows[protocol_rows$Role == "POOL", , drop = FALSE]
+sens_data = protocol_rows[protocol_rows$Role == "SENS", , drop = FALSE]
+no_derived_data = pool_data[!pool_data$Derived_flag, , drop = FALSE]
+strict_data = pool_data[
+  !pool_data$Derived_flag & !pool_data$Comparability_caution &
+    pool_data$Protocol_category != "Exploratory (not in amended list)",
+  , drop = FALSE
+]
+no_median_data = pool_data[
+  !grepl("median/IQR", pool_data$Conversion, ignore.case = TRUE),
+  , drop = FALSE
+]
+
+model_plan_parts = list(
+  make_model_plan(pool_data, "POOL"),
+  make_model_plan(sens_data, "SENS"),
+  make_model_plan(no_derived_data, "POOL_NO_DERIVED"),
+  make_model_plan(strict_data, "POOL_STRICT"),
+  make_model_plan(no_median_data, "POOL_NO_MEDIAN_IQR")
+)
+model_plan_parts = Filter(function(x) nrow(x) > 0, model_plan_parts)
+model_plan = if (length(model_plan_parts)) do.call(rbind, model_plan_parts) else data.frame()
+if (nrow(model_plan)) {
+  model_plan = model_plan[order(model_plan$Analysis_set, model_plan$Protocol_category,
+                                model_plan$Outcome, model_plan$Definition), , drop = FALSE]
+  save_tab(model_plan, "01_analysis_model_plan", "008_Protocol Audit")
+}
+
+run_lane("POOL", pool_data)
+run_lane("SENS", sens_data)
+run_lane("POOL_NO_DERIVED", no_derived_data)
+run_lane("POOL_STRICT", strict_data)
+run_lane("POOL_NO_MEDIAN_IQR", no_median_data)
+
+# ---- Study-level and outcome figures ----------------------------------------
+section("STEP 4  Create outcome-specific figures")
+
+write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
+  if (!nrow(lane_rows)) return(invisible(NULL))
+  figure_groups = split(seq_len(nrow(lane_rows)),
+                        paste(lane_rows$Outcome, lane_rows$Analysis_measure, sep = " || "))
+  for (ii in figure_groups) {
+    x = lane_rows[ii, , drop = FALSE]
+    outcome = unique(x$Outcome)[1]
+    measure = unique(x$Analysis_measure)[1]
+    if (length(measure) != 1L || is.na(measure)) next
+    plot_data = data.frame(
+      Panel_label = paste(x$Definition_label, x$Study_design, x$Protocol_category, sep = "\n"),
+      Study_label = paste(x$Study, x$Dataset, sep = " — "),
+      Estimate = x$Estimate, CI_low = x$CI95_low_calc, CI_high = x$CI95_high_calc,
+      Series = "Study", stringsAsFactors = FALSE
+    )
+    pooled = lane_summary[lane_summary$Outcome == outcome &
+                            lane_summary$Effect_measure == measure, , drop = FALSE]
+    if (nrow(pooled)) {
+      pooled_data = data.frame(
+        Panel_label = paste(pooled$Definition_label, pooled$Study_design,
+                            pooled$Protocol_category, sep = "\n"),
+        Study_label = "Random-effects summary",
+        Estimate = pooled$Random_effect_estimate,
+        CI_low = pooled$CI95_low, CI_high = pooled$CI95_high,
+        Series = "Pooled", stringsAsFactors = FALSE
+      )
+      plot_data = rbind(plot_data, pooled_data)
+    }
+    plot_data = plot_data[
+      is.finite(plot_data$Estimate) & is.finite(plot_data$CI_low) &
+        is.finite(plot_data$CI_high), , drop = FALSE
+    ]
+    if (!nrow(plot_data)) next
+    plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
+    plot_data$Panel_label = factor(plot_data$Panel_label, levels = unique(plot_data$Panel_label))
+    plot_data$Study_label = factor(plot_data$Study_label, levels = rev(unique(plot_data$Study_label)))
+    null_value = if (measure %in% c("RR", "HR")) 1 else 0
+    direction_text = if (measure == "RR") {
+      if (outcome %in% c("R0 resection", "Technical success", "Clinical success")) {
+        "For success outcomes, RR > 1 favours EUS-CDS."
+      } else {
+        "For adverse events, RR < 1 favours EUS-CDS."
+      }
+    } else if (measure == "HR") {
+      "HR < 1 favours EUS-CDS."
+    } else if (outcome == "Days from drainage to surgery") {
+      "Negative values indicate shorter time to surgery; this endpoint is descriptive."
+    } else {
+      "Negative values indicate a lower mean with EUS-CDS."
+    }
+
+    p = ggplot2::ggplot(plot_data, ggplot2::aes(x = Estimate, y = Study_label, colour = Series, shape = Series)) +
+      ggplot2::geom_vline(xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4) +
+      ggplot2::geom_errorbarh(ggplot2::aes(xmin = CI_low, xmax = CI_high), height = 0.18, linewidth = 0.55) +
+      ggplot2::geom_point(size = 2.5) +
+      ggplot2::scale_colour_manual(values = c("Study" = col_eus, "Pooled" = col_pool), drop = FALSE) +
+      ggplot2::scale_shape_manual(values = c("Study" = 15, "Pooled" = 18), drop = FALSE) +
+      ggplot2::facet_wrap(~Panel_label, scales = "free_y", ncol = 1) +
+      ggplot2::labs(
+        title = outcome,
+        subtitle = paste(lane, "| study design and definition kept in separate panels"),
+        x = if (measure == "RR") "Risk ratio, EUS-CDS versus ERCP (log scale)" else
+          if (measure == "HR") "Hazard ratio, EUS-CDS versus ERCP (log scale)" else
+            "Mean difference, EUS-CDS minus ERCP",
+        y = NULL,
+        caption = paste(direction_text, "Only compatible endpoint definitions and study-design strata are pooled.")
+      ) +
+      theme_pub(9) +
+      ggplot2::theme(
+        legend.title = ggplot2::element_blank(),
+        strip.text = ggplot2::element_text(hjust = 0),
+        panel.spacing = grid::unit(0.8, "lines")
+      )
+    if (measure %in% c("RR", "HR")) p = p + ggplot2::scale_x_log10()
+    panel_n = length(unique(plot_data$Panel_label))
+    height = max(3.8, 2.2 + 0.48 * nrow(plot_data) + 1.1 * panel_n)
+    filename = paste(lane, measure, safe_name(outcome), sep = "_")
+    save_plot(p, filename, folder, width = 10.5, height = min(height, 24))
+    plot_index[[length(plot_index) + 1L]] <<- data.frame(
+      Analysis_set = lane, Outcome = outcome, Effect_measure = measure,
+      Definition_panels = panel_n,
+      Study_effects = sum(plot_data$Series == "Study"),
+      Pooled_estimates = sum(plot_data$Series == "Pooled"),
+      Figure_PNG = file.path(folder, paste0(filename, ".png")),
+      Figure_PDF = file.path(folder, paste0(filename, ".pdf")),
+      stringsAsFactors = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
+model_results_df = if (length(model_results)) do.call(rbind, model_results) else data.frame()
+study_results_df = if (length(study_results)) do.call(rbind, study_results) else data.frame()
+crosscheck_df = if (length(crosscheck_results)) do.call(rbind, crosscheck_results) else data.frame()
+
+pool_plot_rows = effect_rows[effect_rows$Role == "POOL", , drop = FALSE]
+sens_plot_rows = effect_rows[effect_rows$Role == "SENS", , drop = FALSE]
+unpooled_plot_rows = effect_rows[effect_rows$Role %in% c("SINGLE", "DESC", "INDIRECT"), , drop = FALSE]
+primary_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "POOL", , drop = FALSE] else data.frame()
+sens_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "SENS", , drop = FALSE] else data.frame()
+
+write_outcome_figures("POOL", pool_plot_rows, primary_summary, "003_Forrest Plot")
+write_outcome_figures("SENS", sens_plot_rows, sens_summary, "007_Additional")
+write_outcome_figures("SINGLE_DESC_INDIRECT", unpooled_plot_rows, data.frame(), "002_Study Level Output")
+
+# ---- Data coverage figure ----------------------------------------------------
+role_levels = c("POOL", "SENS", "SINGLE", "DESC", "INDIRECT", "NODATA")
+coverage = dat %>%
+  dplyr::mutate(Role_rank = match(Role, role_levels)) %>%
+  dplyr::group_by(Outcome, Definition_label, Study) %>%
+  dplyr::slice_min(order_by = Role_rank, n = 1, with_ties = FALSE) %>%
+  dplyr::ungroup() %>%
+  dplyr::mutate(Role = factor(Role, levels = role_levels),
+                Outcome_panel = paste0(Outcome, "\n", Definition_label))
+coverage$Outcome_panel = factor(coverage$Outcome_panel, levels = rev(unique(coverage$Outcome_panel)))
+p_coverage = ggplot2::ggplot(coverage, ggplot2::aes(x = Study, y = Outcome_panel, fill = Role)) +
+  ggplot2::geom_tile(colour = "white", linewidth = 0.7) +
+  ggplot2::scale_fill_manual(
+    values = c(
+      "POOL" = col_eus, "SENS" = "#6BAED6", "SINGLE" = "#9ECAE1",
+      "DESC" = "#D9D9D9", "INDIRECT" = "#FDD0A2", "NODATA" = "#F7F7F7"
+    ),
+    drop = FALSE, name = "Extraction role"
+  ) +
+  ggplot2::scale_x_discrete(position = "top") +
+  ggplot2::labs(
+    title = "Outcome data available from each study",
+    x = NULL, y = NULL,
+    caption = "Rows retain distinct endpoint definitions. POOL and SENS records are not combined."
+  ) +
+  theme_pub(8.5) +
+  ggplot2::theme(
+    axis.text.x = ggplot2::element_text(angle = 30, hjust = 0),
+    axis.line = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank(),
+    legend.key.size = grid::unit(0.35, "cm"),
+    panel.grid = ggplot2::element_blank()
+  )
+save_plot(p_coverage, "Fig1_outcome_coverage", "003_Forrest Plot", 10,
+          max(7, 0.30 * nlevels(coverage$Outcome_panel) + 2))
+
+# ---- Additional analyses ----------------------------------------------------
+section("STEP 5  Sensitivity and robustness")
+
+leave_one_out = list()
+primary_groups = split(seq_len(nrow(pool_data)), analysis_key(pool_data))
+for (ii in primary_groups) {
+  x = order_studies(pool_data[ii, , drop = FALSE])
+  if (length(unique(x$Study)) < 3L || anyDuplicated(x$Study)) next
+  for (study in unique(x$Study)) {
+    reduced = x[x$Study != study, , drop = FALSE]
+    measure = unique(reduced$Analysis_measure)[1]
+    fit = tryCatch(fit_model(reduced, measure, "REML"), error = function(e) NULL)
+    if (is.null(fit)) next
+    leave_one_out[[length(leave_one_out) + 1L]] = data.frame(
+      Outcome = x$Outcome[1], Definition_label = x$Definition_label[1],
+      Protocol_category = x$Protocol_category[1], Study_design = x$Study_design[1],
+      Omitted_study = study, k_studies = length(unique(reduced$Study)),
+      Effect_measure = measure,
+      Estimate = to_natural(extract_value(fit, "TE.random"), measure),
+      CI95_low = to_natural(extract_value(fit, "lower.random"), measure),
+      CI95_high = to_natural(extract_value(fit, "upper.random"), measure),
+      stringsAsFactors = FALSE
+    )
+  }
+}
+loo_df = if (length(leave_one_out)) do.call(rbind, leave_one_out) else data.frame()
+save_tab(loo_df, "01_leave_one_out", "007_Additional")
+
+if (nrow(model_results_df)) {
+  save_tab(model_results_df, "02_model_results_all_lanes", "006_Summary")
+  save_tab(primary_summary, "03_primary_POOL_results", "006_Summary")
+  save_tab(sens_summary, "04_recorded_SENS_results", "007_Additional")
+  save_tab(model_results_df[model_results_df$Analysis_set == "POOL_NO_DERIVED", , drop = FALSE],
+           "05_POOL_no_derived", "007_Additional")
+  save_tab(model_results_df[model_results_df$Analysis_set == "POOL_STRICT", , drop = FALSE],
+           "06_POOL_strict", "007_Additional")
+  save_tab(model_results_df[model_results_df$Analysis_set == "POOL_NO_MEDIAN_IQR", , drop = FALSE],
+           "07_POOL_no_median_IQR_conversion", "007_Additional")
+}
+if (nrow(study_results_df)) save_tab(study_results_df, "08_study_level_model_inputs", "002_Study Level Output")
+if (nrow(crosscheck_df)) save_tab(crosscheck_df, "09_meta_metafor_crosscheck", "007_Additional")
+
+publication_bias = if (nrow(primary_summary)) {
+  data.frame(
+    Outcome = primary_summary$Outcome,
+    Definition_label = primary_summary$Definition_label,
+    Study_design = primary_summary$Study_design,
+    k_studies = primary_summary$k_studies,
+    Funnel_plot = ifelse(primary_summary$k_studies >= 10, "Run", "Not performed: fewer than 10 studies"),
+    Egger_test = ifelse(primary_summary$k_studies >= 10, "Run", "Not performed: fewer than 10 studies"),
+    Egger_p = NA_real_,
+    stringsAsFactors = FALSE
+  )
+} else data.frame()
+if (nrow(publication_bias)) {
+  for (i in which(publication_bias$k_studies >= 10)) {
+    z = pool_data[
+      pool_data$Outcome == publication_bias$Outcome[i] &
+        pool_data$Definition_label == publication_bias$Definition_label[i] &
+        pool_data$Study_design == publication_bias$Study_design[i],
+      , drop = FALSE
+    ]
+    r = tryCatch(metafor::rma.uni(yi = z$TE, vi = z$Variance, method = "REML"), error = function(e) NULL)
+    if (is.null(r)) next
+    egger = tryCatch(metafor::regtest(r, model = "rma", predictor = "sei"), error = function(e) NULL)
+    if (!is.null(egger)) publication_bias$Egger_p[i] = egger$pval
+
+    se_grid = seq(0, max(z$seTE, na.rm = TRUE) * 1.1, length.out = 100)
+    funnel_band = data.frame(
+      se = rep(se_grid, 2),
+      effect = c(as.numeric(r$b[1, 1]) - 1.96 * se_grid,
+                 as.numeric(r$b[1, 1]) + 1.96 * se_grid),
+      boundary = rep(c("Lower 95% boundary", "Upper 95% boundary"), each = length(se_grid))
+    )
+    p_funnel = ggplot2::ggplot(z, ggplot2::aes(x = TE, y = seTE)) +
+      ggplot2::geom_line(data = funnel_band, ggplot2::aes(x = effect, y = se, group = boundary),
+                         inherit.aes = FALSE, colour = col_grey, linewidth = 0.5) +
+      ggplot2::geom_point(colour = col_eus, size = 2) +
+      ggplot2::geom_vline(xintercept = as.numeric(r$b[1, 1]), linetype = 2, colour = col_pool) +
+      ggplot2::scale_y_reverse() +
+      ggplot2::labs(title = publication_bias$Outcome[i],
+                    x = "Study effect on log / natural scale", y = "Standard error",
+                    caption = "Funnel plot is shown only when at least 10 independent studies contribute.") +
+      theme_pub(9)
+    save_plot(p_funnel, paste0("Funnel_", safe_name(publication_bias$Outcome[i])),
+              "005_Publication Bias", 7, 6)
+  }
+}
+save_tab(publication_bias, "10_publication_bias_eligibility", "005_Publication Bias")
+
+# ---- Export ------------------------------------------------------------------
+section("STEP 6  Export and run summary")
+
+if (length(exclusion_log)) {
+  exclusion_df = do.call(rbind, exclusion_log)
+} else {
+  exclusion_df = data.frame(
+    Analysis_set = character(), Outcome = character(), Definition = character(),
+    Protocol_category = character(), Study_design = character(), Stage = character(),
+    Reason = character(), ES_numbers = character()
+  )
+}
+save_tab(exclusion_df, "11_analysis_exclusions", "008_Protocol Audit")
+
+validation = data.frame(
+  Check = c(
+    "CSV rows loaded", "All expected source columns present",
+    "ES_number unique and nonblank", "Rows with valid binary input",
+    "Rows with valid continuous input", "Rows with valid HR input",
+    "POOL records retained", "SENS records retained",
+    "Mortality records excluded by protocol window",
+    "Studies represented"
+  ),
+  Status = c(
+    "PASS",
+    if (length(missing_columns) == 0) "PASS" else "FAIL",
+    if (all(nzchar(dat$ES_number)) && !anyDuplicated(dat$ES_number)) "PASS" else "WARNING",
+    if (sum(dat$Binary_informative) > 0) "PASS" else "WARNING",
+    if (sum(dat$Continuous_valid) > 0) "PASS" else "INFO",
+    if (sum(dat$HR_valid) > 0) "PASS" else "INFO",
+    "INFO", "INFO", "INFO", "INFO"
+  ),
+  Value = c(
+    nrow(dat), length(expected_columns), sum(nzchar(dat$ES_number)),
+    sum(dat$Binary_informative), sum(dat$Continuous_valid), sum(dat$HR_valid),
+    sum(dat$Role == "POOL"), sum(dat$Role == "SENS"),
+    sum(mortality_rows & !dat$Mortality_window_eligible),
+    dplyr::n_distinct(dat$Study)
+  ),
+  stringsAsFactors = FALSE
+)
+save_tab(validation, "12_data_validation_checks", "008_Protocol Audit")
+
+protocol_notes = c(
+  "EUS-CDS versus ERCP: protocol-led systematic review and meta-analysis.",
+  paste0("Source: ", input_path),
+  paste0("Source records loaded: ", nrow(dat), "; studies: ", dplyr::n_distinct(dat$Study), "."),
+  paste0("Minimum arm size: ", min_arm_n, " participants in each arm."),
+  "Roles POOL and SENS are kept in separate analysis lanes. SINGLE/DESC and INDIRECT evidence is retained and plotted without pooled estimates. NODATA is never recoded as zero.",
+  "Models are stratified by study design, exact outcome, endpoint definition, protocol category, data type and, for mortality, follow-up window.",
+  "CR-POPF is harmonised only when the source explicitly identifies grade B/C. The grade-unspecified pancreatic fistula record remains a separate outcome.",
+  "Major morbidity is harmonised only as Clavien-Dindo grade III or higher when the extracted grades support that definition. Other definitions remain separate.",
+  "Mortality is eligible for protocol synthesis only when the extraction identifies a 30-day or 90-day window. In-hospital-only and unclear-window mortality remain descriptive and are not pooled with 30-/90-day mortality.",
+  "Binary outcomes are pooled as risk ratios using inverse-variance random effects, REML tau-squared, Hartung-Knapp confidence intervals and the ad hoc SE safeguard. A 0.5 continuity correction is applied only to zero cells; double-zero and double-all-event tables are not used to estimate RR.",
+  "Continuous outcomes are pooled as mean differences using the supplied analysis means and standard deviations. Median/IQR-derived values are flagged in the extraction and tested in sensitivity analyses; median/range values are not converted.",
+  "Hazard ratios are reconstructed from the supplied HR confidence limits where available. The current extraction contains single-study survival evidence and does not support pooled time-to-event synthesis.",
+  "DerSimonian-Laird is reported as a secondary estimator. A metafor REML/Hartung-Knapp cross-check is exported for pooled groups.",
+  "Prediction intervals are reported only when at least three independent studies contribute. Funnel plots and Egger tests are performed only when at least 10 independent studies contribute.",
+  "Each outcome has its own forest figure. Panels separate endpoint definitions, study-design strata and protocol categories; POOL and SENS figures are separate.",
+  "The extraction does not contain sufficient device subtype, initial EUS indication, neoadjuvant-treatment, or geographic fields to support all planned subgroup analyses. These are not inferred.",
+  "The dataset contains overlapping cohort structures and derived/caveated values. Review the dataset comparability, eligibility, mortality-window, and strict-sensitivity tables before interpreting pooled estimates."
+)
+writeLines(protocol_notes, file.path(output_path, "008_Protocol Audit", "methods_and_interpretation_notes.txt"), useBytes = TRUE)
+writeLines(capture.output(sessionInfo()), file.path(output_path, "sessionInfo.txt"))
+
+run_summary = data.frame(
+  Metric = c(
+    "Input rows", "Studies", "Outcome labels after conservative harmonisation",
+    "Valid binary rows", "Valid continuous rows", "Valid time-to-event rows",
+    "POOL protocol-eligible rows", "SENS protocol-eligible rows",
+    "Primary pooled models", "Metafor cross-checks",
+    "Outcome-specific figure files", "Excluded mortality rows"
+  ),
+  Value = c(
+    nrow(dat), dplyr::n_distinct(dat$Study), dplyr::n_distinct(dat$Outcome),
+    sum(dat$Binary_informative), sum(dat$Continuous_valid), sum(dat$HR_valid),
+    nrow(pool_data), nrow(sens_data), nrow(primary_summary), nrow(crosscheck_df),
+    length(plot_index), sum(mortality_rows & !dat$Mortality_window_eligible)
+  ),
+  stringsAsFactors = FALSE
+)
+save_tab(run_summary, "13_run_summary", "006_Summary")
+if (length(plot_index)) save_tab(do.call(rbind, plot_index), "14_figure_index", "006_Summary")
+
+wb = openxlsx::createWorkbook()
+header_style = openxlsx::createStyle(
+  textDecoration = "bold", fgFill = "#D9E1F2", border = "bottom",
+  fontName = "Arial", fontSize = 10
+)
+for (nm in names(TABLES)) {
+  openxlsx::addWorksheet(wb, nm)
+  openxlsx::writeData(wb, nm, TABLES[[nm]], headerStyle = header_style)
+  if (ncol(TABLES[[nm]]) > 0) {
+    openxlsx::setColWidths(wb, nm, cols = seq_len(ncol(TABLES[[nm]])), widths = "auto")
+  }
+  openxlsx::freezePane(wb, nm, firstRow = TRUE)
+}
+openxlsx::saveWorkbook(wb, file.path(output_path, "all_tables.xlsx"), overwrite = TRUE)
+
+cat(
+  "\nAnalysis complete: ", normalizePath(output_path, winslash = "/", mustWork = FALSE),
+  "\nPrimary pooled models: ", nrow(primary_summary),
+  "\nFigures indexed: ", length(plot_index),
+  "\n", sep = ""
+)
