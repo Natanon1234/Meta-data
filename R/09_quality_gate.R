@@ -499,17 +499,20 @@ if (object_ok) {
     )
   }
 
+  has_reviewer_text = function(x) {
+    !is.na(x) & nzchar(trimws(as.character(x)))
+  }
   risk_complete = risk_template_ok && nrow(risk_template) > 0L &&
-    all(nzchar(trimws(as.character(risk_template$Reviewer_1_judgement)))) &&
-    all(nzchar(trimws(as.character(risk_template$Reviewer_2_judgement)))) &&
-    all(nzchar(trimws(as.character(risk_template$Consensus_judgement)))) &&
-    all(nzchar(trimws(as.character(risk_template$Supporting_quote_or_page))))
+    all(has_reviewer_text(risk_template$Reviewer_1_judgement)) &&
+    all(has_reviewer_text(risk_template$Reviewer_2_judgement)) &&
+    all(has_reviewer_text(risk_template$Consensus_judgement)) &&
+    all(has_reviewer_text(risk_template$Supporting_quote_or_page))
   grade_complete = grade_template_ok && nrow(grade_profile) > 0L &&
-    all(!is.na(grade_profile$Overall_certainty)) &&
+    all(has_reviewer_text(grade_profile$Overall_certainty)) &&
     all(!grepl("Not assessed", grade_profile$Overall_certainty, ignore.case = TRUE)) &&
-    all(nzchar(trimws(as.character(grade_profile$Reviewer_1)))) &&
-    all(nzchar(trimws(as.character(grade_profile$Reviewer_2)))) &&
-    all(nzchar(trimws(as.character(grade_profile$Consensus_and_rationale))))
+    all(has_reviewer_text(grade_profile$Reviewer_1)) &&
+    all(has_reviewer_text(grade_profile$Reviewer_2)) &&
+    all(has_reviewer_text(grade_profile$Consensus_and_rationale))
 
   assumed_continuous_n = dat[
     grepl(
@@ -605,11 +608,23 @@ writeLines(qa_text, file.path(output_path, "008_Protocol Audit", "99_quality_gat
 workbook_path = file.path(output_path, "all_tables.xlsx")
 if (file.exists(workbook_path)) {
   wb_qa = openxlsx::loadWorkbook(workbook_path)
-  if ("99_quality_gate" %in% names(wb_qa)) openxlsx::removeWorksheet(wb_qa, "99_quality_gate")
-  openxlsx::addWorksheet(wb_qa, "99_quality_gate")
-  openxlsx::writeData(wb_qa, "99_quality_gate", qa_checks, headerStyle = openxlsx::createStyle(textDecoration = "bold"))
-  openxlsx::freezePane(wb_qa, "99_quality_gate", firstRow = TRUE)
-  openxlsx::setColWidths(wb_qa, "99_quality_gate", cols = 1:3, widths = "auto")
+  workbook_updates = list(
+    "05_risk_of_bias_review_template" = risk_template,
+    "06_GRADE_evidence_profile_template" = grade_profile,
+    "98_publication_readiness_status" = assessment_status,
+    "99_quality_gate" = qa_checks
+  )
+  for (sheet in names(workbook_updates)) {
+    if (sheet %in% names(wb_qa)) openxlsx::removeWorksheet(wb_qa, sheet)
+    openxlsx::addWorksheet(wb_qa, sheet)
+    openxlsx::writeData(
+      wb_qa, sheet, workbook_updates[[sheet]],
+      headerStyle = openxlsx::createStyle(textDecoration = "bold"),
+      withFilter = TRUE
+    )
+    openxlsx::freezePane(wb_qa, sheet, firstRow = TRUE)
+    openxlsx::setColWidths(wb_qa, sheet, cols = seq_len(ncol(workbook_updates[[sheet]])), widths = "auto")
+  }
   openxlsx::saveWorkbook(wb_qa, workbook_path, overwrite = TRUE)
 }
 
