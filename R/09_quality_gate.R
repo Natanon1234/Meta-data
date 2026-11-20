@@ -246,10 +246,11 @@ if (object_ok) {
   # study-level 2x2 tables and separate pooled sensitivity models.
   focused_entries = figure_index_qa[
     figure_index_qa$Analysis_set %in% c(
-      "PROTOCOL_FOCUSED_PRIMARY", "PROTOCOL_FOCUSED_SECONDARY"
+      "PROTOCOL_FOCUSED_PRIMARY", "PROTOCOL_FOCUSED_SECONDARY",
+      "PROTOCOL_FOCUSED_PREOPERATIVE"
     ), , drop = FALSE
   ]
-  focused_figures_ok = nrow(focused_entries) == 3L &&
+  focused_figures_ok = nrow(focused_entries) == 4L &&
     all(file.exists(file.path(output_path, focused_entries$Figure_PNG))) &&
     all(file.exists(file.path(output_path, focused_entries$Figure_PDF))) &&
     all(focused_entries$Pooled_estimates > 0L)
@@ -259,7 +260,7 @@ if (object_ok) {
     if (focused_figures_ok) {
       paste0(nrow(focused_entries), " focused forests saved with visible pooled CI diamonds.")
     } else {
-      "Expected primary, secondary binary RR and secondary continuous MD forests with pooled estimates."
+      "Expected primary, secondary binary RR, secondary continuous MD and preoperative RR forests with pooled estimates."
     }
   )
 
@@ -310,7 +311,10 @@ if (object_ok) {
     }
   )
 
-  focused_continuous_outcomes = c("Operative time (minutes)", "Intraoperative blood loss (mL)")
+  focused_continuous_outcomes = c(
+    "Operative time (minutes)", "Intraoperative blood loss (mL)",
+    "Hospital length of stay (days; mixed reporting)"
+  )
   focused_continuous_ok = all(focused_continuous_outcomes %in% focused_secondary_summary$Outcome) &&
     all(focused_secondary_summary$k_studies[
       match(focused_continuous_outcomes, focused_secondary_summary$Outcome)
@@ -319,9 +323,9 @@ if (object_ok) {
     "Protocol-focused continuous-outcome pooling",
     if (focused_continuous_ok) "PASS" else "FAIL",
     if (focused_continuous_ok) {
-      "Operation time and blood loss each have a two-study inverse-variance MD model."
+      "Operation time, blood loss and hospital length of stay each have an inverse-variance MD model (all are exploratory where reporting/conversion requires caution)."
     } else {
-      "Operation time and blood loss must both have fitted two-study MD models."
+      "Operation time, blood loss and hospital length of stay must all have fitted multi-study MD models."
     }
   )
 
@@ -338,6 +342,42 @@ if (object_ok) {
     }
   )
 
+  focused_pph = focused_secondary_summary[
+    focused_secondary_summary$Outcome == "Postoperative bleeding / PPH (broad sensitivity)",
+    , drop = FALSE
+  ]
+  focused_los = focused_secondary_summary[
+    focused_secondary_summary$Outcome == "Hospital length of stay (days; mixed reporting)",
+    , drop = FALSE
+  ]
+  focused_preop_expected = c(
+    "Preoperative drainage-related adverse events (broad composite)",
+    "Preoperative cholangitis / sepsis",
+    "Post-drainage pancreatitis"
+  )
+  focused_preop_ok = all(focused_preop_expected %in% focused_preoperative_summary$Outcome) &&
+    all(focused_preoperative_summary$k_studies[
+      match(focused_preop_expected, focused_preoperative_summary$Outcome)
+    ] == 2L)
+  add_qa(
+    "Broad postoperative bleeding/PPH sensitivity",
+    if (nrow(focused_pph) == 1L && focused_pph$k_studies[1] == 3L) "PASS" else "FAIL",
+    if (nrow(focused_pph) == 1L && focused_pph$k_studies[1] == 3L) {
+      "Three cohorts contribute; Janet's broader bleeding label is retained as a sensitivity definition, not strict ISGPS PPH."
+    } else {
+      "Expected two grade/definition-compatible haemorrhage records plus Janet's broader bleeding cohort (three studies total)."
+    }
+  )
+  add_qa(
+    "Exploratory preoperative drainage-outcome pooling",
+    if (focused_preop_ok) "PASS" else "FAIL",
+    if (focused_preop_ok) {
+      "Three separate two-study models: overall drainage-related adverse events, cholangitis/sepsis and post-drainage pancreatitis."
+    } else {
+      "Each preoperative construct must remain separate and contain two independent study contributions."
+    }
+  )
+
   focused_inventory_ok = file.exists(file.path(
     output_path, "010_Protocol Outcomes/01_Data/00_protocol_outcome_status.csv"
   ))
@@ -345,7 +385,7 @@ if (object_ok) {
     "Protocol outcome availability inventory",
     if (focused_inventory_ok) "PASS" else "FAIL",
     if (focused_inventory_ok) {
-      "Primary and secondary outcomes include explicit pooling decisions and reasons."
+      "Primary, secondary and separate exploratory preoperative outcomes include explicit pooling decisions and reasons."
     } else {
       "Protocol outcome status inventory is missing."
     }
