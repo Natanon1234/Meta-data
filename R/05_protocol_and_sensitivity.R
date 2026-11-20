@@ -186,6 +186,24 @@ focused_secondary_data = dplyr::bind_rows(
     caution = TRUE
   ),
   harmonise_focus_rows(
+    focus_pool_rows(grepl(
+      "post-pancreatectomy haemorrhage|post-pancreatectomy hemorrhage|bleeding",
+      tolower(paste(effect_rows$Outcome_source, effect_rows$Outcome)), perl = TRUE
+    ) & effect_rows$Protocol_category == "Additional: postoperative"),
+    "Postoperative bleeding / PPH (broad sensitivity)",
+    "Reported postoperative bleeding; ISGPS PPH grade B/C is confirmed in one cohort; broader bleeding definitions in the others",
+    caution = TRUE
+  ),
+  harmonise_focus_rows(
+    focus_pool_rows(grepl(
+      "length of .*stay|hospital stay",
+      tolower(paste(effect_rows$Outcome_source, effect_rows$Outcome)), perl = TRUE
+    )),
+    "Hospital length of stay (days; mixed reporting)",
+    "Hospital/postoperative stay; mean/CI or median/IQR summaries converted; outcome-specific arm sample sizes assumed where unreported",
+    caution = TRUE
+  ),
+  harmonise_focus_rows(
     focus_pool_rows(effect_rows$Outcome == "Operative time (min)"),
     "Operative time (minutes)", "Operative time; minutes; mean/SD estimated where required",
     caution = TRUE
@@ -209,6 +227,52 @@ if (nrow(focused_secondary_data)) {
   }
 }
 
+# Preoperative drainage-related outcomes are synthesised in a separate
+# exploratory lane. They are not mixed into postoperative morbidity models.
+# Broad composites retain each source's reported definition and are labelled
+# as sensitivity analyses; the three outcome constructs remain separate.
+focused_preoperative_data = dplyr::bind_rows(
+  harmonise_focus_rows(
+    focus_pool_rows(effect_rows$Outcome %in% c(
+      "Overall endoscopic complications",
+      "Preoperative (drainage-related) adverse events"
+    )),
+    "Preoperative drainage-related adverse events (broad composite)",
+    "Study-defined endoscopic/preoperative adverse-event composite; components differ by cohort",
+    caution = TRUE
+  ),
+  harmonise_focus_rows(
+    focus_pool_rows(grepl(
+      "cholangitis before surgery",
+      tolower(paste(effect_rows$Outcome_source, effect_rows$Outcome)), perl = TRUE
+    )),
+    "Preoperative cholangitis / sepsis",
+    "Cholangitis before surgery; sepsis is included in the Janet 2023 definition",
+    caution = TRUE
+  ),
+  harmonise_focus_rows(
+    focus_pool_rows(grepl(
+      "pancreatitis",
+      tolower(paste(effect_rows$Outcome_source, effect_rows$Outcome)), perl = TRUE
+    ) & effect_rows$Protocol_category == "Exploratory (not in amended list)"),
+    "Post-drainage pancreatitis",
+    "Acute pancreatitis reported after biliary drainage and before surgery",
+    caution = TRUE
+  )
+)
+if (nrow(focused_preoperative_data)) {
+  duplicate_preop = focused_preoperative_data %>%
+    dplyr::count(Outcome, Study, name = "Records") %>%
+    dplyr::filter(Records > 1L)
+  if (nrow(duplicate_preop)) {
+    stop(
+      "Focused preoperative outcome contains repeated study rows: ",
+      paste(paste(duplicate_preop$Outcome, duplicate_preop$Study, sep = " / "), collapse = "; "),
+      call. = FALSE
+    )
+  }
+}
+
 no_derived_data = pool_data[!pool_data$Derived_flag, , drop = FALSE]
 strict_data = pool_data[
   !pool_data$Derived_flag & !pool_data$Comparability_caution,
@@ -224,6 +288,7 @@ model_plan_parts = list(
   make_model_plan(broad_popf_data, "BROAD_POPF"),
   make_model_plan(broad_mortality_data, "BROAD_MORTALITY"),
   make_model_plan(focused_secondary_data, "FOCUSED_SECONDARY"),
+  make_model_plan(focused_preoperative_data, "FOCUSED_PREOPERATIVE"),
   make_model_plan(no_derived_data, "POOL_NO_DERIVED"),
   make_model_plan(strict_data, "POOL_STRICT"),
   make_model_plan(no_median_data, "POOL_NO_MEDIAN_CONVERSION")
@@ -244,6 +309,7 @@ if (nrow(model_plan)) {
 broad_popf_record_match = dat$ES_number %in% broad_popf_data$ES_number
 broad_mortality_record_match = dat$ES_number %in% broad_mortality_data$ES_number
 focused_secondary_record_match = dat$ES_number %in% focused_secondary_data$ES_number
+focused_preoperative_record_match = dat$ES_number %in% focused_preoperative_data$ES_number
 pooling_audit_data = dat
 pooling_audit_data$Broad_POPF_sensitivity_candidate = broad_popf_record_match
 pooling_audit_data$Broad_POPF_sensitivity_definition = ifelse(
@@ -263,12 +329,19 @@ pooling_audit_data$Focused_secondary_definition = ifelse(
   paste("Protocol-focused secondary harmonisation:", dat$Outcome),
   ""
 )
+pooling_audit_data$Focused_preoperative_candidate = focused_preoperative_record_match
+pooling_audit_data$Focused_preoperative_definition = ifelse(
+  focused_preoperative_record_match,
+  paste("Focused preoperative exploratory harmonisation:", dat$Outcome),
+  ""
+)
 pooling_record_audit = pooling_audit_data %>%
   dplyr::mutate(
     Pooling_lane = dplyr::case_when(
       !Numeric_meta_eligible ~ "Not meta-analysis eligible",
       broad_mortality_record_match ~ "BROAD_MORTALITY — mixed follow-up sensitivity",
       focused_secondary_record_match ~ "FOCUSED_SECONDARY — protocol outcome harmonisation",
+      focused_preoperative_record_match ~ "FOCUSED_PREOPERATIVE — exploratory drainage outcome",
       !Protocol_meta_eligible ~ "Protocol-ineligible",
       Role == "POOL" & Protocol_category == "Exploratory (not in amended list)" ~ "EXPLORATORY_POOL",
       Role == "POOL" ~ "POOL",
@@ -286,6 +359,7 @@ pooling_record_audit = pooling_audit_data %>%
         Mortality_window
       ),
       focused_secondary_record_match ~ "Included in the protocol-focused secondary synthesis after harmonising the comparable outcome construct.",
+      focused_preoperative_record_match ~ "Included only in a separate exploratory preoperative synthesis; definitions and cohort selection are explicitly cautioned.",
       !Protocol_meta_eligible ~ Meta_exclusion_reason,
       Role == "POOL" ~ paste(
         "Primary protocol candidate. Pooled only with at least one other independent study",
@@ -307,6 +381,7 @@ pooling_record_audit = pooling_audit_data %>%
     Broad_POPF_sensitivity_candidate, Broad_POPF_sensitivity_definition,
     Broad_mortality_sensitivity_candidate, Broad_mortality_sensitivity_definition,
     Focused_secondary_candidate, Focused_secondary_definition,
+    Focused_preoperative_candidate, Focused_preoperative_definition,
     Pooling_lane, Pooling_reason, Exp_value, Exp_n, Ctrl_value, Ctrl_n,
     Derived, Comparability_caution, Source_URL, Source_location
   )
@@ -339,6 +414,7 @@ run_lane("EXPLORATORY_SENS", exploratory_sens_data)
 run_lane("BROAD_POPF", broad_popf_data)
 run_lane("BROAD_MORTALITY", broad_mortality_data)
 run_lane("FOCUSED_SECONDARY", focused_secondary_data)
+run_lane("FOCUSED_PREOPERATIVE", focused_preoperative_data)
 run_lane("POOL_NO_DERIVED", no_derived_data)
 run_lane("POOL_STRICT", strict_data)
 run_lane("POOL_NO_MEDIAN_CONVERSION", no_median_data)
