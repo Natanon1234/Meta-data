@@ -1285,7 +1285,9 @@ for (study in sort(unique(dat$Study))) {
 risk_of_bias_template = do.call(rbind, rob_rows)
 save_tab(risk_of_bias_template, "05_risk_of_bias_review_template", "008_Protocol Audit")
 
-grade_base = unique(dat[dat$Protocol_category == "Main",
+grade_base = unique(dat[
+  dat$Protocol_category == "Main" &
+    (dat$Outcome != "Postoperative mortality" | dat$Mortality_window %in% c("30-day", "90-day")),
   c("Outcome", "Definition_label", "Study_design", "Mortality_window"), drop = FALSE
 ])
 grade_template = grade_base
@@ -1303,22 +1305,35 @@ grade_template$Overall_certainty = "Not assessed"
 grade_template$Reviewer_1 = ""
 grade_template$Reviewer_2 = ""
 grade_template$Consensus_and_rationale = ""
-if (nrow(primary_summary)) {
-  for (i in seq_len(nrow(grade_template))) {
-    m = primary_summary[
-      primary_summary$Outcome == grade_template$Outcome[i] &
-        primary_summary$Definition_label == grade_template$Definition_label[i] &
-        primary_summary$Study_design == grade_template$Study_design[i] &
-        primary_summary$Mortality_window == grade_template$Mortality_window[i],
-      , drop = FALSE
-    ]
-    if (nrow(m)) {
-      grade_template$Independent_studies[i] = m$k_studies[1]
-      grade_template$n_EUS_CDS[i] = m$n_EUS_CDS[1]
-      grade_template$n_ERCP[i] = m$n_ERCP[1]
-      grade_template$Effect_measure[i] = m$Effect_measure[1]
-      grade_template$Pooled_effect[i] = fmt_ci(m$Random_effect_estimate[1], m$CI95_low[1], m$CI95_high[1])
-    }
+for (i in seq_len(nrow(grade_template))) {
+  g = dat[
+    dat$Protocol_category == "Main" &
+      dat$Outcome == grade_template$Outcome[i] &
+      dat$Definition_label == grade_template$Definition_label[i] &
+      dat$Study_design == grade_template$Study_design[i] &
+      dat$Mortality_window == grade_template$Mortality_window[i] &
+      dat$Role == "POOL" & dat$Protocol_meta_eligible,
+    , drop = FALSE
+  ]
+  if (nrow(g)) {
+    g = g[!duplicated(g$Study), , drop = FALSE]
+    grade_template$Independent_studies[i] = dplyr::n_distinct(g$Study)
+    grade_template$n_EUS_CDS[i] = sum(g$Exp_n_num, na.rm = TRUE)
+    grade_template$n_ERCP[i] = sum(g$Ctrl_n_num, na.rm = TRUE)
+  }
+  m = primary_summary[
+    primary_summary$Outcome == grade_template$Outcome[i] &
+      primary_summary$Definition_label == grade_template$Definition_label[i] &
+      primary_summary$Study_design == grade_template$Study_design[i] &
+      primary_summary$Mortality_window == grade_template$Mortality_window[i],
+    , drop = FALSE
+  ]
+  if (nrow(m)) {
+    grade_template$Independent_studies[i] = m$k_studies[1]
+    grade_template$n_EUS_CDS[i] = m$n_EUS_CDS[1]
+    grade_template$n_ERCP[i] = m$n_ERCP[1]
+    grade_template$Effect_measure[i] = m$Effect_measure[1]
+    grade_template$Pooled_effect[i] = fmt_ci(m$Random_effect_estimate[1], m$CI95_low[1], m$CI95_high[1])
   }
 }
 save_tab(grade_template, "06_GRADE_evidence_profile_template", "008_Protocol Audit")
