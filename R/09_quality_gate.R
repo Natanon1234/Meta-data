@@ -329,12 +329,12 @@ if (object_ok) {
   r0_denominator_ok = nrow(r0_source) == 1L &&
     r0_source$Exp_n_num[1] == 38 && r0_source$Ctrl_n_num[1] == 118
   add_qa(
-    "R0 resection non-missing denominators",
+    "R0 resection denominator arithmetic",
     if (r0_denominator_ok) "PASS" else "FAIL",
     if (r0_denominator_ok) {
-      "Fritzsche denominators are 38 and 118 as derived from the reported percentages."
+      "Fritzsche event percentages are arithmetically consistent with inferred non-missing denominators 38 and 118; source printing is not confirmed and is separately flagged for review."
     } else {
-      "Fritzsche R0 resection must use the documented non-missing denominators (38 and 118)."
+      "Fritzsche R0 resection event/denominator arithmetic does not reconcile."
     }
   )
 
@@ -644,10 +644,12 @@ writeLines(qa_text, file.path(output_path, "008_Protocol Audit", "99_quality_gat
 workbook_path = file.path(output_path, "all_tables.xlsx")
 if (file.exists(workbook_path)) {
   wb_qa = openxlsx::loadWorkbook(workbook_path)
+  # Excel limits worksheet names to 31 characters; keep workbook tab labels
+  # concise while retaining the longer CSV audit filenames on disk.
   workbook_updates = list(
-    "05_risk_of_bias_review_template" = risk_template,
-    "06_GRADE_evidence_profile_template" = grade_profile,
-    "98_publication_readiness_status" = assessment_status,
+    "05_RoB_review" = risk_template,
+    "06_GRADE_profile" = grade_profile,
+    "98_pub_readiness" = assessment_status,
     "99_quality_gate" = qa_checks
   )
   for (sheet in names(workbook_updates)) {
