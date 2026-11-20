@@ -329,12 +329,12 @@ if (object_ok) {
   r0_denominator_ok = nrow(r0_source) == 1L &&
     r0_source$Exp_n_num[1] == 38 && r0_source$Ctrl_n_num[1] == 118
   add_qa(
-    "R0 resection non-missing denominators",
+    "R0 resection denominator arithmetic",
     if (r0_denominator_ok) "PASS" else "FAIL",
     if (r0_denominator_ok) {
-      "Fritzsche denominators are 38 and 118 as derived from the reported percentages."
+      "Fritzsche event percentages are arithmetically consistent with inferred non-missing denominators 38 and 118; source printing is not confirmed and is separately flagged for review."
     } else {
-      "Fritzsche R0 resection must use the documented non-missing denominators (38 and 118)."
+      "Fritzsche R0 resection event/denominator arithmetic does not reconcile."
     }
   )
 
@@ -395,14 +395,244 @@ if (object_ok) {
       "Funnel plots, visual-only caveats or formal-test eligibility rules are incomplete."
     }
   )
+
+  # Risk-of-bias and GRADE judgements require two independent reviewers and
+  # supporting source quotations/pages. Never infer these ratings from the
+  # aggregate extraction table; record their outstanding status explicitly.
+  risk_template_path = file.path(
+    output_path, "008_Protocol Audit", "05_risk_of_bias_review_template.csv"
+  )
+  grade_template_path = file.path(
+    output_path, "008_Protocol Audit", "06_GRADE_evidence_profile_template.csv"
+  )
+  risk_template_ok = file.exists(risk_template_path)
+  grade_template_ok = file.exists(grade_template_path)
+  risk_template = if (risk_template_ok) {
+    utils::read.csv(risk_template_path, stringsAsFactors = FALSE, check.names = FALSE)
+  } else data.frame()
+  grade_profile = if (grade_template_ok) {
+    utils::read.csv(grade_template_path, stringsAsFactors = FALSE, check.names = FALSE)
+  } else data.frame()
+
+  # Refresh the numerical fields in the GRADE worksheet without changing any
+  # reviewer judgements. Preserve reviewer-entered domains if they already exist.
+  format_effect_ci = function(est, lo, hi) {
+    fmt = function(z) {
+      if (!is.finite(z)) return("NA")
+      format(signif(z, 3), scientific = FALSE, trim = TRUE)
+    }
+    paste0(fmt(est), " [", fmt(lo), ", ", fmt(hi), "]")
+  }
+  update_grade_row = function(outcome_name, model, design) {
+    idx = which(
+      grade_profile$Outcome == outcome_name &
+        grade_profile$Study_design == design
+    )
+    if (!length(idx) || nrow(model) != 1L) return(invisible(NULL))
+    i = idx[1]
+    grade_profile$Independent_studies[i] = model$k_studies[1]
+    grade_profile$n_EUS_CDS[i] = model$n_EUS_CDS[1]
+    grade_profile$n_ERCP[i] = model$n_ERCP[1]
+    grade_profile$Effect_measure[i] = model$Effect_measure[1]
+    grade_profile$Pooled_effect[i] = format_effect_ci(
+      model$Random_effect_estimate[1], model$CI95_low[1], model$CI95_high[1]
+    )
+    invisible(NULL)
+  }
+  if (nrow(grade_profile)) {
+    update_grade_row(
+      "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
+      model_results_df[
+        model_results_df$Analysis_set == "POOL" &
+          model_results_df$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
+        , drop = FALSE
+      ],
+      "Comparative observational cohort"
+    )
+    update_grade_row(
+      "Major morbidity (Clavien-Dindo >= IIIa)",
+      model_results_df[
+        model_results_df$Analysis_set == "POOL" &
+          model_results_df$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)",
+        , drop = FALSE
+      ],
+      "Comparative observational cohort"
+    )
+    single_mortality = effect_rows[
+      effect_rows$Outcome == "Postoperative mortality" &
+        effect_rows$Mortality_window == "90-day" &
+        effect_rows$Role == "POOL",
+      , drop = FALSE
+    ]
+    mortality_grade_row = which(
+      grade_profile$Outcome == "Postoperative mortality" &
+        grade_profile$Mortality_window == "90-day" &
+        grade_profile$Study_design == "Comparative observational cohort"
+    )
+    if (!"Analysis_note" %in% names(grade_profile)) {
+      grade_profile$Analysis_note = ""
+    }
+    if (length(mortality_grade_row) && nrow(single_mortality) == 1L) {
+      i = mortality_grade_row[1]
+      grade_profile$Independent_studies[i] = 1L
+      grade_profile$n_EUS_CDS[i] = single_mortality$Exp_n_num[1]
+      grade_profile$n_ERCP[i] = single_mortality$Ctrl_n_num[1]
+      grade_profile$Effect_measure[i] = "RR"
+      grade_profile$Pooled_effect[i] = paste0(
+        "Not pooled (one study); study RR ",
+        format_effect_ci(
+          single_mortality$Estimate[1],
+          single_mortality$CI95_low_calc[1],
+          single_mortality$CI95_high_calc[1]
+        )
+      )
+      grade_profile$Analysis_note[i] =
+        "One qualifying 90-day cohort; no meta-analysis estimate. Reviewer certainty and consensus remain for independent assessment."
+    }
+    rct_rows = grade_profile$Study_design == "Randomized controlled trial"
+    grade_profile$Analysis_note[rct_rows] = paste(
+      "Indirect trial evidence: no direct pancreatoduodenectomy surgical subgroup in the focused pool.",
+      "Do not use as direct evidence for the primary surgical outcomes."
+    )
+    fistula_rows = grade_profile$Outcome == "Pancreatic fistula"
+    if (any(fistula_rows)) {
+      grade_profile$Analysis_note[fistula_rows] =
+        "Grade is not stated in the source extraction; not eligible for the strict CR-POPF grade B/C pool."
+    }
+    utils::write.csv(
+      grade_profile, grade_template_path, row.names = FALSE, na = "",
+      fileEncoding = "UTF-8"
+    )
+  }
+
+  has_reviewer_text = function(x) {
+    !is.na(x) & nzchar(trimws(as.character(x)))
+  }
+  risk_complete = risk_template_ok && nrow(risk_template) > 0L &&
+    all(has_reviewer_text(risk_template$Reviewer_1_judgement)) &&
+    all(has_reviewer_text(risk_template$Reviewer_2_judgement)) &&
+    all(has_reviewer_text(risk_template$Consensus_judgement)) &&
+    all(has_reviewer_text(risk_template$Supporting_quote_or_page))
+  grade_complete = grade_template_ok && nrow(grade_profile) > 0L &&
+    all(has_reviewer_text(grade_profile$Overall_certainty)) &&
+    all(!grepl("Not assessed", grade_profile$Overall_certainty, ignore.case = TRUE)) &&
+    all(has_reviewer_text(grade_profile$Reviewer_1)) &&
+    all(has_reviewer_text(grade_profile$Reviewer_2)) &&
+    all(has_reviewer_text(grade_profile$Consensus_and_rationale))
+
+  assumed_continuous_n = dat[
+    grepl(
+      "n with data not printed|arm n assumed|sample size assumed",
+      dat$Comments, ignore.case = TRUE
+    ),
+    , drop = FALSE
+  ]
+  continuous_n_status = if (nrow(assumed_continuous_n)) "REVIEW" else "PASS"
+  derived_binary_denominators = dat[
+    dat$Outcome == "R0 resection" &
+      grepl("denominator", dat$Derived, ignore.case = TRUE) &
+      grepl("not printed|derived from", dat$Comments, ignore.case = TRUE),
+    , drop = FALSE
+  ]
+  derived_binary_denominator_status =
+    if (nrow(derived_binary_denominators)) "REVIEW" else "PASS"
+  assessment_status = data.frame(
+    Assessment = c(
+      "Technical/statistical pipeline",
+      "Risk of bias — two independent reviewer judgements",
+      "GRADE — two independent reviewer assessments",
+      "Continuous-outcome sample-size provenance",
+      "Derived binary-outcome denominator provenance"
+    ),
+    Status = c(
+      "See technical quality-gate checks",
+      if (risk_complete) "PASS" else "REVIEW",
+      if (grade_complete) "PASS" else "REVIEW",
+      continuous_n_status,
+      derived_binary_denominator_status
+    ),
+    Detail = c(
+      "Source calculations, pooled models, figures and export checks are reported separately in this quality-gate file.",
+      if (risk_complete) {
+        "All study-level risk-of-bias domains have two reviewer judgements, consensus and source references."
+      } else {
+        paste0(
+          "Risk-of-bias template has ", nrow(risk_template),
+          " study/domain rows; independent ratings and supporting quotations/pages remain incomplete."
+        )
+      },
+      if (grade_complete) {
+        "GRADE domain ratings, overall certainty and reviewer consensus are complete."
+      } else {
+        "GRADE domain ratings and overall certainty remain unassessed; these cannot be assigned from aggregate outcome counts alone."
+      },
+      if (!nrow(assumed_continuous_n)) {
+        "No assumed continuous-outcome arm denominators were detected."
+      } else {
+        paste0(
+          "Continuous records ", paste(assumed_continuous_n$ES_number, collapse = ", "),
+          " assume full arm denominators because outcome-specific n was not printed. Confirm from source/supplement or authors before publication."
+        )
+      },
+      if (!nrow(derived_binary_denominators)) {
+        "No derived binary-outcome denominators were detected."
+      } else {
+        paste0(
+          "ES records ", paste(derived_binary_denominators$ES_number, collapse = ", "),
+          " use non-missing event denominators derived from rounded percentages because the denominator was not printed. Verify against source/supplement or author confirmation."
+        )
+      }
+    ),
+    stringsAsFactors = FALSE
+  )
+  utils::write.csv(
+    assessment_status,
+    file.path(output_path, "008_Protocol Audit", "98_publication_readiness_status.csv"),
+    row.names = FALSE, na = "", fileEncoding = "UTF-8"
+  )
+  add_qa(
+    "Independent risk-of-bias and GRADE assessments",
+    if (risk_complete && grade_complete) "PASS" else "REVIEW",
+    if (risk_complete && grade_complete) {
+      "Two-reviewer risk-of-bias and GRADE assessments are complete and source-referenced."
+    } else {
+      "Do not submit yet: two-reviewer RoB and/or GRADE assessments are still incomplete."
+    }
+  )
+  add_qa(
+    "Continuous-outcome denominator provenance",
+    continuous_n_status,
+    if (continuous_n_status == "PASS") {
+      "No assumed outcome-specific sample sizes were identified."
+    } else {
+      paste0(
+        "ES records ", paste(assumed_continuous_n$ES_number, collapse = ", "),
+        " assume arm Ns where outcome-specific sample sizes were not printed; verify before relying on pooled MDs."
+      )
+    }
+  )
+  add_qa(
+    "Derived binary-outcome denominator provenance",
+    derived_binary_denominator_status,
+    if (derived_binary_denominator_status == "PASS") {
+      "No denominator inferred from rounded percentages was detected."
+    } else {
+      paste0(
+        "ES records ", paste(derived_binary_denominators$ES_number, collapse = ", "),
+        " use derived denominators (not printed in the source extraction); verify before treating R0 resection as definitive."
+      )
+    }
+  )
 }
 
 qa_failures = qa_checks[qa_checks$Status == "FAIL", , drop = FALSE]
 qa_review = qa_checks[qa_checks$Status == "REVIEW", , drop = FALSE]
 save_tab(qa_checks, "99_quality_gate", "008_Protocol Audit")
 
+publication_ready = !nrow(qa_failures) && !nrow(qa_review)
 qa_text = c(
-  paste0("Publication-readiness quality gate: ", if (nrow(qa_failures)) "FAIL" else "PASS"),
+  paste0("Technical validation gate: ", if (nrow(qa_failures)) "FAIL" else "PASS"),
+  paste0("Publication submission status: ", if (publication_ready) "READY FOR REVIEW" else "NOT READY — outstanding review flags"),
   paste0("Review flags: ", nrow(qa_review)),
   "",
   apply(qa_checks, 1, function(z) paste(z[1], z[2], z[3], sep = " | "))
@@ -414,11 +644,31 @@ writeLines(qa_text, file.path(output_path, "008_Protocol Audit", "99_quality_gat
 workbook_path = file.path(output_path, "all_tables.xlsx")
 if (file.exists(workbook_path)) {
   wb_qa = openxlsx::loadWorkbook(workbook_path)
-  if ("99_quality_gate" %in% names(wb_qa)) openxlsx::removeWorksheet(wb_qa, "99_quality_gate")
-  openxlsx::addWorksheet(wb_qa, "99_quality_gate")
-  openxlsx::writeData(wb_qa, "99_quality_gate", qa_checks, headerStyle = openxlsx::createStyle(textDecoration = "bold"))
-  openxlsx::freezePane(wb_qa, "99_quality_gate", firstRow = TRUE)
-  openxlsx::setColWidths(wb_qa, "99_quality_gate", cols = 1:3, widths = "auto")
+  # Excel limits worksheet names to 31 characters; keep workbook tab labels
+  # concise while retaining the longer CSV audit filenames on disk.
+  workbook_updates = list(
+    # Reuse the repository's existing 31-character sheet names rather than
+    # creating duplicate shortened copies of the reviewer templates.
+    "05_risk_of_bias_review_template" = risk_template,
+    "06_GRADE_evidence_profile_templ" = grade_profile,
+    "98_pub_readiness" = assessment_status,
+    "99_quality_gate" = qa_checks
+  )
+  duplicate_template_sheets = c("05_RoB_review", "06_GRADE_profile")
+  for (sheet in intersect(duplicate_template_sheets, names(wb_qa))) {
+    openxlsx::removeWorksheet(wb_qa, sheet)
+  }
+  for (sheet in names(workbook_updates)) {
+    if (sheet %in% names(wb_qa)) openxlsx::removeWorksheet(wb_qa, sheet)
+    openxlsx::addWorksheet(wb_qa, sheet)
+    openxlsx::writeData(
+      wb_qa, sheet, workbook_updates[[sheet]],
+      headerStyle = openxlsx::createStyle(textDecoration = "bold"),
+      withFilter = TRUE
+    )
+    openxlsx::freezePane(wb_qa, sheet, firstRow = TRUE)
+    openxlsx::setColWidths(wb_qa, sheet, cols = seq_len(ncol(workbook_updates[[sheet]])), widths = "auto")
+  }
   openxlsx::saveWorkbook(wb_qa, workbook_path, overwrite = TRUE)
 }
 
@@ -431,8 +681,8 @@ if (nrow(qa_failures)) {
 }
 
 cat(
-  "\nQUALITY GATE: PASS",
-  if (nrow(qa_review)) paste0(" (", nrow(qa_review), " review flag(s))") else "",
+  "\nTECHNICAL VALIDATION: PASS",
+  if (nrow(qa_review)) paste0(" (", nrow(qa_review), " review flag(s); not publication-ready)") else "",
   "\n",
   sep = ""
 )

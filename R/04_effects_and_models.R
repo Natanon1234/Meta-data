@@ -92,42 +92,29 @@ to_natural = function(x, measure) if (measure %in% c("RR", "HR")) exp(x) else x
 fit_model = function(x, measure, tau_method = "REML") {
   x = order_studies(x)
   prediction = length(unique(x$Study)) >= 3
-  # Sparse evidence is retained but explicitly flagged in the exported model results.
-  if (measure == "RR") {
-    return(meta::metabin(
-      event.e = x$Exp_value_num, n.e = x$Exp_n_num,
-      event.c = x$Ctrl_value_num, n.c = x$Ctrl_n_num,
-      studlab = x$Study, sm = "RR", method = "Inverse",
-      incr = 0.5, method.incr = "only0", allstudies = FALSE,
-      common = FALSE, random = TRUE, method.tau = tau_method,
-      method.random.ci = "HK", adhoc.hakn.ci = "se",
-      prediction = prediction, method.predict = "V",
-      label.e = arm_experimental, label.c = arm_control,
-      keepdata = TRUE, warn = TRUE
-    ))
-  }
-  if (measure %in% c("MD", "SMD")) {
-    return(meta::metacont(
-      n.e = x$Exp_n_num, mean.e = x$Exp_analysis_value_num, sd.e = x$Exp_analysis_SD_num,
-      n.c = x$Ctrl_n_num, mean.c = x$Ctrl_analysis_value_num, sd.c = x$Ctrl_analysis_SD_num,
-      studlab = x$Study, sm = measure, method.smd = "Hedges",
-      common = FALSE, random = TRUE, method.tau = tau_method,
-      method.random.ci = "HK", adhoc.hakn.ci = "se",
-      prediction = prediction, method.predict = "V",
-      label.e = arm_experimental, label.c = arm_control,
-      keepdata = TRUE, warn = TRUE
-    ))
-  }
-  if (measure == "HR") {
-    return(meta::metagen(
-      TE = x$TE, seTE = x$seTE, studlab = x$Study, sm = "HR",
-      common = FALSE, random = TRUE, method.tau = tau_method,
-      method.random.ci = "HK", adhoc.hakn.ci = "se",
-      prediction = prediction, method.predict = "V",
-      keepdata = TRUE, warn = TRUE
-    ))
-  }
-  stop("Unsupported effect measure: ", measure, call. = FALSE)
+
+  # Use the canonical study-level TE/SE calculated once above for every
+  # effect measure. meta::metabin/metacont would recalculate effects with
+  # package-specific continuity-correction and summary-statistic handling,
+  # making a direct cross-package comparison non-equivalent. Generic
+  # inverse-variance pooling means both meta and metafor receive identical
+  # study effects and variances.
+  meta::metagen(
+    TE = x$TE,
+    seTE = x$seTE,
+    studlab = x$Study,
+    sm = measure,
+    backtransf = measure %in% c("RR", "HR"),
+    common = FALSE,
+    random = TRUE,
+    method.tau = tau_method,
+    method.random.ci = "HK",
+    adhoc.hakn.ci = "se",
+    prediction = prediction,
+    method.predict = "V",
+    keepdata = TRUE,
+    warn = TRUE
+  )
 }
 
 model_results = list()
@@ -244,7 +231,7 @@ run_lane = function(lane, lane_data) {
       p_overall = extract_value(fit, "pval.random"),
       Prediction_low = prediction_low, Prediction_high = prediction_high,
       DL_estimate = dl_estimate, DL_CI95_low = dl_low, DL_CI95_high = dl_high,
-      Method = "Inverse-variance random effects; REML tau-squared; Hartung-Knapp CI with ad hoc SE safeguard",
+      Method = "Generic inverse-variance random effects; REML tau-squared; Hartung-Knapp CI with ad hoc SE safeguard",
       Inference_warning = if (k < 3L) "Very small evidence base (<3 independent studies): pooled inference and heterogeneity estimates are unstable; prediction interval not reported." else if (k < 5L) "Small evidence base (<5 independent studies): pooled inference and heterogeneity estimates should be interpreted cautiously." else "",
       Pooling_quality = if (any(x$Comparability_caution)) "CAUTION: source comparability caveat present" else if (any(x$Derived_flag)) "CAUTION: derived values present" else if (any(x$Median_conversion_flag)) "CAUTION: median/IQR or range conversion present" else "No flagged extraction caveat",
       stringsAsFactors = FALSE
@@ -261,7 +248,7 @@ run_lane = function(lane, lane_data) {
       Pooling_decision = "Random-effects model fitted", stringsAsFactors = FALSE
     )
     crosscheck = tryCatch(
-      metafor::rma.uni(yi = x$TE, vi = x$Variance, method = "REML", test = "knha"),
+      metafor::rma.uni(yi = x$TE, vi = x$Variance, method = "REML", test = "adhoc"),
       error = function(e) NULL
     )
     if (!is.null(crosscheck)) {
@@ -276,7 +263,7 @@ run_lane = function(lane, lane_data) {
         meta_REML_estimate = estimate, meta_CI95_low = ci_low, meta_CI95_high = ci_high,
         metafor_REML_estimate = cf_est, metafor_CI95_low = cf_low, metafor_CI95_high = cf_high,
         Absolute_estimate_difference = abs(estimate - cf_est),
-        Method = "metafor::rma.uni(method='REML', test='knha')",
+        Method = "metafor::rma.uni(method='REML', test='adhoc')",
         stringsAsFactors = FALSE
       )
     }

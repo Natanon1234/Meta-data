@@ -49,7 +49,7 @@ The modules are intentionally sequential: later modules consume objects created 
 
 Binary outcomes use risk ratios; continuous outcomes use mean differences or Hedges' g as specified; time-to-event outcomes use hazard ratios.
 
-Primary pooled models use inverse-variance random effects with REML estimation of tau-squared and Hartung-Knapp confidence intervals. DerSimonian-Laird is retained as a secondary estimator/check. A metafor REML/Hartung-Knapp cross-check is exported for fitted pooled groups.
+Primary pooled models use generic inverse-variance random effects with REML estimation of tau-squared and Hartung-Knapp confidence intervals. `meta::metagen()` and `metafor::rma.uni()` receive the same canonical study-level TE/SE inputs and use matching ad-hoc Hartung-Knapp safeguards; their estimates and limits are compared in the exported cross-check. DerSimonian-Laird remains a secondary estimator/check.
 
 Prediction intervals are withheld below three independent studies. Fewer than three studies is explicitly flagged as a very small evidence base; fewer than five is flagged as small evidence.
 
@@ -68,7 +68,7 @@ Before a run is considered publication-ready, the final quality gate checks:
 9. executable legacy R source is absent from the historical archive;
 10. the analysis version is the expected current version.
 
-The gate writes 008_Protocol Audit/99_quality_gate.csv and 99_quality_gate.txt and stops the run on a hard failure.
+The gate writes 008_Protocol Audit/99_quality_gate.csv and 99_quality_gate.txt. A technical validation PASS is reported separately from publication submission readiness. Incomplete two-reviewer RoB/GRADE judgements, assumed outcome-specific sample sizes and denominators inferred from rounded percentages are REVIEW items, not imputed or reported as confirmed.
 
 ## Protocol-focused outputs
 
@@ -80,7 +80,7 @@ The primary package contains strict CR-POPF, major morbidity, qualifying 30/90-d
 
 The primary figure includes protocol-primary postoperative endpoints with fitted multi-study estimates only. Single-study endpoints are moved to the individual-study evidence output.
 
-Pooled domain figures retain separate endpoint facets and show diamonds only when a compatible pooled model exists. Captions state which direction favours EUS-CDS or ERCP. Single-study and otherwise unpooled estimates are consolidated into domain-level figures in the individual-study folder, avoiding one-outcome forest duplication.
+Pooled domain figures retain separate endpoint facets and show filled diamonds spanning each fitted pooled 95% CI. RR panels explicitly label the LEFT and RIGHT of RR = 1 for each outcome (including the reversal for success/R0 outcomes); continuous panels label negative/positive MD directions and the clinical meaning of lower values. Single-study and otherwise unpooled estimates are consolidated into domain-level figures in the individual-study folder, avoiding one-outcome forest duplication.
 
 Input summaries include study design/year, maximum reported arm denominators by dataset, extraction-record roles and outcome coverage. Arm denominators are not added across overlapping cohorts.
 
@@ -98,7 +98,7 @@ The script writes to analyze_NK V1.4.0/, including:
 - 004_Pooled Plot/ — compact pooled-domain forests, broadened POPF sensitivity and the primary manuscript figure; diamonds appear only for fitted models.
 - 005_Publication Bias/ — funnel plots and formal-diagnostic eligibility/results; plots with fewer than 10 studies are visual-only.
 - 006_Summary/ — pooled results, primary summary, run summary and figure index.
-- 008_Protocol Audit/ — source-level pooling audit, model plan, sensitivity checks, methods notes, cross-checks and quality gate.
+- 008_Protocol Audit/ — source-level pooling audit, model plan, sensitivity checks, methods notes, cross-checks, RoB/GRADE templates, and technical/publication-readiness reports including 98_publication_readiness_status.csv.
 - 009_Previous AI Analyses/ — optional historical result artefacts and audit crosswalks; executable legacy R source is excluded.
 - all_tables.xlsx — consolidated workbook.
 

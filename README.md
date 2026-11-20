@@ -78,7 +78,7 @@ Indirect randomized-cohort evidence is not substituted for the protocol-defined 
 
 Binary outcomes are converted to a common study-level 2 × 2 format (event/no event in each arm) and synthesized as risk ratios when the outcome definition is sufficiently compatible. Continuous outcomes use mean differences for common units and Hedges' g only where standardized measurement is needed. Different clinical endpoints remain separate forest panels and separate models.
 
-Primary pooled models use inverse-variance random effects with REML estimation of tau-squared and Hartung-Knapp confidence intervals. DerSimonian-Laird is retained as a secondary estimator/check, and a `metafor::rma.uni()` REML/Hartung-Knapp cross-check is exported.
+Primary pooled models use generic inverse-variance random effects with REML estimation of tau-squared and Hartung-Knapp confidence intervals. Both `meta::metagen()` and the `metafor::rma.uni()` cross-check consume the same canonical study-level effect estimates and variances; both use the ad-hoc Hartung-Knapp safeguard. This makes the cross-package check a comparison of the same inputs and inferential adjustment. DerSimonian-Laird is retained as a secondary estimator/check.
 
 Prediction intervals are not reported for fewer than three independent studies. Primary pools with fewer than three studies receive an explicit sparse-evidence warning rather than being presented as robust comparative evidence.
 
@@ -118,7 +118,7 @@ It contains the source-level event/no-event 2 × 2 tables, continuous study data
 
 It combines protocol-primary postoperative endpoints with fitted multi-study estimates while keeping their clinical definitions and study-design strata separate. Different clinical outcomes are **not** statistically combined. Single-study endpoints are moved to individual-study evidence figures.
 
-Pooled domain forests retain separate endpoint facets and exact pooling strata. The focused forest figures draw the complete pooled 95% CI as a filled diamond rather than a small centre marker over a confidence-interval bar. Diamonds appear only when a compatible random-effects model was fitted. Captions state which direction favours EUS-CDS or ERCP.
+Pooled domain forests retain separate endpoint facets and exact pooling strata. The focused forest figures draw the complete pooled 95% CI as a filled diamond rather than a small centre marker over a confidence-interval bar. Diamonds appear only when a compatible random-effects model was fitted. Each binary-outcome panel labels the LEFT and RIGHT of RR = 1 separately; adverse-event and success endpoints explicitly reverse direction. Continuous panels label negative/positive mean differences and what lower values mean.
 
 Single-study and otherwise unpooled estimates are consolidated into domain-level figures in the individual-study output rather than shown as one-outcome forests. Input-summary graphs show study design/year, maximum reported arm denominators by dataset, and extraction-record roles. The outcome-coverage figure summarises study-by-outcome availability. Denominators are not summed across overlapping cohorts.
 
@@ -144,7 +144,7 @@ and
 
 The gate checks the key scientific invariants, the independent REML/Hartung-Knapp cross-check, publication figure exports, workbook creation, legacy-source exclusion and analysis version.
 
-A hard failure stops the run rather than silently producing a manuscript package.
+A hard technical failure stops the run. Technical validation is reported separately from publication readiness. The run flags incomplete two-reviewer risk-of-bias assessments, incomplete GRADE judgements, assumed continuous-outcome denominators, and the Fritzsche R0 denominators inferred from rounded percentages in `98_publication_readiness_status.csv`; these must be resolved before manuscript submission. The GRADE and RoB sheets in the master workbook mirror the audit templates. A technical pipeline PASS does not mean the review is publication-ready.
 
 ## Latest protocol-focused analysis update (20 November 2026)
 
