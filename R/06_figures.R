@@ -38,6 +38,7 @@ forest_ci_caption = "Squares = studies; diamonds = pooled estimates; dashed line
 compact_study_label = function(study, dataset = NULL) {
   study = as.character(study)
   dataset = as.character(dataset)
+  dataset[is.na(dataset)] = ""
   out = study
   dup = duplicated(study) | duplicated(study, fromLast = TRUE)
   out[dup & nzchar(dataset)] = paste0(study[dup & nzchar(dataset)], " (", dataset[dup & nzchar(dataset)], ")")
@@ -293,6 +294,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
         Outcome_section = paste(
           x$Outcome, x$Definition_label, x$Study_design,
           ifelse(x$Outcome == "Postoperative mortality", x$Mortality_window, ""),
+          ifelse(x$Protocol_category == "Main", "", x$Protocol_category),
           sep = "\n"
         ),
         Study_label = compact_study_label(x$Study, x$Dataset_class),
@@ -325,6 +327,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
             Outcome_section = paste(
               g$Outcome, g$Definition_label, g$Study_design,
               ifelse(g$Outcome == "Postoperative mortality", g$Mortality_window, ""),
+              ifelse(g$Protocol_category == "Main", "", g$Protocol_category),
               sep = "\n"
             ),
             Study_label = "Pooled estimate",
@@ -338,10 +341,13 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
       }
       plot_data = study_plot
       if (length(pooled_parts)) plot_data = rbind(plot_data, do.call(rbind, pooled_parts))
-      plot_data = plot_data[
-        is.finite(plot_data$Estimate) & is.finite(plot_data$CI_low) &
-          is.finite(plot_data$CI_high), , drop = FALSE
-      ]
+      valid_effect = is.finite(plot_data$Estimate) &
+        is.finite(plot_data$CI_low) & is.finite(plot_data$CI_high)
+      if (measure %in% c("RR", "HR")) {
+        valid_effect = valid_effect & plot_data$Estimate > 0 &
+          plot_data$CI_low > 0 & plot_data$CI_high > 0
+      }
+      plot_data = plot_data[valid_effect, , drop = FALSE]
       if (!nrow(plot_data)) next
 
       plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
