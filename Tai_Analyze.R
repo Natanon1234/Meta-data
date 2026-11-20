@@ -1342,18 +1342,18 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
         paste(
           "Reference line = 1. For adverse events, RR < 1 favours EUS-CDS;",
           "for success outcomes, RR > 1 favours EUS-CDS.",
-          "Filled diamonds show pooled estimates and their 95% CI; squares show individual studies."
+          "Filled diamonds span the pooled estimate and 95% CI; squares show individual studies."
         )
       } else if (measure == "HR") {
         paste(
           "Reference line = 1; HR < 1 favours EUS-CDS.",
-          "Filled diamonds show pooled estimates and their 95% CI; squares show individual studies."
+          "Filled diamonds span the pooled estimate and 95% CI; squares show individual studies."
         )
       } else {
         paste(
           "Reference line = 0. Each outcome is a separate section with its own x-axis scale;",
           "continuous outcomes with different units are not placed on a common scale.",
-          "Filled diamonds show pooled estimates and their 95% CI; squares show individual studies."
+          "Filled diamonds span the pooled estimate and 95% CI; squares show individual studies."
         )
       }
 
@@ -1370,12 +1370,12 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
           ggplot2::aes(xmin = CI_low, xmax = CI_high),
           width = 0.18, orientation = "y", linewidth = 0.5
         ) +
+        ggplot2::geom_point(data = study_plot_data, size = 2.2, shape = 15) +
         ggplot2::geom_polygon(
           data = pooled_diamonds,
           ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
           inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.3
         ) +
-        ggplot2::geom_point(size = 2.2) +
         ggplot2::scale_y_continuous(
           breaks = seq_along(levels(plot_data$Study_label)),
           labels = levels(plot_data$Study_label),
@@ -2264,16 +2264,21 @@ standardize_legacy_result = function(source_table, source_name, x) {
     Effect_estimate = est, CI95_low = lo, CI95_high = hi,
     CI_method = ci_method,
     Population_scope = population_scope,
-    Reanalysis_note = ifelse(
+    Reanalysis_note = dplyr::case_when(
       grepl("CR-POPF", vapply(as.character(outcome), canonical_legacy_outcome, character(1))) &
-        grepl("grade not stated", vapply(as.character(outcome), legacy_definition_scope, character(1)), ignore.case = TRUE),
-      "Not compatible with explicit grade B/C CR-POPF pool.",
-      ifelse(
-        grepl("Harmonized_Combined", table_base, fixed = TRUE) |
-          grepl("Indirect RCT|Combined PD Cohorts", population_scope, ignore.case = TRUE),
-        "Do not add this legacy pooled estimate to current PD-only pools; it uses a different/mixed population.",
+        source_name == "Gemini" & table_base == "Step4_Primary_Pooled_MetaAnalysis_21_Outcomes.csv" &
+        k >= 3L ~ paste(
+          "Not comparable with the current confirmed grade B/C pool: the Gemini k=3 contributor list includes Janet 2023",
+          "grade-unspecified pancreatic fistula. Current primary pool uses only the two explicit ISGPS/ISGPF grade B/C records."
+        ),
+      grepl("CR-POPF", vapply(as.character(outcome), canonical_legacy_outcome, character(1))) &
+        grepl("grade not stated", vapply(as.character(outcome), legacy_definition_scope, character(1)), ignore.case = TRUE) ~
+          "Not compatible with explicit grade B/C CR-POPF pool.",
+      grepl("Harmonized_Combined", table_base, fixed = TRUE) |
+        grepl("Indirect RCT|Combined PD Cohorts", population_scope, ignore.case = TRUE) ~
+          "Do not add this legacy pooled estimate to current PD-only pools; it uses a different/mixed population.",
+      TRUE ~
         "Legacy aggregate estimate retained for side-by-side audit only; current pooling is recalculated from source-level records."
-      )
     ),
     stringsAsFactors = FALSE
   )
