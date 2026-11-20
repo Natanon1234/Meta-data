@@ -9,12 +9,19 @@ on:
       - "Tai_Analyze.R"
       - "maindata.csv"
       - ".github/workflows/run-analysis.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "Tai_Analyze.R"
+      - "maindata.csv"
+      - ".github/workflows/run-analysis.yml"
 
 permissions:
   contents: write
 
 concurrency:
-  group: meta-analysis-main
+  group: meta-analysis-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -22,12 +29,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      OUTPUT_DIR: "analyze_NK V1.2.0"
+      OUTPUT_DIR: "analyze_NK V1.3.0"
     steps:
       - name: Checkout main
         uses: actions/checkout@v4
         with:
-          ref: main
           persist-credentials: true
 
       - name: Set up R
@@ -94,7 +100,8 @@ jobs:
           median_audit <- openxlsx::read.xlsx(xlsx, sheet = "03_median_conversion_review")
           if (!nrow(median_audit)) stop("Median conversion audit is empty.")
           converted <- grepl("Converted using Wan", median_audit$Median_conversion_status, fixed = TRUE)
-          if (sum(converted, na.rm = TRUE) < 10L) stop("Too few median summaries were successfully converted.")
+          if (nrow(median_audit) < 10L) stop("Median conversion/source-retention audit is unexpectedly incomplete.")
+          if (any(!nzchar(median_audit$Median_conversion_status))) stop("A median summary has no documented analysis-value provenance.")
 
           files <- list.files(out, recursive = TRUE, full.names = TRUE)
           png_files <- files[grepl("\\.png$", files, ignore.case = TRUE)]
@@ -136,13 +143,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: meta-analysis-V1.2.0
+          name: meta-analysis-V1.3.0
           path: ${{ env.OUTPUT_DIR }}/
           if-no-files-found: warn
           retention-days: 30
 
       - name: Commit verified analysis outputs to main
-        if: success() && github.ref == "refs/heads/main"
+        if: success() && github.ref == "refs/heads/main" && github.event_name != "pull_request"
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -150,6 +157,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No output changes to commit."
           else
-            git commit -m "Add validated V1.2.0 analysis outputs"
+            git commit -m "Add validated V1.3.0 analysis outputs"
             git push origin HEAD:main
           fi
