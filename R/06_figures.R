@@ -653,16 +653,10 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
 # forest plot. Endpoints remain separate facets; study-design and definition
 # strata are retained, and only the POOL lane contributes pooled diamonds.
 write_primary_outcomes_figure = function(lane_rows, lane_summary) {
-  # Publication-oriented summary forest plot.
-  # Each endpoint is its own panel; rows are study-level estimates followed by
-  # the pooled estimate. The y scale is discrete within each facet so study
-  # labels do not become detached from their confidence intervals.
   outcomes = c(
     "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
-    "Major morbidity (Clavien-Dindo >= IIIa)",
-    "Postoperative mortality"
+    "Major morbidity (Clavien-Dindo >= IIIa)"
   )
-
   x = rows_with_pooled_summary(lane_rows, lane_summary)
   x = x[
     x$Outcome %in% outcomes &
@@ -672,209 +666,36 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
   ]
   if (!nrow(x)) return(invisible(NULL))
 
-  x$Endpoint_panel = paste(
-    compact_outcome_panel(x),
-    vapply(x$Outcome, function(z) forest_direction_label(z, "RR"), character(1)),
-    sep = "\n"
-  )
-
-  study_plot = data.frame(
-    Endpoint_panel = x$Endpoint_panel,
-    Study_label = compact_study_label(x$Study, x$Dataset_class),
-    Estimate = x$Estimate,
-    CI_low = x$CI95_low_calc,
-    CI_high = x$CI95_high_calc,
-    Series = "Study",
-    stringsAsFactors = FALSE
-  )
-
-  pooled_parts = list()
-  strata = unique(x[, c(
-    "Outcome", "Definition_signature", "Definition_label",
-    "Study_design", "Protocol_category", "Mortality_window", "Endpoint_panel"
-  ), drop = FALSE])
-
-  for (j in seq_len(nrow(strata))) {
-    g = strata[j, , drop = FALSE]
-    pooled = lane_summary[
-      lane_summary$Outcome == g$Outcome &
-        lane_summary$Effect_measure == "RR" &
-        lane_summary$Definition_signature == g$Definition_signature &
-        lane_summary$Study_design == g$Study_design &
-        lane_summary$Protocol_category == g$Protocol_category &
-        lane_summary$Mortality_window == g$Mortality_window,
-      , drop = FALSE
-    ]
-    if (!nrow(pooled)) next
-
-    pooled_parts[[length(pooled_parts) + 1L]] = data.frame(
-      Endpoint_panel = g$Endpoint_panel,
-      Study_label = "Pooled estimate",
-      Estimate = pooled$Random_effect_estimate[1],
-      CI_low = pooled$CI95_low[1],
-      CI_high = pooled$CI95_high[1],
-      Series = "Pooled",
-      stringsAsFactors = FALSE
-    )
-  }
-
-  if (!length(pooled_parts)) {
-    stop("Primary endpoints have study rows but no matched pooled summary estimates.", call. = FALSE)
-  }
-  study_plot$Study_label = disambiguate_panel_study_labels(
-    study_plot$Endpoint_panel, study_plot$Study_label, study_plot$Series
-  )
-  plot_data = study_plot
-  if (length(pooled_parts)) {
-    plot_data = rbind(plot_data, do.call(rbind, pooled_parts))
-  }
-
-  plot_data = plot_data[
-    is.finite(plot_data$Estimate) &
-      is.finite(plot_data$CI_low) &
-      is.finite(plot_data$CI_high) &
-      plot_data$Estimate > 0 &
-      plot_data$CI_low > 0 &
-      plot_data$CI_high > 0,
-    , drop = FALSE
-  ]
-  if (!nrow(plot_data)) return(invisible(NULL))
-
-  plot_data$Endpoint_panel = factor(
-    wrap_forest_strip(plot_data$Endpoint_panel, 52),
-    levels = wrap_forest_strip(unique(study_plot$Endpoint_panel), 52)
-  )
-  plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
-  plot_data = add_forest_y_positions(plot_data, "Endpoint_panel")
-  y_breaks = plot_data$Y_position
-  y_labels = plot_data$Study_label
-
-  study_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
-  pooled_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
-  diamond_data = make_forest_ci_diamonds(plot_data, "Endpoint_panel")
-
-  p = ggplot2::ggplot(
-    plot_data,
-    ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series)
-  ) +
-    ggplot2::geom_vline(
-      xintercept = 1,
-      linetype = 2,
-      colour = col_grey,
-      linewidth = 0.45
-    ) +
-    ggplot2::geom_errorbar(
-      data = study_data,
-      ggplot2::aes(xmin = CI_low, xmax = CI_high),
-      width = 0.16,
-      orientation = "y",
-      linewidth = 0.5
-    ) +
-    ggplot2::geom_point(
-      data = study_data,
-      size = 2.5,
-      shape = 15
-    ) +
-    ggplot2::geom_polygon(
-      data = diamond_data,
-      ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
-      inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.7
-    ) +
-    ggplot2::geom_point(
-      data = pooled_data,
-      ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series),
-      size = 2.8, fill = col_pool
-    ) +
-    ggplot2::facet_wrap(
-      ~Endpoint_panel,
-      ncol = 1,
-      scales = "free_y",
-      strip.position = "top"
-    ) +
-    ggplot2::scale_y_continuous(
-      breaks = y_breaks, labels = y_labels,
-      expand = ggplot2::expansion(add = 0.45)
-    ) +
-    ggplot2::scale_x_log10(
-      breaks = c(0.25, 0.5, 1, 2, 4, 8),
-      labels = c("0.25", "0.5", "1", "2", "4", "8"),
-      minor_breaks = NULL
-    ) +
-    ggplot2::scale_colour_manual(
-      values = c("Study" = col_eus, "Pooled" = col_pool),
-      labels = c(
-        "Study" = "Individual study",
-        "Pooled" = "Random-effects estimate"
-      ),
-      drop = FALSE
-    ) +
-    ggplot2::scale_shape_manual(
-      values = c("Study" = 15, "Pooled" = 23),
-      labels = c(
-        "Study" = "Individual study",
-        "Pooled" = "Random-effects estimate"
-      ),
-      drop = FALSE
-    ) +
-    ggplot2::labs(
-      title = "Primary postoperative outcomes",
-      subtitle = NULL,
-      x = "Risk ratio (EUS-CDS versus ERCP)",
-      y = NULL,
-      colour = NULL,
-      shape = NULL,
-      caption = paste(
-        "Adverse events: RR < 1 favours EUS-CDS; RR > 1 favours ERCP.",
-        "Squares = studies; diamonds = pooled estimates; dashed line = no effect."
-      )
-    ) +
-    theme_pub(9) +
-    ggplot2::theme(
-      strip.text = ggplot2::element_text(
-        hjust = 0,
-        face = "bold",
-        size = 8.5
-      ),
-      axis.text.y = ggplot2::element_text(size = 7.5),
-      axis.title.x = ggplot2::element_text(size = 9),
-      panel.spacing = grid::unit(0.75, "lines"),
-      legend.position = "bottom",
-      plot.title = ggplot2::element_text(face = "bold", size = 12),
-      plot.subtitle = ggplot2::element_blank(),
-      plot.caption = ggplot2::element_text(size = 7.0, hjust = 0)
-    )
-
-  filename = "Fig2_primary_outcomes_combined"
-  height = max(
-    6.2,
-    min(
-      13.5,
-      3.0 + 0.48 * nrow(plot_data) +
-        1.15 * dplyr::n_distinct(plot_data$Endpoint_panel)
-    )
-  )
-
-  tiff_path = save_publication_plot(
-    p,
-    filename,
+  p = write_protocol_focused_forest(
+    x, lane_summary,
+    "Fig2_primary_outcomes_combined",
     "004_Pooled Plot",
-    width = 10.5,
-    height = height
+    "Primary postoperative outcomes",
+    "RR",
+    ncol = 1L,
+    index = FALSE
   )
+  if (is.null(p)) return(invisible(NULL))
 
+  height = min(28, max(7.2, 2.15 + 1.78 * dplyr::n_distinct(x$Outcome)))
+  tiff_path = save_publication_plot(
+    p, "Fig2_primary_outcomes_combined", "004_Pooled Plot",
+    width = 15.0, height = height
+  )
   plot_index[[length(plot_index) + 1L]] <<- data.frame(
     Analysis_set = "POOL_PRIMARY_COMBINED",
-    Outcome = "Protocol-specified postoperative outcomes",
+    Outcome = "Primary postoperative outcomes",
     Effect_measure = "RR",
-    Definition_panels = dplyr::n_distinct(plot_data$Endpoint_panel),
-    Study_effects = sum(plot_data$Series == "Study"),
-    Pooled_estimates = sum(plot_data$Series == "Pooled"),
-    Figure_PNG = file.path("004_Pooled Plot", paste0(filename, ".png")),
-    Figure_PDF = file.path("004_Pooled Plot", paste0(filename, ".pdf")),
+    Definition_panels = dplyr::n_distinct(x$Outcome),
+    Study_effects = nrow(x),
+    Pooled_estimates = sum(lane_summary$Outcome %in% outcomes &
+                             lane_summary$Protocol_category == "Main" &
+                             lane_summary$Effect_measure == "RR"),
+    Figure_PNG = file.path("004_Pooled Plot", "Fig2_primary_outcomes_combined.png"),
+    Figure_PDF = file.path("004_Pooled Plot", "Fig2_primary_outcomes_combined.pdf"),
     Figure_TIFF = file.path("004_Pooled Plot", basename(tiff_path)),
     stringsAsFactors = FALSE
   )
-
   invisible(tiff_path)
 }
 
@@ -883,7 +704,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
 # so the summary estimate is visibly distinct from each study square.
 write_protocol_focused_forest = function(rows, summaries, filename, folder,
                                          title, measure, direction_caption = "",
-                                         ncol = 1L) {
+                                         ncol = 1L, index = TRUE) {
   if (is.null(rows) || !nrow(rows)) return(invisible(NULL))
 
   # Short, stable panel names. Source definitions remain available in the
@@ -1270,23 +1091,25 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
   height = min(28, max(7.2, 2.15 + 1.78 * dplyr::n_distinct(plot_data$Panel)))
   save_plot(p, filename, folder, width = 15.0, height = height)
 
-  analysis_set = if (grepl("primary", filename, ignore.case = TRUE)) {
-    "PROTOCOL_FOCUSED_PRIMARY"
-  } else if (grepl("preoperative", filename, ignore.case = TRUE)) {
-    "PROTOCOL_FOCUSED_PREOPERATIVE"
-  } else {
-    "PROTOCOL_FOCUSED_SECONDARY"
+  if (isTRUE(index)) {
+    analysis_set = if (grepl("primary", filename, ignore.case = TRUE)) {
+      "PROTOCOL_FOCUSED_PRIMARY"
+    } else if (grepl("preoperative", filename, ignore.case = TRUE)) {
+      "PROTOCOL_FOCUSED_PREOPERATIVE"
+    } else {
+      "PROTOCOL_FOCUSED_SECONDARY"
+    }
+    plot_index[[length(plot_index) + 1L]] <<- data.frame(
+      Analysis_set = analysis_set,
+      Outcome = title, Effect_measure = measure,
+      Definition_panels = dplyr::n_distinct(plot_data$Panel),
+      Study_effects = sum(plot_data$Series == "Study"),
+      Pooled_estimates = sum(plot_data$Series == "Pooled"),
+      Figure_PNG = file.path(folder, paste0(filename, ".png")),
+      Figure_PDF = file.path(folder, paste0(filename, ".pdf")),
+      Figure_TIFF = NA_character_, stringsAsFactors = FALSE
+    )
   }
-  plot_index[[length(plot_index) + 1L]] <<- data.frame(
-    Analysis_set = analysis_set,
-    Outcome = title, Effect_measure = measure,
-    Definition_panels = dplyr::n_distinct(plot_data$Panel),
-    Study_effects = sum(plot_data$Series == "Study"),
-    Pooled_estimates = sum(plot_data$Series == "Pooled"),
-    Figure_PNG = file.path(folder, paste0(filename, ".png")),
-    Figure_PDF = file.path(folder, paste0(filename, ".pdf")),
-    Figure_TIFF = NA_character_, stringsAsFactors = FALSE
-  )
   invisible(p)
 }
 model_results_df = if (length(model_results)) do.call(rbind, model_results) else data.frame()
