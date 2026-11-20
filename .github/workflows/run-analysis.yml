@@ -150,7 +150,7 @@ jobs:
           retention-days: 30
 
       - name: Commit verified analysis outputs to main
-        if: success() && github.ref == "refs/heads/main" && github.event_name != "pull_request"
+        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
