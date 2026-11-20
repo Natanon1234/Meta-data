@@ -479,6 +479,93 @@ study_overview = dat %>%
   ) %>% dplyr::arrange(Study_year, Study)
 save_tab(study_overview, "05_study_overview", "002_Study Level Output")
 
+
+# Dataset-level descriptive characteristics. Arm N values are outcome-level
+# values observed in the extraction; they are not summed because records can
+# represent overlapping matched, unmatched, ITT, as-treated, or subgroup cohorts.
+collapse_nonblank = function(x) {
+  z = sort(unique(trimws(as.character(x))))
+  z = z[!is.na(z) & nzchar(z)]
+  if (length(z)) paste(z, collapse = "; ") else "Not reported"
+}
+collapse_numeric_values = function(x) {
+  z = sort(unique(x[is.finite(x)]))
+  if (length(z)) paste(format(z, trim = TRUE, scientific = FALSE), collapse = "; ") else "Not reported"
+}
+dataset_characteristics = dat %>%
+  dplyr::filter(nzchar(Study), nzchar(Dataset)) %>%
+  dplyr::group_by(Study, Study_year, Study_design, Dataset, Dataset_class) %>%
+  dplyr::summarise(
+    Extraction_records = dplyr::n(),
+    Distinct_outcomes = dplyr::n_distinct(Outcome[nzchar(Outcome)]),
+    Outcomes_reported = collapse_nonblank(Outcome),
+    Protocol_categories = collapse_nonblank(Protocol_category),
+    Analysis_roles = collapse_nonblank(Role),
+    POOL_records = sum(Role == "POOL"),
+    SENS_records = sum(Role == "SENS"),
+    SINGLE_records = sum(Role == "SINGLE"),
+    DESC_records = sum(Role == "DESC"),
+    INDIRECT_records = sum(Role == "INDIRECT"),
+    NODATA_records = sum(Role == "NODATA"),
+    EUS_CDS_N_values = collapse_numeric_values(Exp_n_num),
+    EUS_CDS_N_min = if (any(is.finite(Exp_n_num))) min(Exp_n_num[is.finite(Exp_n_num)]) else NA_real_,
+    EUS_CDS_N_max = if (any(is.finite(Exp_n_num))) max(Exp_n_num[is.finite(Exp_n_num)]) else NA_real_,
+    ERCP_N_values = collapse_numeric_values(Ctrl_n_num),
+    ERCP_N_min = if (any(is.finite(Ctrl_n_num))) min(Ctrl_n_num[is.finite(Ctrl_n_num)]) else NA_real_,
+    ERCP_N_max = if (any(is.finite(Ctrl_n_num))) max(Ctrl_n_num[is.finite(Ctrl_n_num)]) else NA_real_,
+    Mortality_windows_recorded = collapse_nonblank(Mortality_window[Mortality_window != "not applicable"]),
+    Sample_size_interpretation = paste(
+      "Arm N values are distinct denominators reported across outcome records;",
+      "they are not a unique participant total and must not be added across datasets."
+    ),
+    .groups = "drop"
+  ) %>%
+  dplyr::arrange(Study_year, Study, Dataset)
+save_tab(dataset_characteristics, "06_dataset_descriptive_characteristics", "002_Study Level Output")
+
+characteristic_availability = data.frame(
+  Characteristic = c(
+    "Study design", "Publication year", "Dataset/cohort definition",
+    "EUS-CDS and ERCP arm denominators", "Country / geographic region",
+    "Recruitment period", "Mean/median age", "Sex distribution",
+    "BMI / ASA / comorbidity profile", "Neoadjuvant treatment",
+    "EUS-CDS device subtype", "Overall follow-up duration",
+    "Mortality follow-up window"
+  ),
+  Availability = c(
+    "Mapped to named study identities in the analysis script",
+    "Parsed from the year in the study label",
+    "Available as extracted Dataset labels",
+    "Available for selected outcome records; denominators can vary by outcome",
+    "Not captured in maindata.csv; not inferred",
+    "Not captured in maindata.csv",
+    "Not captured in maindata.csv",
+    "Not captured in maindata.csv",
+    "Not captured in maindata.csv",
+    "Not captured in maindata.csv",
+    "Not captured in maindata.csv",
+    "Not captured as a study-level variable in maindata.csv",
+    "Partially recorded in mortality outcome classification/comments"
+  ),
+  Interpretation = c(
+    "Study-design category is assigned from the study identity, not a dedicated source column.",
+    "Year is a label-derived value and should be checked against the final citation.",
+    "Separate rows retain matched, unmatched, ITT, as-treated, subgroup, and other cohort labels.",
+    "Values are shown as distinct outcome-level Ns; overlapping populations are not summed.",
+    "A geographic field would be needed for a reliable country/region summary.",
+    "No recruitment dates are available for descriptive aggregation.",
+    "No age summary is available for descriptive aggregation.",
+    "No sex summary is available for descriptive aggregation.",
+    "No baseline clinical covariate summary is available for descriptive aggregation.",
+    "No study-level neoadjuvant-treatment distribution is available.",
+    "Device subtype is not extracted as a structured variable.",
+    "Outcome-specific time windows do not establish overall follow-up duration.",
+    "The mortality window is not equivalent to overall follow-up duration."
+  ),
+  stringsAsFactors = FALSE
+)
+save_tab(characteristic_availability, "12_characteristic_data_availability", "008_Protocol Audit")
+
 outcome_inventory = dat %>%
   dplyr::group_by(Outcome, Definition_label, Protocol_category, Data_type) %>%
   dplyr::summarise(
@@ -668,6 +755,7 @@ study_results = list()
 crosscheck_results = list()
 exclusion_log = list()
 plot_index = list()
+domain_plot_count = 0L
 model_objects = list()
 
 log_exclusion = function(lane, x, stage, reason) {
@@ -963,6 +1051,187 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
   invisible(NULL)
 }
 
+
+# Domain-level composite figures. Binary RRs and time-to-event HRs share a
+# ratio scale; MD/SMD figures use outcome-specific x scales to avoid comparing
+# different clinical units or constructs on one common axis.
+classify_composite_domain = function(outcome) {
+  z = tolower(as.character(outcome))
+  if (grepl(
+    "preoperative|pre-operative|before surgery|before operation|drainage|cholangitis|stent dysfunction|biliary obstruction|days from drainage|technical success|clinical success",
+    z, perl = TRUE
+  )) return("Preoperative")
+  if (grepl("operative time|operation time|blood loss|transfusion|intraoperative", z, perl = TRUE)) {
+    return("Intraoperative")
+  }
+  if (grepl(
+    "postoperative|post-operative|pancreatic fistula|cr-popf|major morbidity|mortality|bile leak|biliary leak|biliary fistula|chyle leak|chylous ascites|delayed gastric emptying|haemorrhage|hemorrhage|infection|collection|reoperation|revision surgery|r0 resection|surgical site|complication|pneumonia|readmission|icu admission|length of hospital stay|post-pancreatectomy",
+    z, perl = TRUE
+  )) return("Postoperative")
+  "Other / unclassified"
+}
+
+write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
+  if (!nrow(lane_rows)) return(invisible(NULL))
+  lane_rows$Composite_domain = vapply(
+    lane_rows$Outcome, classify_composite_domain, character(1)
+  )
+  domain_levels = c("Postoperative", "Preoperative", "Intraoperative", "Other / unclassified")
+  for (domain in domain_levels) {
+    domain_rows = lane_rows[lane_rows$Composite_domain == domain, , drop = FALSE]
+    if (!nrow(domain_rows)) next
+    measures = sort(unique(domain_rows$Analysis_measure[!is.na(domain_rows$Analysis_measure)]))
+    for (measure in measures) {
+      x = domain_rows[domain_rows$Analysis_measure == measure, , drop = FALSE]
+      if (!nrow(x)) next
+
+      study_plot = data.frame(
+        Outcome_section = x$Outcome,
+        Study_label = paste0(
+          x$Study, " — ", x$Dataset, " [", x$Definition_label,
+          "; ", x$Study_design, "; ", x$Protocol_category, "]"
+        ),
+        Estimate = x$Estimate,
+        CI_low = x$CI95_low_calc,
+        CI_high = x$CI95_high_calc,
+        Series = "Study",
+        stringsAsFactors = FALSE
+      )
+
+      pooled_parts = list()
+      if (nrow(lane_summary)) {
+        strata = unique(x[, c(
+          "Outcome", "Definition_signature", "Definition_label",
+          "Study_design", "Protocol_category"
+        ), drop = FALSE])
+        for (j in seq_len(nrow(strata))) {
+          g = strata[j, , drop = FALSE]
+          pooled = lane_summary[
+            lane_summary$Outcome == g$Outcome &
+              lane_summary$Effect_measure == measure &
+              lane_summary$Definition_signature == g$Definition_signature &
+              lane_summary$Study_design == g$Study_design &
+              lane_summary$Protocol_category == g$Protocol_category,
+            , drop = FALSE
+          ]
+          if (!nrow(pooled)) next
+          pooled_parts[[length(pooled_parts) + 1L]] = data.frame(
+            Outcome_section = g$Outcome,
+            Study_label = paste(
+              "Random-effects summary", g$Definition_label,
+              g$Study_design, g$Protocol_category, sep = " — "
+            ),
+            Estimate = pooled$Random_effect_estimate[1],
+            CI_low = pooled$CI95_low[1],
+            CI_high = pooled$CI95_high[1],
+            Series = "Pooled",
+            stringsAsFactors = FALSE
+          )
+        }
+      }
+      plot_data = study_plot
+      if (length(pooled_parts)) plot_data = rbind(plot_data, do.call(rbind, pooled_parts))
+      plot_data = plot_data[
+        is.finite(plot_data$Estimate) & is.finite(plot_data$CI_low) &
+          is.finite(plot_data$CI_high), , drop = FALSE
+      ]
+      if (!nrow(plot_data)) next
+
+      plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
+      plot_data$Outcome_section = factor(
+        plot_data$Outcome_section, levels = sort(unique(plot_data$Outcome_section))
+      )
+      plot_data$Study_label = factor(
+        plot_data$Study_label, levels = rev(unique(plot_data$Study_label))
+      )
+      null_value = if (measure %in% c("RR", "HR")) 1 else 0
+      x_label = if (measure == "RR") {
+        "Risk ratio (EUS-CDS versus ERCP; log scale)"
+      } else if (measure == "HR") {
+        "Hazard ratio (log scale)"
+      } else if (measure == "SMD") {
+        "Standardised mean difference (Hedges' g; outcome-specific scale)"
+      } else {
+        "Mean difference (EUS-CDS minus ERCP; outcome-specific units and scale)"
+      }
+      caption_text = if (measure == "RR") {
+        paste(
+          "Reference line = 1. For adverse events, RR < 1 favours EUS-CDS;",
+          "for success outcomes, RR > 1 favours EUS-CDS.",
+          "Each outcome is a separate section; study design, definition and dataset are retained in row labels."
+        )
+      } else if (measure == "HR") {
+        paste(
+          "Reference line = 1; HR < 1 favours EUS-CDS.",
+          "Each outcome is a separate section; study design and definition remain distinct."
+        )
+      } else {
+        paste(
+          "Reference line = 0. Each outcome is a separate section with its own x-axis scale;",
+          "continuous outcomes with different units are not placed on a common scale."
+        )
+      }
+
+      scale_mode = if (measure %in% c("RR", "HR")) "free_y" else "free"
+      p = ggplot2::ggplot(
+        plot_data,
+        ggplot2::aes(x = Estimate, y = Study_label, colour = Series, shape = Series)
+      ) +
+        ggplot2::geom_vline(
+          xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4
+        ) +
+        ggplot2::geom_errorbar(
+          ggplot2::aes(xmin = CI_low, xmax = CI_high),
+          width = 0.18, orientation = "y", linewidth = 0.5
+        ) +
+        ggplot2::geom_point(size = 2.2) +
+        ggplot2::scale_colour_manual(
+          values = c("Study" = col_eus, "Pooled" = col_pool), drop = FALSE
+        ) +
+        ggplot2::scale_shape_manual(
+          values = c("Study" = 15, "Pooled" = 18), drop = FALSE
+        ) +
+        ggplot2::facet_wrap(
+          ~Outcome_section, scales = scale_mode, ncol = 1, strip.position = "top"
+        ) +
+        ggplot2::labs(
+          title = paste(domain, "outcomes —", measure),
+          subtitle = paste(
+            lane, "| one effect measure per figure | outcome-specific sections"
+          ),
+          x = x_label, y = NULL, colour = NULL, shape = NULL,
+          caption = caption_text
+        ) +
+        theme_pub(8.5) +
+        ggplot2::theme(
+          axis.text.y = ggplot2::element_text(size = 6.5),
+          strip.text = ggplot2::element_text(hjust = 0, face = "bold", size = 8.5),
+          panel.spacing = grid::unit(0.55, "lines"),
+          legend.position = "bottom"
+        )
+      if (measure %in% c("RR", "HR")) p = p + ggplot2::scale_x_log10()
+
+      n_outcomes = dplyr::n_distinct(plot_data$Outcome_section)
+      height = min(32, max(6, 2.4 + 0.34 * nrow(plot_data) + 0.75 * n_outcomes))
+      filename = paste(lane, measure, safe_name(domain), "combined", sep = "_")
+      save_plot(p, filename, "004_Pooled Plot", width = 12.5, height = height)
+      plot_index[[length(plot_index) + 1L]] <<- data.frame(
+        Analysis_set = lane,
+        Outcome = paste(domain, "combined outcomes"),
+        Effect_measure = measure,
+        Definition_panels = n_outcomes,
+        Study_effects = sum(plot_data$Series == "Study"),
+        Pooled_estimates = sum(plot_data$Series == "Pooled"),
+        Figure_PNG = file.path("004_Pooled Plot", paste0(filename, ".png")),
+        Figure_PDF = file.path("004_Pooled Plot", paste0(filename, ".pdf")),
+        stringsAsFactors = FALSE
+      )
+      domain_plot_count <<- domain_plot_count + 1L
+    }
+  }
+  invisible(NULL)
+}
+
 model_results_df = if (length(model_results)) do.call(rbind, model_results) else data.frame()
 study_results_df = if (length(study_results)) do.call(rbind, study_results) else data.frame()
 crosscheck_df = if (length(crosscheck_results)) do.call(rbind, crosscheck_results) else data.frame()
@@ -1023,6 +1292,10 @@ write_outcome_figures("SENS", sens_plot_rows, sens_summary, "007_Additional")
 write_outcome_figures("EXPLORATORY_POOL", exploratory_pool_plot_rows, exploratory_pool_summary, "007_Additional")
 write_outcome_figures("EXPLORATORY_SENS", exploratory_sens_plot_rows, exploratory_sens_summary, "007_Additional")
 write_outcome_figures("SINGLE_DESC_INDIRECT", unpooled_plot_rows, data.frame(), "002_Study Level Output")
+write_domain_composite_figures("POOL", pool_plot_rows, primary_summary)
+write_domain_composite_figures("SENS", sens_plot_rows, sens_summary)
+write_domain_composite_figures("EXPLORATORY_POOL", exploratory_pool_plot_rows, exploratory_pool_summary)
+write_domain_composite_figures("EXPLORATORY_SENS", exploratory_sens_plot_rows, exploratory_sens_summary)
 
 # ---- Data coverage figure ----------------------------------------------------
 role_levels = c("POOL", "SENS", "SINGLE", "DESC", "INDIRECT", "NODATA")
@@ -1534,6 +1807,7 @@ protocol_notes = c(
   "Prediction intervals are reported only when at least three independent studies contribute. Funnel plots and Egger tests are performed only when at least 10 independent studies contribute.",
   "Each outcome has its own forest figure. Panels separate endpoint definitions, study-design strata and protocol categories; protocol POOL/SENS and exploratory figures are kept in separate lanes.",
   "Exploratory outcomes outside the amended protocol are analyzed in separate EXPLORATORY_POOL and EXPLORATORY_SENS lanes and never enter the protocol primary summary. The extraction lacks device subtype, initial EUS indication, neoadjuvant-treatment, and geographic fields; these subgroup analyses are not inferred.",
+  "Dataset-level descriptive characteristics are exported by study and dataset. Arm N values are outcome-level denominators and are not summed because cohort structures can overlap.",
   "The dataset contains overlapping cohort structures and derived/caveated values. Review dataset comparability, eligibility, mortality-window, and strict-sensitivity tables before interpreting pooled estimates.",
   "Risk-of-bias, study-eligibility, PRISMA, GRADE, and missing-data author-contact templates are exported for independent reviewer completion; no reviewer judgements or certainty ratings are inferred from the outcome CSV.",
   "The current extraction does not contain adjusted ORs/effect estimates or the clinical covariates needed for the planned device, neoadjuvant, indication, and region subgroup analyses."
@@ -1547,14 +1821,14 @@ run_summary = data.frame(
     "Valid binary rows", "Valid continuous rows", "Valid time-to-event rows",
     "POOL protocol-eligible rows", "SENS protocol-eligible rows",
     "Primary pooled models", "Exploratory pooled models", "Metafor cross-checks",
-    "Outcome-specific figure files", "Excluded mortality rows"
+    "Figure files (individual + composite)", "Domain composite figure files", "Excluded mortality rows"
   ),
   Value = c(
     nrow(dat), dplyr::n_distinct(dat$Study), dplyr::n_distinct(dat$Outcome),
     sum(dat$Binary_informative), sum(dat$Continuous_valid), sum(dat$HR_valid),
     nrow(pool_data), nrow(sens_data), nrow(primary_summary),
     sum(model_results_df$Analysis_set == "EXPLORATORY_POOL"), nrow(crosscheck_df),
-    length(plot_index), sum(mortality_rows & !dat$Mortality_window_eligible)
+    length(plot_index), domain_plot_count, sum(mortality_rows & !dat$Mortality_window_eligible)
   ),
   stringsAsFactors = FALSE
 )
