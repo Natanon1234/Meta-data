@@ -522,18 +522,28 @@ if (object_ok) {
     , drop = FALSE
   ]
   continuous_n_status = if (nrow(assumed_continuous_n)) "REVIEW" else "PASS"
+  derived_binary_denominators = dat[
+    dat$Outcome == "R0 resection" &
+      grepl("denominator", dat$Derived, ignore.case = TRUE) &
+      grepl("not printed|derived from", dat$Comments, ignore.case = TRUE),
+    , drop = FALSE
+  ]
+  derived_binary_denominator_status =
+    if (nrow(derived_binary_denominators)) "REVIEW" else "PASS"
   assessment_status = data.frame(
     Assessment = c(
       "Technical/statistical pipeline",
       "Risk of bias — two independent reviewer judgements",
       "GRADE — two independent reviewer assessments",
-      "Continuous-outcome sample-size provenance"
+      "Continuous-outcome sample-size provenance",
+      "Derived binary-outcome denominator provenance"
     ),
     Status = c(
       "See technical quality-gate checks",
       if (risk_complete) "PASS" else "REVIEW",
       if (grade_complete) "PASS" else "REVIEW",
-      continuous_n_status
+      continuous_n_status,
+      derived_binary_denominator_status
     ),
     Detail = c(
       "Source calculations, pooled models, figures and export checks are reported separately in this quality-gate file.",
@@ -556,6 +566,14 @@ if (object_ok) {
         paste0(
           "Continuous records ", paste(assumed_continuous_n$ES_number, collapse = ", "),
           " assume full arm denominators because outcome-specific n was not printed. Confirm from source/supplement or authors before publication."
+        )
+      },
+      if (!nrow(derived_binary_denominators)) {
+        "No derived binary-outcome denominators were detected."
+      } else {
+        paste0(
+          "ES records ", paste(derived_binary_denominators$ES_number, collapse = ", "),
+          " use non-missing event denominators derived from rounded percentages because the denominator was not printed. Verify against source/supplement or author confirmation."
         )
       }
     ),
@@ -584,6 +602,18 @@ if (object_ok) {
       paste0(
         "ES records ", paste(assumed_continuous_n$ES_number, collapse = ", "),
         " assume arm Ns where outcome-specific sample sizes were not printed; verify before relying on pooled MDs."
+      )
+    }
+  )
+  add_qa(
+    "Derived binary-outcome denominator provenance",
+    derived_binary_denominator_status,
+    if (derived_binary_denominator_status == "PASS") {
+      "No denominator inferred from rounded percentages was detected."
+    } else {
+      paste0(
+        "ES records ", paste(derived_binary_denominators$ES_number, collapse = ", "),
+        " use derived denominators (not printed in the source extraction); verify before treating R0 resection as definitive."
       )
     }
   )
