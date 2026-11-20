@@ -36,25 +36,26 @@ jobs:
           use-public-rspm: true
 
       - name: Install analysis and validation packages
-        shell: Rscript {0}
         run: |
+          Rscript - <<'RS'
           required <- c("meta", "metafor", "dplyr", "ggplot2", "openxlsx", "png", "pdftools")
           missing <- required[!vapply(required, requireNamespace, logical(1), quietly = TRUE)]
           if (length(missing)) install.packages(missing, repos = "https://cloud.r-project.org")
           unavailable <- required[!vapply(required, requireNamespace, logical(1), quietly = TRUE)]
           if (length(unavailable)) stop("Could not install required packages: ", paste(unavailable, collapse = ", "))
           for (pkg in required) message(pkg, " ", as.character(packageVersion(pkg)))
+          RS
 
       - name: Parse R source
         run: |
-          Rscript -e 'invisible(parse(file = "Tai_Analyze.R")); message("R syntax: PASS")'
+          Rscript -e "invisible(parse(file = 'Tai_Analyze.R')); message('R syntax PASS')"
 
       - name: Run full analysis
-        run: Rscript Tai_Analyze.R
+        run: Rscript --vanilla Tai_Analyze.R
 
       - name: Validate tables, protocol strata and figures
-        shell: Rscript {0}
         run: |
+          Rscript - <<'RS'
           out <- Sys.getenv("OUTPUT_DIR")
           stopifnot(dir.exists(out))
           xlsx <- file.path(out, "all_tables.xlsx")
@@ -127,7 +128,8 @@ jobs:
             capture.output(sessionInfo())
           )
           writeLines(report, file.path(out, "008_Protocol Audit", "runtime_validation.txt"))
-          cat(paste(report, collapse = "\n"), "\n")
+          cat(paste(report, collapse = "\\n"), "\\n")
+          RS
 
       - name: Upload analysis output artifact
         if: always()
@@ -140,7 +142,6 @@ jobs:
 
       - name: Commit verified analysis outputs to main
         if: success() && github.ref == "refs/heads/main"
-        shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
