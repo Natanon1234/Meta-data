@@ -122,7 +122,7 @@ The main figure is exported as:
 - vector PDF;
 - 600-dpi LZW-compressed TIFF.
 
-Detailed endpoint-specific forests, domain composites, sensitivity analyses and indirect evidence remain available as supplementary figures.
+Grouped pooled and individual-evidence forests, sensitivity composites, and funnel plots are exported as supplementary figures.
 
 ## Quality gate
 
