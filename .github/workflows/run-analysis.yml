@@ -205,6 +205,28 @@ jobs:
           )
           if (!nrow(harmonization_audit)) stop("Outcome harmonization crosswalk is empty.")
 
+          model_all <- read.csv(
+            file.path(out, "006_Summary", "02_model_results_all_lanes.csv"),
+            stringsAsFactors = FALSE, check.names = FALSE
+          )
+          pooled_dge <- model_all[
+            model_all$Analysis_set == "POOL" &
+              model_all$Outcome == "Delayed gastric emptying grade B/C",
+            , drop = FALSE
+          ]
+          pooled_pph <- model_all[
+            model_all$Analysis_set == "POOL" &
+              model_all$Outcome == "Post-pancreatectomy haemorrhage grade B/C",
+            , drop = FALSE
+          ]
+          if (nrow(pooled_dge) != 1L || pooled_dge$k_studies[1] != 2L ||
+              nrow(pooled_pph) != 1L || pooled_pph$k_studies[1] != 2L) {
+            stop("Compatible explicit grade-B/C postoperative outcomes were not pooled across both available studies.")
+          }
+          if (!any(harmonization_audit$Outcome_definition_scope == "ISGPS grade B/C")) {
+            stop("Explicit ISGPS grade-B/C endpoint definition is absent from harmonization crosswalk.")
+          }
+
           primary <- openxlsx::read.xlsx(xlsx, sheet = "03_primary_POOL_results")
           if (!nrow(primary)) stop("No primary pooled models were produced.")
           if (any(grepl("Exploratory", primary$Protocol_category, ignore.case = TRUE))) {
@@ -276,6 +298,8 @@ jobs:
             paste0("Legacy pooled result rows standardized: ", nrow(legacy_results)),
             paste0("Source records reconciled in pooling audit: ", nrow(pool_audit)),
             paste0("Outcome compatibility groups documented: ", nrow(harmonization_audit)),
+            paste0("Compatible delayed gastric emptying B/C studies pooled: ", pooled_dge$k_studies[1]),
+            paste0("Compatible post-pancreatectomy haemorrhage B/C studies pooled: ", pooled_pph$k_studies[1]),
             paste0("Primary pooled models: ", nrow(primary)),
             paste0("CR-POPF studies: ", popf$k_studies[1]),
             paste0("Major morbidity studies: ", morbidity$k_studies[1]),
