@@ -38,6 +38,12 @@ required_objects = c(
 object_ok = all(vapply(required_objects, require_object, logical(1)))
 
 if (object_ok) {
+  figure_index_qa = if (length(plot_index)) {
+    do.call(rbind, plot_index)
+  } else {
+    data.frame()
+  }
+
   primary_outcomes = c(
     "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
     "Major morbidity (Clavien-Dindo >= IIIa)",
@@ -214,7 +220,7 @@ if (object_ok) {
     }
   )
 
-  pooled_forest_entries = plot_index[
+  pooled_forest_entries = figure_index_qa[
     plot_index$Analysis_set %in% c("POOL", "BROAD_POPF") &
       grepl("004_Pooled Plot/", plot_index$Figure_PNG, fixed = TRUE),
     , drop = FALSE
@@ -232,7 +238,7 @@ if (object_ok) {
     }
   )
 
-  individual_forest_entries = plot_index[
+  individual_forest_entries = figure_index_qa[
     plot_index$Analysis_set == "INDIVIDUAL_EVIDENCE",
     , drop = FALSE
   ]
@@ -250,7 +256,7 @@ if (object_ok) {
     }
   )
 
-  funnel_entries = plot_index[
+  funnel_entries = figure_index_qa[
     plot_index$Analysis_set == "PUBLICATION_BIAS",
     , drop = FALSE
   ]
