@@ -1199,12 +1199,31 @@ run_lane("POOL_NO_MEDIAN_CONVERSION", no_median_data)
 section("STEP 4  Create outcome-specific figures")
 
 forest_axis_label = function(measure) {
-  if (measure == "RR") return("Risk ratio (log scale)")
-  if (measure == "HR") return("Hazard ratio (log scale)")
-  if (measure == "SMD") return("Hedges' g")
-  "Mean difference (EUS-CDS − ERCP)"
+  if (measure == "RR") return("Risk ratio, EUS-CDS versus ERCP (log scale)")
+  if (measure == "HR") return("Hazard ratio, EUS-CDS versus ERCP (log scale)")
+  if (measure == "SMD") return("Hedges' g (standardised mean difference)")
+  "Mean difference (EUS-CDS − ERCP; outcome-specific units)"
 }
-forest_ci_caption = "Dashed line = no effect; pooled diamonds span the 95% CI."
+forest_direction_caption = function(measure, outcome = NULL, composite = FALSE) {
+  if (measure == "RR") {
+    if (composite) {
+      return("For success outcomes RR > 1 favours EUS-CDS; for adverse events RR < 1 favours EUS-CDS.")
+    }
+    if (!is.null(outcome) && outcome %in% c("R0 resection", "Technical success", "Clinical success")) {
+      return("RR > 1 favours EUS-CDS.")
+    }
+    return("RR < 1 favours EUS-CDS for adverse events.")
+  }
+  if (measure == "HR") return("HR < 1 favours EUS-CDS.")
+  if (!is.null(outcome) && outcome == "Days from drainage to surgery") {
+    return("Negative values indicate shorter time to surgery; this endpoint is descriptive.")
+  }
+  if (composite) {
+    return("Reference line = 0; each outcome is shown in its own section on an outcome-specific scale.")
+  }
+  "Negative values indicate a lower mean with EUS-CDS."
+}
+forest_ci_caption = "Squares show individual studies; filled diamonds span pooled estimates and their 95% CIs. The dashed line marks no effect."
 
 make_summary_diamonds = function(x, panel_field, half_height = 0.30) {
   if (!nrow(x)) {
@@ -1281,6 +1300,7 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
     study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
     pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
     pooled_diamonds = make_summary_diamonds(pooled_plot_data, "Panel_label")
+    null_value = if (measure %in% c("RR", "HR")) 1 else 0
 
     p = ggplot2::ggplot(
       plot_data,
@@ -1317,7 +1337,7 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
         subtitle = lane,
         x = forest_axis_label(measure),
         y = NULL,
-        caption = forest_ci_caption,
+        caption = paste(forest_direction_caption(measure, outcome), forest_ci_caption),
         colour = NULL, shape = NULL
       ) +
       theme_pub(9) +
@@ -1482,7 +1502,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
           title = paste(domain, "outcomes"),
           subtitle = lane,
           x = forest_axis_label(measure), y = NULL, colour = NULL, shape = NULL,
-          caption = "Dashed line = no effect; pooled diamonds span the 95% CI."
+          caption = paste(forest_direction_caption(measure, composite = TRUE), forest_ci_caption)
         ) +
         theme_pub(8.5) +
         ggplot2::theme(
@@ -1610,7 +1630,8 @@ p_coverage = ggplot2::ggplot(coverage, ggplot2::aes(x = Study, y = Outcome_panel
   ggplot2::scale_x_discrete(position = "top") +
   ggplot2::labs(
     title = "Outcome coverage by study",
-    x = NULL, y = NULL
+    x = NULL, y = NULL,
+    caption = "Rows retain distinct endpoint definitions. POOL and SENS records are not combined."
   ) +
   theme_pub(8.5) +
   ggplot2::theme(
