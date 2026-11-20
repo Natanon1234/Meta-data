@@ -4,7 +4,9 @@ Studies: 7
 Primary pooled models: 4
 CR-POPF studies: 2
 Major morbidity studies: 2
-Successful Wan conversions: 0/16
+Median audit rows with Wan-derived estimates: 0/16
+Median audit rows retaining extracted analysis mean/SDs: 15/16
+Median audit rows not converted: 1/16
 PNG figures validated: 80
 PDF figures validated: 80
 Workbook worksheets: 38
