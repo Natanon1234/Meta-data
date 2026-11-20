@@ -18,7 +18,7 @@ suppressPackageStartupMessages(invisible(lapply(packages, library, character.onl
 
 # ---- Run Variables ----------------------------------------------------------
 in_file = "maindata.csv"
-analyze_version = "V1.1.0"
+analyze_version = "V1.2.0"
 out_dir = paste0("analyze_NK ", analyze_version)
 min_arm_n = 5L
 arm_experimental = "EUS-CDS"
@@ -138,6 +138,35 @@ clean_text = function(x) {
   z = gsub("[\r\n]+", " ", z, perl = TRUE)
   trimws(gsub("[[:space:]]+", " ", z, perl = TRUE))
 }
+
+wan_convert_summary = function(median_value, dispersion, n, statistic) {
+  values = parse_pair(dispersion)
+  if (length(values) != 2L || any(!is.finite(values)) ||
+      is.na(median_value) || !is.finite(median_value) ||
+      is.na(n) || !is.finite(n) || n <= 1) {
+    return(list(mean = NA_real_, sd = NA_real_, status = "Not converted: median, dispersion, or sample size is incomplete."))
+  }
+  if (statistic == "median_iqr") {
+    q1 = values[1]
+    q3 = values[2]
+    if (q3 <= q1) return(list(mean = NA_real_, sd = NA_real_, status = "Not converted: IQR limits are invalid."))
+    mean_value = (q1 + median_value + q3) / 3
+    sd_value = (q3 - q1) / (2 * qnorm((0.75 * n - 0.125) / (n + 0.25)))
+  } else if (statistic == "median_range") {
+    lower = values[1]
+    upper = values[2]
+    if (upper <= lower) return(list(mean = NA_real_, sd = NA_real_, status = "Not converted: range limits are invalid."))
+    mean_value = (lower + 2 * median_value + upper) / 4
+    sd_value = (upper - lower) / (2 * qnorm((n - 0.375) / (n + 0.25)))
+  } else {
+    return(list(mean = NA_real_, sd = NA_real_, status = "Not applicable."))
+  }
+  if (!is.finite(mean_value) || !is.finite(sd_value) || sd_value <= 0) {
+    return(list(mean = NA_real_, sd = NA_real_, status = "Not converted: calculated mean or SD is invalid."))
+  }
+  list(mean = mean_value, sd = sd_value, status = "Converted using Wan et al. (2014).")
+}
+
 numeric_fields = c(
   "ES_number", "Exp_value", "Exp_n", "Ctrl_value", "Ctrl_n", "Effect_estimate",
   "CI95_low", "CI95_high", "Exp_analysis_value", "Exp_analysis_SD",
@@ -148,6 +177,32 @@ dat$ES_number_num = as.integer(dat$ES_number_num)
 year_text = ifelse(grepl("(19|20)[0-9]{2}", dat$Study),
                    sub(".*?((19|20)[0-9]{2}).*", "\\1", dat$Study, perl = TRUE), NA_character_)
 dat$Study_year = suppressWarnings(as.integer(year_text))
+
+dat$Exp_analysis_value_source_num = dat$Exp_analysis_value_num
+dat$Exp_analysis_SD_source_num = dat$Exp_analysis_SD_num
+dat$Ctrl_analysis_value_source_num = dat$Ctrl_analysis_value_num
+dat$Ctrl_analysis_SD_source_num = dat$Ctrl_analysis_SD_num
+dat$Median_conversion_flag = dat$Statistic %in% c("median_iqr", "median_range")
+dat$Median_conversion_method = ifelse(
+  dat$Statistic == "median_iqr", "Wan 2014: median + IQR",
+  ifelse(dat$Statistic == "median_range", "Wan 2014: median + range", "Not applicable")
+)
+dat$Median_conversion_status = ifelse(dat$Median_conversion_flag, "Pending", "Not applicable")
+for (i in which(dat$Median_conversion_flag)) {
+  converted_e = wan_convert_summary(
+    dat$Exp_value_num[i], dat$Exp_disp[i], dat$Exp_n_num[i], dat$Statistic[i]
+  )
+  converted_c = wan_convert_summary(
+    dat$Ctrl_value_num[i], dat$Ctrl_disp[i], dat$Ctrl_n_num[i], dat$Statistic[i]
+  )
+  dat$Exp_analysis_value_num[i] = converted_e$mean
+  dat$Exp_analysis_SD_num[i] = converted_e$sd
+  dat$Ctrl_analysis_value_num[i] = converted_c$mean
+  dat$Ctrl_analysis_SD_num[i] = converted_c$sd
+  dat$Median_conversion_status[i] = paste(
+    "EUS-CDS:", converted_e$status, "ERCP:", converted_c$status
+  )
+}
 dat$Outcome_source = dat$Outcome
 dat$Outcome_clean = clean_text(dat$Outcome_source)
 dat$Outcome = dat$Outcome_clean
@@ -244,8 +299,9 @@ dat$Protocol_primary_outcome = dat$Outcome %in% c(
 dat$Role = toupper(trimws(dat$Role))
 dat$Data_type = tolower(trimws(dat$Data_type))
 dat$Analysis_measure = ifelse(dat$Data_type == "binary", "RR",
-                              ifelse(dat$Data_type == "continuous", "MD",
-                                     ifelse(dat$Data_type == "time-to-event", "HR", NA_character_)))
+  ifelse(dat$Data_type == "continuous" & toupper(dat$Effect_measure) == "SMD", "SMD",
+    ifelse(dat$Data_type == "continuous", "MD",
+      ifelse(dat$Data_type == "time-to-event", "HR", NA_character_))))
 dat$Definition_signature = paste(
   dat$Data_type, dat$Definition_label, dat$Protocol_category,
   ifelse(dat$Outcome == "Postoperative mortality", dat$Mortality_window, "not applicable"),
@@ -284,8 +340,8 @@ dat$Binary_informative = dat$Binary_valid & !(
   (dat$Exp_value_num == dat$Exp_n_num & dat$Ctrl_value_num == dat$Ctrl_n_num)
 )
 dat$Continuous_valid = with(dat,
-  Data_type == "continuous" & Effect_measure %in% c("MD", "") &
-    Statistic %in% c("median_iqr", "mean_sd", "mean_ci") &
+  Data_type == "continuous" & Effect_measure %in% c("MD", "SMD", "") &
+    Statistic %in% c("median_iqr", "median_range", "mean_sd", "mean_ci") &
     n_ok(Exp_n_num) & n_ok(Ctrl_n_num) &
     !is.na(Exp_analysis_value_num) & !is.na(Ctrl_analysis_value_num) &
     !is.na(Exp_analysis_SD_num) & Exp_analysis_SD_num > 0 &
@@ -492,19 +548,21 @@ if (length(binary_idx)) {
   effect_rows$TE[binary_idx] = as.numeric(es_rr$yi)
   effect_rows$Variance[binary_idx] = as.numeric(es_rr$vi)
 }
-continuous_idx = which(effect_rows$Analysis_measure == "MD")
-if (length(continuous_idx)) {
-  es_md = metafor::escalc(
-    measure = "MD",
-    m1i = effect_rows$Exp_analysis_value_num[continuous_idx],
-    sd1i = effect_rows$Exp_analysis_SD_num[continuous_idx],
-    n1i = effect_rows$Exp_n_num[continuous_idx],
-    m2i = effect_rows$Ctrl_analysis_value_num[continuous_idx],
-    sd2i = effect_rows$Ctrl_analysis_SD_num[continuous_idx],
-    n2i = effect_rows$Ctrl_n_num[continuous_idx]
+continuous_idx = which(effect_rows$Analysis_measure %in% c("MD", "SMD"))
+for (measure in c("MD", "SMD")) {
+  idx = which(effect_rows$Analysis_measure == measure)
+  if (!length(idx)) next
+  es_cont = metafor::escalc(
+    measure = measure,
+    m1i = effect_rows$Exp_analysis_value_num[idx],
+    sd1i = effect_rows$Exp_analysis_SD_num[idx],
+    n1i = effect_rows$Exp_n_num[idx],
+    m2i = effect_rows$Ctrl_analysis_value_num[idx],
+    sd2i = effect_rows$Ctrl_analysis_SD_num[idx],
+    n2i = effect_rows$Ctrl_n_num[idx]
   )
-  effect_rows$TE[continuous_idx] = as.numeric(es_md$yi)
-  effect_rows$Variance[continuous_idx] = as.numeric(es_md$vi)
+  effect_rows$TE[idx] = as.numeric(es_cont$yi)
+  effect_rows$Variance[idx] = as.numeric(es_cont$vi)
 }
 hr_idx = which(effect_rows$Analysis_measure == "HR")
 if (length(hr_idx)) {
@@ -563,11 +621,11 @@ fit_model = function(x, measure, tau_method = "REML") {
       keepdata = TRUE, warn = TRUE
     ))
   }
-  if (measure == "MD") {
+  if (measure %in% c("MD", "SMD")) {
     return(meta::metacont(
       n.e = x$Exp_n_num, mean.e = x$Exp_analysis_value_num, sd.e = x$Exp_analysis_SD_num,
       n.c = x$Ctrl_n_num, mean.c = x$Ctrl_analysis_value_num, sd.c = x$Ctrl_analysis_SD_num,
-      studlab = x$Study, sm = "MD", method = "Inverse",
+      studlab = x$Study, sm = measure, method = "Inverse", method.smd = "Hedges",
       common = FALSE, random = TRUE, method.tau = tau_method,
       method.random.ci = "HK", adhoc.hakn.ci = "se",
       prediction = prediction, method.predict = "V",
@@ -728,30 +786,38 @@ run_lane = function(lane, lane_data) {
 }
 
 # ---- Run protocol and sensitivity lanes -------------------------------------
-protocol_rows = effect_rows[
+protocol_candidates = effect_rows[
   effect_rows$Protocol_meta_eligible &
     effect_rows$Role %in% c("POOL", "SENS"),
   , drop = FALSE
 ]
+exploratory_rows = protocol_candidates[
+  protocol_candidates$Protocol_category == "Exploratory (not in amended list)",
+  , drop = FALSE
+]
+protocol_rows = protocol_candidates[
+  protocol_candidates$Protocol_category != "Exploratory (not in amended list)",
+  , drop = FALSE
+]
 pool_data = protocol_rows[protocol_rows$Role == "POOL", , drop = FALSE]
 sens_data = protocol_rows[protocol_rows$Role == "SENS", , drop = FALSE]
+exploratory_pool_data = exploratory_rows[exploratory_rows$Role == "POOL", , drop = FALSE]
+exploratory_sens_data = exploratory_rows[exploratory_rows$Role == "SENS", , drop = FALSE]
 no_derived_data = pool_data[!pool_data$Derived_flag, , drop = FALSE]
 strict_data = pool_data[
-  !pool_data$Derived_flag & !pool_data$Comparability_caution &
-    pool_data$Protocol_category != "Exploratory (not in amended list)",
+  !pool_data$Derived_flag & !pool_data$Comparability_caution,
   , drop = FALSE
 ]
-no_median_data = pool_data[
-  !grepl("median/IQR", pool_data$Conversion, ignore.case = TRUE),
-  , drop = FALSE
-]
+no_median_data = pool_data[!pool_data$Median_conversion_flag, , drop = FALSE]
 
 model_plan_parts = list(
   make_model_plan(pool_data, "POOL"),
   make_model_plan(sens_data, "SENS"),
+  make_model_plan(exploratory_pool_data, "EXPLORATORY_POOL"),
+  make_model_plan(exploratory_sens_data, "EXPLORATORY_SENS"),
   make_model_plan(no_derived_data, "POOL_NO_DERIVED"),
   make_model_plan(strict_data, "POOL_STRICT"),
-  make_model_plan(no_median_data, "POOL_NO_MEDIAN_IQR")
+  make_model_plan(no_median_data, "POOL_NO_MEDIAN_CONVERSION")
 )
 model_plan_parts = Filter(function(x) nrow(x) > 0, model_plan_parts)
 model_plan = if (length(model_plan_parts)) do.call(rbind, model_plan_parts) else data.frame()
@@ -763,9 +829,11 @@ if (nrow(model_plan)) {
 
 run_lane("POOL", pool_data)
 run_lane("SENS", sens_data)
+run_lane("EXPLORATORY_POOL", exploratory_pool_data)
+run_lane("EXPLORATORY_SENS", exploratory_sens_data)
 run_lane("POOL_NO_DERIVED", no_derived_data)
 run_lane("POOL_STRICT", strict_data)
-run_lane("POOL_NO_MEDIAN_IQR", no_median_data)
+run_lane("POOL_NO_MEDIAN_CONVERSION", no_median_data)
 
 # ---- Study-level and outcome figures ----------------------------------------
 section("STEP 4  Create outcome-specific figures")
@@ -785,19 +853,31 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
       Estimate = x$Estimate, CI_low = x$CI95_low_calc, CI_high = x$CI95_high_calc,
       Series = "Study", stringsAsFactors = FALSE
     )
-    pooled = lane_summary[lane_summary$Outcome == outcome &
-                            lane_summary$Effect_measure == measure, , drop = FALSE]
-    if (nrow(pooled)) {
-      pooled_data = data.frame(
-        Panel_label = paste(pooled$Definition_label, pooled$Study_design,
-                            pooled$Protocol_category, sep = "\n"),
+    exact_groups = split(
+      seq_len(nrow(x)),
+      paste(x$Definition_signature, x$Study_design, x$Protocol_category, sep = " || ")
+    )
+    pooled_parts = lapply(exact_groups, function(gi) {
+      g = x[gi[1], , drop = FALSE]
+      pooled = lane_summary[
+        lane_summary$Outcome == outcome &
+          lane_summary$Effect_measure == measure &
+          lane_summary$Definition_signature == g$Definition_signature &
+          lane_summary$Study_design == g$Study_design &
+          lane_summary$Protocol_category == g$Protocol_category,
+        , drop = FALSE
+      ]
+      if (!nrow(pooled)) return(NULL)
+      data.frame(
+        Panel_label = paste(g$Definition_label, g$Study_design, g$Protocol_category, sep = "\\n"),
         Study_label = "Random-effects summary",
-        Estimate = pooled$Random_effect_estimate,
-        CI_low = pooled$CI95_low, CI_high = pooled$CI95_high,
+        Estimate = pooled$Random_effect_estimate[1],
+        CI_low = pooled$CI95_low[1], CI_high = pooled$CI95_high[1],
         Series = "Pooled", stringsAsFactors = FALSE
       )
-      plot_data = rbind(plot_data, pooled_data)
-    }
+    })
+    pooled_parts = Filter(function(z) !is.null(z) && nrow(z) > 0, pooled_parts)
+    if (length(pooled_parts)) plot_data = rbind(plot_data, do.call(rbind, pooled_parts))
     plot_data = plot_data[
       is.finite(plot_data$Estimate) & is.finite(plot_data$CI_low) &
         is.finite(plot_data$CI_high), , drop = FALSE
@@ -833,7 +913,8 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
         subtitle = paste(lane, "| study design and definition kept in separate panels"),
         x = if (measure == "RR") "Risk ratio, EUS-CDS versus ERCP (log scale)" else
           if (measure == "HR") "Hazard ratio, EUS-CDS versus ERCP (log scale)" else
-            "Mean difference, EUS-CDS minus ERCP",
+            if (measure == "SMD") "Hedges' g, EUS-CDS versus ERCP" else
+              "Mean difference, EUS-CDS minus ERCP",
         y = NULL,
         caption = paste(direction_text, "Only compatible endpoint definitions and study-design strata are pooled.")
       ) +
@@ -865,14 +946,20 @@ model_results_df = if (length(model_results)) do.call(rbind, model_results) else
 study_results_df = if (length(study_results)) do.call(rbind, study_results) else data.frame()
 crosscheck_df = if (length(crosscheck_results)) do.call(rbind, crosscheck_results) else data.frame()
 
-pool_plot_rows = effect_rows[effect_rows$Role == "POOL", , drop = FALSE]
-sens_plot_rows = effect_rows[effect_rows$Role == "SENS", , drop = FALSE]
+pool_plot_rows = protocol_rows[protocol_rows$Role == "POOL", , drop = FALSE]
+sens_plot_rows = protocol_rows[protocol_rows$Role == "SENS", , drop = FALSE]
+exploratory_pool_plot_rows = exploratory_pool_data
+exploratory_sens_plot_rows = exploratory_sens_data
 unpooled_plot_rows = effect_rows[effect_rows$Role %in% c("SINGLE", "DESC", "INDIRECT"), , drop = FALSE]
 primary_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "POOL", , drop = FALSE] else data.frame()
 sens_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "SENS", , drop = FALSE] else data.frame()
+exploratory_pool_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "EXPLORATORY_POOL", , drop = FALSE] else data.frame()
+exploratory_sens_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "EXPLORATORY_SENS", , drop = FALSE] else data.frame()
 
 write_outcome_figures("POOL", pool_plot_rows, primary_summary, "003_Forrest Plot")
 write_outcome_figures("SENS", sens_plot_rows, sens_summary, "007_Additional")
+write_outcome_figures("EXPLORATORY_POOL", exploratory_pool_plot_rows, exploratory_pool_summary, "007_Additional")
+write_outcome_figures("EXPLORATORY_SENS", exploratory_sens_plot_rows, exploratory_sens_summary, "007_Additional")
 write_outcome_figures("SINGLE_DESC_INDIRECT", unpooled_plot_rows, data.frame(), "002_Study Level Output")
 
 # ---- Data coverage figure ----------------------------------------------------
@@ -950,59 +1037,330 @@ if (nrow(model_results_df)) {
            "05_POOL_no_derived", "007_Additional")
   save_tab(model_results_df[model_results_df$Analysis_set == "POOL_STRICT", , drop = FALSE],
            "06_POOL_strict", "007_Additional")
-  save_tab(model_results_df[model_results_df$Analysis_set == "POOL_NO_MEDIAN_IQR", , drop = FALSE],
-           "07_POOL_no_median_IQR_conversion", "007_Additional")
+  save_tab(model_results_df[model_results_df$Analysis_set == "POOL_NO_MEDIAN_CONVERSION", , drop = FALSE],
+           "07_POOL_no_median_conversion", "007_Additional")
 }
 if (nrow(study_results_df)) save_tab(study_results_df, "08_study_level_model_inputs", "002_Study Level Output")
 if (nrow(crosscheck_df)) save_tab(crosscheck_df, "09_meta_metafor_crosscheck", "007_Additional")
 
-publication_bias = if (nrow(primary_summary)) {
-  data.frame(
-    Outcome = primary_summary$Outcome,
-    Definition_label = primary_summary$Definition_label,
-    Study_design = primary_summary$Study_design,
-    k_studies = primary_summary$k_studies,
-    Funnel_plot = ifelse(primary_summary$k_studies >= 10, "Run", "Not performed: fewer than 10 studies"),
-    Egger_test = ifelse(primary_summary$k_studies >= 10, "Run", "Not performed: fewer than 10 studies"),
-    Egger_p = NA_real_,
-    stringsAsFactors = FALSE
-  )
-} else data.frame()
-if (nrow(publication_bias)) {
-  for (i in which(publication_bias$k_studies >= 10)) {
+publication_bias_rows = list()
+if (nrow(primary_summary)) {
+  for (i in seq_len(nrow(primary_summary))) {
+    summary_row = primary_summary[i, , drop = FALSE]
     z = pool_data[
-      pool_data$Outcome == publication_bias$Outcome[i] &
-        pool_data$Definition_label == publication_bias$Definition_label[i] &
-        pool_data$Study_design == publication_bias$Study_design[i],
+      pool_data$Outcome == summary_row$Outcome &
+        pool_data$Definition_signature == summary_row$Definition_signature &
+        pool_data$Study_design == summary_row$Study_design &
+        pool_data$Protocol_category == summary_row$Protocol_category,
       , drop = FALSE
     ]
-    r = tryCatch(metafor::rma.uni(yi = z$TE, vi = z$Variance, method = "REML"), error = function(e) NULL)
-    if (is.null(r)) next
-    egger = tryCatch(metafor::regtest(r, model = "rma", predictor = "sei"), error = function(e) NULL)
-    if (!is.null(egger)) publication_bias$Egger_p[i] = egger$pval
-
-    se_grid = seq(0, max(z$seTE, na.rm = TRUE) * 1.1, length.out = 100)
-    funnel_band = data.frame(
-      se = rep(se_grid, 2),
-      effect = c(as.numeric(r$b[1, 1]) - 1.96 * se_grid,
-                 as.numeric(r$b[1, 1]) + 1.96 * se_grid),
-      boundary = rep(c("Lower 95% boundary", "Upper 95% boundary"), each = length(se_grid))
+    k = dplyr::n_distinct(z$Study)
+    result_row = data.frame(
+      Outcome = summary_row$Outcome,
+      Definition_label = summary_row$Definition_label,
+      Protocol_category = summary_row$Protocol_category,
+      Study_design = summary_row$Study_design,
+      Effect_measure = summary_row$Effect_measure,
+      k_studies = k,
+      Funnel_plot = ifelse(k >= 10, "Eligible", "Not performed: fewer than 10 studies"),
+      Egger_p = NA_real_, Harbord_p = NA_real_, Peters_p = NA_real_,
+      Asymmetry_detected = NA,
+      Trimfill_k0 = NA_real_, Trimfill_estimate = NA_real_,
+      Trimfill_CI95_low = NA_real_, Trimfill_CI95_high = NA_real_,
+      Trimfill_status = ifelse(k >= 10, "Pending", "Not performed: fewer than 10 studies"),
+      stringsAsFactors = FALSE
     )
-    p_funnel = ggplot2::ggplot(z, ggplot2::aes(x = TE, y = seTE)) +
-      ggplot2::geom_line(data = funnel_band, ggplot2::aes(x = effect, y = se, group = boundary),
-                         inherit.aes = FALSE, colour = col_grey, linewidth = 0.5) +
-      ggplot2::geom_point(colour = col_eus, size = 2) +
-      ggplot2::geom_vline(xintercept = as.numeric(r$b[1, 1]), linetype = 2, colour = col_pool) +
-      ggplot2::scale_y_reverse() +
-      ggplot2::labs(title = publication_bias$Outcome[i],
-                    x = "Study effect on log / natural scale", y = "Standard error",
-                    caption = "Funnel plot is shown only when at least 10 independent studies contribute.") +
-      theme_pub(9)
-    save_plot(p_funnel, paste0("Funnel_", safe_name(publication_bias$Outcome[i])),
-              "005_Publication Bias", 7, 6)
+    if (k >= 10) {
+      fit = tryCatch(fit_model(z, summary_row$Effect_measure, "REML"), error = function(e) NULL)
+      if (!is.null(fit)) {
+        egger = tryCatch(meta::metabias(fit, method.bias = "Egger", k.min = 10), error = function(e) NULL)
+        if (!is.null(egger)) result_row$Egger_p = extract_value(egger, "pval")
+        if (summary_row$Effect_measure == "RR") {
+          harbord = tryCatch(meta::metabias(fit, method.bias = "Harbord", k.min = 10), error = function(e) NULL)
+          peters = tryCatch(meta::metabias(fit, method.bias = "Peters", k.min = 10), error = function(e) NULL)
+          if (!is.null(harbord)) result_row$Harbord_p = extract_value(harbord, "pval")
+          if (!is.null(peters)) result_row$Peters_p = extract_value(peters, "pval")
+        }
+        test_p = c(result_row$Egger_p, result_row$Harbord_p, result_row$Peters_p)
+        result_row$Asymmetry_detected = any(is.finite(test_p) & test_p < 0.05)
+        if (isTRUE(result_row$Asymmetry_detected)) {
+          tf = tryCatch(meta::trimfill(fit, common = FALSE, random = TRUE), error = function(e) NULL)
+          if (!is.null(tf)) {
+            result_row$Trimfill_k0 = extract_value(tf, "k0")
+            result_row$Trimfill_estimate = to_natural(extract_value(tf, "TE.random"), summary_row$Effect_measure)
+            result_row$Trimfill_CI95_low = to_natural(extract_value(tf, "lower.random"), summary_row$Effect_measure)
+            result_row$Trimfill_CI95_high = to_natural(extract_value(tf, "upper.random"), summary_row$Effect_measure)
+            result_row$Trimfill_status = "Performed after at least one asymmetry test p < 0.05"
+          } else {
+            result_row$Trimfill_status = "Asymmetry flagged; trim-and-fill model failed."
+          }
+        } else {
+          result_row$Trimfill_status = "Not applied: no asymmetry test p < 0.05."
+        }
+
+        se_grid = seq(0, max(z$seTE, na.rm = TRUE) * 1.1, length.out = 100)
+        funnel_band = data.frame(
+          se = rep(se_grid, 2),
+          effect = c(as.numeric(fit$TE.random) - 1.96 * se_grid,
+                     as.numeric(fit$TE.random) + 1.96 * se_grid),
+          boundary = rep(c("Lower 95% boundary", "Upper 95% boundary"), each = length(se_grid))
+        )
+        p_funnel = ggplot2::ggplot(z, ggplot2::aes(x = TE, y = seTE)) +
+          ggplot2::geom_line(data = funnel_band, ggplot2::aes(x = effect, y = se, group = boundary),
+                             inherit.aes = FALSE, colour = col_grey, linewidth = 0.5) +
+          ggplot2::geom_point(colour = col_eus, size = 2) +
+          ggplot2::geom_vline(xintercept = as.numeric(fit$TE.random), linetype = 2, colour = col_pool) +
+          ggplot2::scale_y_reverse() +
+          ggplot2::labs(title = summary_row$Outcome,
+                        x = "Study effect on log / natural scale", y = "Standard error",
+                        caption = "Funnel plot shown only when at least 10 independent studies contribute.") +
+          theme_pub(9)
+        save_plot(p_funnel, paste0("Funnel_", safe_name(summary_row$Outcome),
+                                   "_", safe_name(summary_row$Definition_label)),
+                  "005_Publication Bias", 7, 6)
+      } else {
+        result_row$Trimfill_status = "Not performed: the random-effects model could not be refitted."
+      }
+    }
+    publication_bias_rows[[length(publication_bias_rows) + 1L]] = result_row
   }
 }
+publication_bias = if (length(publication_bias_rows)) do.call(rbind, publication_bias_rows) else data.frame()
 save_tab(publication_bias, "10_publication_bias_eligibility", "005_Publication Bias")
+
+
+# ---- Protocol completion templates and narrative evidence -------------------
+section("STEP 6  Protocol audit, narrative evidence and reviewer templates")
+
+narrative_rows = which(dat$Role %in% c("POOL", "SENS", "SINGLE", "DESC", "INDIRECT"))
+narrative_evidence = dat[narrative_rows, c(
+  "ES_number", "Study", "Study_year", "Study_design", "Outcome_source", "Outcome",
+  "Protocol_category", "Domain", "Classification", grade_column, "Definition_label",
+  "Data_type", "Dataset", "Dataset_class", "Statistic", "Role", "Derived",
+  "Exp_value", "Exp_disp", "Exp_n", "Ctrl_value", "Ctrl_disp", "Ctrl_n",
+  "Exp_analysis_value", "Exp_analysis_SD", "Ctrl_analysis_value", "Ctrl_analysis_SD",
+  "Median_conversion_flag", "Median_conversion_method", "Median_conversion_status",
+  "Effect_measure", "Effect_estimate", "CI95_low", "CI95_high",
+  "Source_URL", "Source_location", "Verbatim_snippet", "Comments"
+), drop = FALSE]
+narrative_evidence$Exp_event_pct = ifelse(
+  dat$Data_type[narrative_rows] == "binary" &
+    !is.na(parse_num(narrative_evidence$Exp_value)) &
+    !is.na(parse_num(narrative_evidence$Exp_n)) &
+    parse_num(narrative_evidence$Exp_n) > 0,
+  100 * parse_num(narrative_evidence$Exp_value) / parse_num(narrative_evidence$Exp_n), NA_real_
+)
+narrative_evidence$Ctrl_event_pct = ifelse(
+  dat$Data_type[narrative_rows] == "binary" &
+    !is.na(parse_num(narrative_evidence$Ctrl_value)) &
+    !is.na(parse_num(narrative_evidence$Ctrl_n)) &
+    parse_num(narrative_evidence$Ctrl_n) > 0,
+  100 * parse_num(narrative_evidence$Ctrl_value) / parse_num(narrative_evidence$Ctrl_n), NA_real_
+)
+save_tab(narrative_evidence, "01_study_level_narrative_evidence", "007_Additional")
+
+narrative_inventory = dat %>%
+  dplyr::filter(Role %in% c("POOL", "SENS", "SINGLE", "DESC", "INDIRECT")) %>%
+  dplyr::group_by(Outcome, Definition_label, Protocol_category, Data_type, Study_design) %>%
+  dplyr::summarise(
+    Independent_studies = dplyr::n_distinct(Study),
+    Studies = paste(sort(unique(Study)), collapse = "; "),
+    ES_numbers = paste(ES_number, collapse = ";"),
+    POOL_records = sum(Role == "POOL"),
+    SENS_records = sum(Role == "SENS"),
+    SINGLE_records = sum(Role == "SINGLE"),
+    DESC_records = sum(Role == "DESC"),
+    INDIRECT_records = sum(Role == "INDIRECT"),
+    Quantitative_records = sum(Protocol_meta_eligible & Role %in% c("POOL", "SENS")),
+    Narrative_status = ifelse(
+      Protocol_category == "Exploratory (not in amended list)",
+      "Exploratory evidence; not part of protocol synthesis",
+      ifelse(Independent_studies < 2, "Narrative only: fewer than two independent studies",
+             "Review definition compatibility and dataset overlap before pooling")
+    ),
+    .groups = "drop"
+  ) %>%
+  dplyr::arrange(Protocol_category, Outcome, Definition_label, Study_design)
+save_tab(narrative_inventory, "02_narrative_synthesis_inventory", "007_Additional")
+
+study_eligibility_template = data.frame(
+  Study = sort(unique(dat$Study)),
+  Study_design_as_coded = vapply(sort(unique(dat$Study)), function(s) unique(dat$Study_design[dat$Study == s])[1], character(1)),
+  Adults_at_least_18 = "",
+  Malignant_distal_biliary_obstruction = "",
+  EUS_CDS_preoperative_intervention_and_device = "",
+  ERCP_transpapillary_comparator = "",
+  Pancreaticoduodenectomy_intended = "",
+  Eligible_comparative_design = "",
+  At_least_five_per_arm = "",
+  Separable_distal_surgical_subgroup = "",
+  Inclusion_decision = "",
+  Full_text_exclusion_reason = "",
+  Reviewer_1 = "", Reviewer_2 = "", Consensus = "",
+  Source_page_or_quote = "",
+  stringsAsFactors = FALSE
+)
+save_tab(study_eligibility_template, "03_study_eligibility_review_template", "008_Protocol Audit")
+
+prisma_stages = c(
+  "Records identified from databases", "Records identified from other sources",
+  "Duplicate records removed", "Records screened", "Records excluded",
+  "Reports sought for retrieval", "Reports not retrieved",
+  "Reports assessed for eligibility", "Reports excluded at full text",
+  "Studies included in qualitative synthesis", "Studies included in quantitative synthesis"
+)
+prisma_template = data.frame(
+  PRISMA_stage = prisma_stages, Count = NA_integer_, Notes = "",
+  stringsAsFactors = FALSE
+)
+save_tab(prisma_template, "04_PRISMA_2020_flow_template", "008_Protocol Audit")
+
+rob_domains = list(
+  "RoB 2" = c(
+    "Randomization process", "Deviations from intended interventions",
+    "Missing outcome data", "Measurement of the outcome",
+    "Selection of the reported result", "Overall risk of bias"
+  ),
+  "Newcastle-Ottawa Scale" = c("Selection", "Comparability", "Outcome", "Overall NOS score"),
+  "ROBINS-I" = c(
+    "Confounding", "Selection of participants into the study",
+    "Classification of interventions", "Deviations from intended interventions",
+    "Missing data", "Measurement of outcomes",
+    "Selection of the reported result", "Overall risk of bias"
+  )
+)
+rob_rows = list()
+for (study in sort(unique(dat$Study))) {
+  design = unique(dat$Study_design[dat$Study == study])[1]
+  tools_for_study = if (design == "Randomized controlled trial") {
+    "RoB 2"
+  } else if (design == "Comparative observational cohort") {
+    c("Newcastle-Ottawa Scale", "ROBINS-I")
+  } else {
+    "Design confirmation required"
+  }
+  for (tool_name in tools_for_study) {
+    domains = if (tool_name == "Design confirmation required") "Confirm study design and appropriate risk-of-bias tool" else rob_domains[[tool_name]]
+    for (domain in domains) {
+      rob_rows[[length(rob_rows) + 1L]] = data.frame(
+        Study = study, Study_design = design, Tool = tool_name, Domain = domain,
+        Reviewer_1_judgement = "", Reviewer_2_judgement = "",
+        Consensus_judgement = "", Supporting_quote_or_page = "",
+        Rationale = "", stringsAsFactors = FALSE
+      )
+    }
+  }
+}
+risk_of_bias_template = do.call(rbind, rob_rows)
+save_tab(risk_of_bias_template, "05_risk_of_bias_review_template", "008_Protocol Audit")
+
+grade_base = unique(dat[dat$Protocol_category == "Main",
+  c("Outcome", "Definition_label", "Study_design", "Mortality_window"), drop = FALSE
+])
+grade_template = grade_base
+grade_template$Independent_studies = NA_integer_
+grade_template$n_EUS_CDS = NA_real_
+grade_template$n_ERCP = NA_real_
+grade_template$Pooled_effect = ""
+grade_template$Risk_of_bias = "Not assessed"
+grade_template$Inconsistency = "Not assessed"
+grade_template$Indirectness = "Not assessed"
+grade_template$Imprecision = "Not assessed"
+grade_template$Publication_bias = "Not assessed"
+grade_template$Overall_certainty = "Not assessed"
+grade_template$Reviewer_1 = ""
+grade_template$Reviewer_2 = ""
+grade_template$Consensus_and_rationale = ""
+if (nrow(primary_summary)) {
+  for (i in seq_len(nrow(grade_template))) {
+    m = primary_summary[
+      primary_summary$Outcome == grade_template$Outcome[i] &
+        primary_summary$Definition_label == grade_template$Definition_label[i] &
+        primary_summary$Study_design == grade_template$Study_design[i] &
+        primary_summary$Mortality_window == grade_template$Mortality_window[i],
+      , drop = FALSE
+    ]
+    if (nrow(m)) {
+      grade_template$Independent_studies[i] = m$k_studies[1]
+      grade_template$n_EUS_CDS[i] = m$n_EUS_CDS[1]
+      grade_template$n_ERCP[i] = m$n_ERCP[1]
+      grade_template$Pooled_effect[i] = fmt_ci(m$Random_effect_estimate[1], m$CI95_low[1], m$CI95_high[1])
+    }
+  }
+}
+save_tab(grade_template, "06_GRADE_evidence_profile_template", "008_Protocol Audit")
+
+protocol_data_items = data.frame(
+  Data_item = c(
+    "Study author/year and study design", "Country/region", "Setting and multicenter status",
+    "Recruitment period", "Sample size by outcome arm", "Age and sex",
+    "BMI, bilirubin and CBD diameter", "Duodenal stenosis", "Tumor histology",
+    "Resectability status", "Neoadjuvant treatment", "EUS-CDS device and stent type",
+    "Initial EUS-CDS indication", "ERCP stent type", "Outcome definitions and follow-up window",
+    "Events, denominators and continuous summary statistics", "Source URL/location and verbatim support"
+  ),
+  Availability_in_maindata = c(
+    "Study label; design mapped in script", "Not captured", "Not captured",
+    "Not captured", "Present for selected outcome records", "Not captured",
+    "Not captured", "Not captured", "Not captured",
+    "Not captured", "Not captured", "Not captured",
+    "Not captured", "Not captured", "Partially captured; requires source-level verification",
+    "Present for selected records; missing values retained", "Columns exist; record-level completeness varies"
+  ),
+  Analysis_action = c(
+    "Descriptive overview", "Requires extraction", "Requires extraction",
+    "Requires extraction", "Used only where supplied for each endpoint", "Requires extraction",
+    "Requires extraction", "Requires extraction", "Requires extraction",
+    "Requires extraction", "Requires extraction", "Requires extraction",
+    "Requires extraction", "Requires extraction", "Definition-stratified analysis; unresolved definitions kept separate",
+    "Meta-analysis eligibility checks and narrative table", "Retain provenance in audit and narrative tables"
+  ),
+  stringsAsFactors = FALSE
+)
+save_tab(protocol_data_items, "07_protocol_data_item_completeness", "008_Protocol Audit")
+
+subgroup_feasibility = data.frame(
+  Protocol_subgroup = c(
+    "Study design", "EUS-CDS device type", "Preoperative treatment: upfront surgery versus neoadjuvant",
+    "Initial EUS-CDS indication", "Geographic region"
+  ),
+  Data_availability = c(
+    "Study design mapped for named studies", "Not present in extraction",
+    "Not present in extraction", "Not present in extraction", "Not present in extraction"
+  ),
+  Status = c(
+    "Implemented through separate design-stratified models; no interaction test due sparse data",
+    "Not estimable; requires device/stent extraction",
+    "Not estimable; requires treatment-stratified extraction",
+    "Not estimable; requires indication extraction",
+    "Not estimable; requires country/region extraction"
+  ),
+  stringsAsFactors = FALSE
+)
+save_tab(subgroup_feasibility, "08_subgroup_analysis_feasibility", "008_Protocol Audit")
+
+sensitivity_feasibility = data.frame(
+  Protocol_sensitivity = c(
+    "Leave-one-out influence analysis",
+    "Exclude high/serious/critical risk-of-bias studies",
+    "Restrict to EUS-CDS device subtypes",
+    "Exclude median-to-mean conversions",
+    "Exclude mathematically derived/caveated records",
+    "Adjusted OR / adjusted effect estimate sensitivity",
+    "Alternative first-intent / as-treated populations"
+  ),
+  Status = c(
+    if (nrow(loo_df) > 0 && !"Note" %in% names(loo_df)) "Run for groups with at least three independent studies" else "Not applicable: no primary group has at least three independent studies",
+    "Pending reviewer assessments; template provided and no risk-based exclusions applied",
+    "Not estimable: device subtype is not available in maindata.csv",
+    "Implemented as POOL_NO_MEDIAN_CONVERSION using Wan 2014 conversions",
+    "Implemented as POOL_NO_DERIVED and POOL_STRICT",
+    "Not estimable: no adjusted OR/effect estimate field is populated in maindata.csv",
+    "Separate SENS lane retained where supplied"
+  ),
+  stringsAsFactors = FALSE
+)
+save_tab(sensitivity_feasibility, "09_sensitivity_analysis_feasibility", "008_Protocol Audit")
 
 # ---- Export ------------------------------------------------------------------
 section("STEP 6  Export and run summary")
@@ -1058,13 +1416,15 @@ protocol_notes = c(
   "Major morbidity is harmonised only as Clavien-Dindo grade III or higher when the extracted grades support that definition. Other definitions remain separate.",
   "Mortality is eligible for protocol synthesis only when the extraction identifies a 30-day or 90-day window. In-hospital-only and unclear-window mortality remain descriptive and are not pooled with 30-/90-day mortality.",
   "Binary outcomes are pooled as risk ratios using inverse-variance random effects, REML tau-squared, Hartung-Knapp confidence intervals and the ad hoc SE safeguard. A 0.5 continuity correction is applied only to zero cells; double-zero and double-all-event tables are not used to estimate RR.",
-  "Continuous outcomes are pooled as mean differences using the supplied analysis means and standard deviations. Median/IQR-derived values are flagged in the extraction and tested in sensitivity analyses; median/range values are not converted.",
+  "Continuous outcomes use mean differences when units are directly comparable and Hedges' g when SMD is explicitly specified. Median/IQR values are recalculated using the protocol-cited Wan et al. (2014) method; original extraction values are preserved. Unparseable unit-bearing ranges remain descriptive.",
   "Hazard ratios are reconstructed from the supplied HR confidence limits where available. The current extraction contains single-study survival evidence and does not support pooled time-to-event synthesis.",
-  "DerSimonian-Laird is reported as a secondary estimator. A metafor REML/Hartung-Knapp cross-check is exported for pooled groups.",
+  "DerSimonian-Laird is reported as a secondary estimator. A metafor REML/Hartung-Knapp cross-check is exported for pooled groups. Harbord and Peters tests accompany Egger for binary outcomes only when at least 10 studies contribute; trim-and-fill is applied only after a flagged asymmetry test.",
   "Prediction intervals are reported only when at least three independent studies contribute. Funnel plots and Egger tests are performed only when at least 10 independent studies contribute.",
   "Each outcome has its own forest figure. Panels separate endpoint definitions, study-design strata and protocol categories; POOL and SENS figures are separate.",
-  "The extraction does not contain sufficient device subtype, initial EUS indication, neoadjuvant-treatment, or geographic fields to support all planned subgroup analyses. These are not inferred.",
-  "The dataset contains overlapping cohort structures and derived/caveated values. Review the dataset comparability, eligibility, mortality-window, and strict-sensitivity tables before interpreting pooled estimates."
+  "Exploratory outcomes outside the amended protocol are analyzed in separate EXPLORATORY_POOL and EXPLORATORY_SENS lanes and never enter the protocol primary summary. The extraction lacks device subtype, initial EUS indication, neoadjuvant-treatment, and geographic fields; these subgroup analyses are not inferred.",
+  "The dataset contains overlapping cohort structures and derived/caveated values. Review dataset comparability, eligibility, mortality-window, and strict-sensitivity tables before interpreting pooled estimates.",
+  "Risk-of-bias, study-eligibility, PRISMA, and GRADE templates are exported for independent reviewer completion; no reviewer judgements or certainty ratings are inferred from the outcome CSV.",
+  "The current extraction does not contain adjusted ORs/effect estimates or the clinical covariates needed for the planned device, neoadjuvant, indication, and region subgroup analyses."
 )
 writeLines(protocol_notes, file.path(output_path, "008_Protocol Audit", "methods_and_interpretation_notes.txt"), useBytes = TRUE)
 writeLines(capture.output(sessionInfo()), file.path(output_path, "sessionInfo.txt"))
@@ -1074,13 +1434,14 @@ run_summary = data.frame(
     "Input rows", "Studies", "Outcome labels after conservative harmonisation",
     "Valid binary rows", "Valid continuous rows", "Valid time-to-event rows",
     "POOL protocol-eligible rows", "SENS protocol-eligible rows",
-    "Primary pooled models", "Metafor cross-checks",
+    "Primary pooled models", "Exploratory pooled models", "Metafor cross-checks",
     "Outcome-specific figure files", "Excluded mortality rows"
   ),
   Value = c(
     nrow(dat), dplyr::n_distinct(dat$Study), dplyr::n_distinct(dat$Outcome),
     sum(dat$Binary_informative), sum(dat$Continuous_valid), sum(dat$HR_valid),
-    nrow(pool_data), nrow(sens_data), nrow(primary_summary), nrow(crosscheck_df),
+    nrow(pool_data), nrow(sens_data), nrow(primary_summary),
+    sum(model_results_df$Analysis_set == "EXPLORATORY_POOL"), nrow(crosscheck_df),
     length(plot_index), sum(mortality_rows & !dat$Mortality_window_eligible)
   ),
   stringsAsFactors = FALSE
