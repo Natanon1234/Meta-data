@@ -72,7 +72,7 @@ The gate writes 008_Protocol Audit/99_quality_gate.csv and 99_quality_gate.txt a
 
 ## Protocol-focused outputs
 
-The `003_Protocol Outcomes/` folder separates protocol-primary and secondary outcomes from exploratory analyses. Binary endpoints are exported as events and no-events for both arms (a 2 × 2 table), then pooled as risk ratios only within the declared endpoint group. Continuous outcomes retain means, SDs and arm denominators and are pooled as mean differences only when units match. The status table records why outcomes with overlapping event components, missing counts, or incompatible definitions remain unpooled.
+The `010_Protocol Outcomes/` folder separates protocol-primary and secondary outcomes from exploratory analyses. Binary endpoints are exported as events and no-events for both arms (a 2 × 2 table), then pooled as risk ratios only within the declared endpoint group. Continuous outcomes retain means, SDs and arm denominators and are pooled as mean differences only when units match. The status table records why outcomes with overlapping event components, missing counts, or incompatible definitions remain unpooled.
 
 The primary package contains strict CR-POPF, major morbidity, qualifying 30/90-day mortality where available, a broad mixed-grade POPF sensitivity, and an all-reported mortality sensitivity with mixed follow-up clearly labelled. The secondary package includes available R0 resection, overall postoperative complications, biliary/chyle leak, post-pancreatectomy haemorrhage, intra-abdominal infection/collection, reoperation, operation time and blood loss. Grade-uncertain secondary endpoints are labelled broad sensitivities, not treated as confirmed grade B/C endpoints.
 
@@ -94,7 +94,7 @@ The script writes to analyze_NK V1.4.0/, including:
 
 - 002_Study Level Output/ — descriptive characteristics, input-summary graphs, effect sizes and grouped single-study/unpooled evidence forests.
 - 003_Forrest Plot/ — outcome-coverage figure.
-- 003_Protocol Outcomes/ — protocol-priority primary/secondary outcome data, 2 × 2 event/no-event conversion, focused pooled results, availability/pooling decisions and primary/secondary forests with full CI diamonds.
+- 010_Protocol Outcomes/ — protocol-priority primary/secondary outcome data, 2 × 2 event/no-event conversion, focused pooled results, availability/pooling decisions and primary/secondary forests with full CI diamonds.
 - 004_Pooled Plot/ — compact pooled-domain forests, broadened POPF sensitivity and the primary manuscript figure; diamonds appear only for fitted models.
 - 005_Publication Bias/ — funnel plots and formal-diagnostic eligibility/results; plots with fewer than 10 studies are visual-only.
 - 006_Summary/ — pooled results, primary summary, run summary and figure index.
