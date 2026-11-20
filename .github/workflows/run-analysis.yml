@@ -523,3 +523,23 @@ jobs:
             git commit -m "Add validated V1.4.0 analysis outputs"
             git push origin HEAD:main
           fi
+
+      - name: Delete feature branches for merged pull requests
+        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          merged_branches=(
+            "fix/analysis-script-validation"
+            "fix/median-provenance-reporting"
+            "feature/dataset-descriptives-and-domain-forest-plots"
+            "refactor/simplify-analysis-pipeline"
+            "improve/single-pipeline-publication-figures-2026-11"
+            "add-input-summary-graphs-2026-11"
+          )
+          for branch in "${merged_branches[@]}"; do
+            if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+              echo "Deleting merged feature branch: $branch"
+              git push origin --delete "$branch"
+            else
+              echo "Already absent: $branch"
+            fi
+          done
