@@ -469,6 +469,9 @@ if (object_ok) {
         grade_profile$Mortality_window == "90-day" &
         grade_profile$Study_design == "Comparative observational cohort"
     )
+    if (!"Analysis_note" %in% names(grade_profile)) {
+      grade_profile$Analysis_note = ""
+    }
     if (length(mortality_grade_row) && nrow(single_mortality) == 1L) {
       i = mortality_grade_row[1]
       grade_profile$Independent_studies[i] = 1L
@@ -483,15 +486,18 @@ if (object_ok) {
           single_mortality$CI95_high_calc[1]
         )
       )
-      grade_profile$Consensus_and_rationale[i] =
-        "One qualifying 90-day cohort; no meta-analysis estimate."
+      grade_profile$Analysis_note[i] =
+        "One qualifying 90-day cohort; no meta-analysis estimate. Reviewer certainty and consensus remain for independent assessment."
     }
-    grade_profile$Overall_certainty[
-      grade_profile$Study_design == "Randomized controlled trial"
-    ] = "Not assessed — no direct pancreatoduodenectomy surgical subgroup in the focused pool"
-    if (any(grade_profile$Outcome == "Pancreatic fistula")) {
-      grade_profile$Pooled_effect[grade_profile$Outcome == "Pancreatic fistula"] =
-        "Not pooled as strict CR-POPF; grade is not stated"
+    rct_rows = grade_profile$Study_design == "Randomized controlled trial"
+    grade_profile$Analysis_note[rct_rows] = paste(
+      "Indirect trial evidence: no direct pancreatoduodenectomy surgical subgroup in the focused pool.",
+      "Do not use as direct evidence for the primary surgical outcomes."
+    )
+    fistula_rows = grade_profile$Outcome == "Pancreatic fistula"
+    if (any(fistula_rows)) {
+      grade_profile$Analysis_note[fistula_rows] =
+        "Grade is not stated in the source extraction; not eligible for the strict CR-POPF grade B/C pool."
     }
     utils::write.csv(
       grade_profile, grade_template_path, row.names = FALSE, na = "",
