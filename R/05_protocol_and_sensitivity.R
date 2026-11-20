@@ -56,6 +56,159 @@ if (nrow(broad_popf_data) &&
   stop("Broad POPF sensitivity contains more than one record per study.", call. = FALSE)
 }
 
+# Broad mortality sensitivity: retain every extractable postoperative-death
+# comparison in the surgical cohort, regardless of the reported follow-up
+# window. This is explicitly separate from the protocol-compatible 30/90-day
+# endpoint and must be interpreted as a mixed-follow-up sensitivity analysis.
+broad_mortality_data = effect_rows[
+  effect_rows$Outcome == "Postoperative mortality" &
+    effect_rows$Role == "POOL" &
+    effect_rows$Data_type == "binary" &
+    effect_rows$Analysis_measure == "RR" &
+    effect_rows$Study_design == "Comparative observational cohort",
+  , drop = FALSE
+]
+if (nrow(broad_mortality_data)) {
+  broad_mortality_data$Outcome = "Postoperative mortality (mixed reported follow-up)"
+  broad_mortality_data$Definition_label =
+    "Mixed follow-up: in-hospital, unspecified, and 90-day"
+  broad_mortality_data$Protocol_category = "Main — mixed-follow-up sensitivity"
+  broad_mortality_data$Mortality_window = "Mixed follow-up"
+  broad_mortality_data$Definition_signature = paste(
+    "binary", "All reported postoperative mortality",
+    "Mixed follow-up: in-hospital, unspecified, and 90-day",
+    "Main — mixed-follow-up sensitivity", "Mixed follow-up",
+    sep = " || "
+  )
+  broad_mortality_data$Pool_compatibility_key = paste(
+    broad_mortality_data$Outcome, broad_mortality_data$Definition_signature,
+    broad_mortality_data$Study_design, sep = " || "
+  )
+  broad_mortality_data$Comparability_caution = TRUE
+}
+if (nrow(broad_mortality_data) &&
+    dplyr::n_distinct(broad_mortality_data$Study) != nrow(broad_mortality_data)) {
+  stop("Broad mortality sensitivity contains more than one record per study.", call. = FALSE)
+}
+
+# Protocol-focused secondary outcomes are harmonised only where the event
+# concept or measurement unit is defensibly comparable. Each binary study is
+# represented as events / total in both arms (the complementary no-event cells
+# are exported in the focused 2x2 table). Mixed grading or follow-up is
+# explicitly labelled as a sensitivity analysis rather than strict grade B/C.
+focus_pool_rows = function(mask) {
+  out = effect_rows[
+    mask &
+      effect_rows$Role == "POOL" &
+      effect_rows$Study_design == "Comparative observational cohort" &
+      effect_rows$Numeric_meta_eligible,
+    , drop = FALSE
+  ]
+  out
+}
+harmonise_focus_rows = function(x, outcome, definition, caution = FALSE) {
+  if (!nrow(x)) return(x)
+  x$Outcome = outcome
+  x$Definition_label = definition
+  x$Protocol_category = "Additional — protocol-focused harmonisation"
+  x$Mortality_window = "not applicable"
+  x$Definition_signature = paste(
+    x$Data_type, definition, "Protocol-focused compatible outcome",
+    "not applicable", "not applicable", sep = " || "
+  )
+  x$Pool_compatibility_key = paste(
+    x$Outcome, x$Definition_signature, x$Study_design, sep = " || "
+  )
+  x$Outcome_definition_scope = definition
+  x$Outcome_harmonization_rule = paste(
+    "Protocol-focused harmonisation; source-level event counts retained."
+  )
+  x$Protocol_meta_eligible = TRUE
+  x$Role = "POOL"
+  if (caution) x$Comparability_caution = TRUE
+  x
+}
+
+focused_secondary_data = dplyr::bind_rows(
+  harmonise_focus_rows(
+    focus_pool_rows(effect_rows$Outcome == "R0 resection"),
+    "R0 resection", "R0 resection; denominator may be derived from non-missing cases"
+  ),
+  harmonise_focus_rows(
+    focus_pool_rows(effect_rows$Outcome == "Reoperation / revision surgery"),
+    "Reoperation / revision surgery", "Reoperation / revision surgery; source labels harmonised"
+  ),
+  harmonise_focus_rows(
+    focus_pool_rows(effect_rows$Outcome == "Intra-abdominal infection or collection"),
+    "Intra-abdominal infection / abscess / collection",
+    "Broad intra-abdominal infection or collection", caution = TRUE
+  ),
+  harmonise_focus_rows(
+    focus_pool_rows(effect_rows$Outcome == "Any postoperative complication"),
+    "Any postoperative complication (mixed follow-up sensitivity)",
+    "Any Clavien-Dindo grade I-V complication; follow-up varies between 30 and 90 days",
+    caution = TRUE
+  ),
+  harmonise_focus_rows(
+    focus_pool_rows(grepl(
+      "bile leak|biliary fistula",
+      tolower(paste(effect_rows$Outcome_source, effect_rows$Outcome)), perl = TRUE
+    )),
+    "Biliary leak / fistula (mixed grading sensitivity)",
+    "Reported biliary leak or fistula; grade B/C not confirmed in every study",
+    caution = TRUE
+  ),
+  harmonise_focus_rows(
+    focus_pool_rows(grepl(
+      "delayed gastric emptying",
+      tolower(paste(effect_rows$Outcome_source, effect_rows$Outcome)), perl = TRUE
+    )),
+    "Delayed gastric emptying (mixed grading sensitivity)",
+    "Reported delayed gastric emptying; grade B/C not confirmed in every study",
+    caution = TRUE
+  ),
+  harmonise_focus_rows(
+    focus_pool_rows(grepl(
+      "post-pancreatectomy haemorrhage|post-pancreatectomy hemorrhage",
+      tolower(paste(effect_rows$Outcome_source, effect_rows$Outcome)), perl = TRUE
+    )),
+    "Post-pancreatectomy haemorrhage (mixed grading sensitivity)",
+    "Reported post-pancreatectomy haemorrhage; grade B/C not confirmed in every study",
+    caution = TRUE
+  ),
+  harmonise_focus_rows(
+    focus_pool_rows(grepl(
+      "chyle leak|chylous ascites",
+      tolower(paste(effect_rows$Outcome_source, effect_rows$Outcome)), perl = TRUE
+    )),
+    "Chyle leak / chylous ascites (mixed grading sensitivity)",
+    "Reported chyle leak or chylous ascites; grading is not comparable",
+    caution = TRUE
+  ),
+  harmonise_focus_rows(
+    focus_pool_rows(effect_rows$Outcome == "Operative time (min)"),
+    "Operative time (minutes)", "Operative time; minutes; mean/SD estimated where required",
+    caution = TRUE
+  ),
+  harmonise_focus_rows(
+    focus_pool_rows(effect_rows$Outcome == "Blood loss (mL)"),
+    "Intraoperative blood loss (mL)", "Blood loss; mL; mean/SD estimated where required",
+    caution = TRUE
+  )
+)
+if (nrow(focused_secondary_data)) {
+  duplicate_focus = focused_secondary_data %>%
+    dplyr::count(Outcome, Study, name = "Records") %>%
+    dplyr::filter(Records > 1L)
+  if (nrow(duplicate_focus)) {
+    stop(
+      "Protocol-focused secondary outcome contains repeated study rows: ",
+      paste(paste(duplicate_focus$Outcome, duplicate_focus$Study, sep = " / "), collapse = "; "),
+      call. = FALSE
+    )
+  }
+}
+
 no_derived_data = pool_data[!pool_data$Derived_flag, , drop = FALSE]
 strict_data = pool_data[
   !pool_data$Derived_flag & !pool_data$Comparability_caution,
@@ -69,6 +222,8 @@ model_plan_parts = list(
   make_model_plan(exploratory_pool_data, "EXPLORATORY_POOL"),
   make_model_plan(exploratory_sens_data, "EXPLORATORY_SENS"),
   make_model_plan(broad_popf_data, "BROAD_POPF"),
+  make_model_plan(broad_mortality_data, "BROAD_MORTALITY"),
+  make_model_plan(focused_secondary_data, "FOCUSED_SECONDARY"),
   make_model_plan(no_derived_data, "POOL_NO_DERIVED"),
   make_model_plan(strict_data, "POOL_STRICT"),
   make_model_plan(no_median_data, "POOL_NO_MEDIAN_CONVERSION")
@@ -159,6 +314,8 @@ run_lane("SENS", sens_data)
 run_lane("EXPLORATORY_POOL", exploratory_pool_data)
 run_lane("EXPLORATORY_SENS", exploratory_sens_data)
 run_lane("BROAD_POPF", broad_popf_data)
+run_lane("BROAD_MORTALITY", broad_mortality_data)
+run_lane("FOCUSED_SECONDARY", focused_secondary_data)
 run_lane("POOL_NO_DERIVED", no_derived_data)
 run_lane("POOL_STRICT", strict_data)
 run_lane("POOL_NO_MEDIAN_CONVERSION", no_median_data)
