@@ -87,6 +87,7 @@ jobs:
             "02_source_record_pooling_audit",
             "02_legacy_table_sheet_map",
             "03_legacy_results_standardized",
+            "04_current_vs_legacy_standardized",
             "07_outcome_harmonization_crosswalk",
             "15_harmonized_outcome_results_all_lanes",
             "12_data_validation_checks",
@@ -140,6 +141,22 @@ jobs:
               any(!legacy_table_map$Workbook_sheet %in% sheets)) {
             stop("Claude/Gemini CSV tables were not all copied into the master workbook.")
           }
+          unified_results <- read.csv(
+            file.path(legacy_dir, "04_current_vs_legacy_standardized.csv"),
+            stringsAsFactors = FALSE, check.names = FALSE
+          )
+          required_unified_fields <- c(
+            "Source_analysis", "Source_table", "Analysis_set", "Outcome",
+            "Definition_scope", "Protocol_category", "Effect_measure",
+            "k_studies", "Effect_estimate", "CI95_low", "CI95_high",
+            "CI_method", "Population_scope", "Reanalysis_note"
+          )
+          if (!nrow(unified_results) ||
+              !all(required_unified_fields %in% names(unified_results)) ||
+              !all(c("Current V1.3.0", "Claude", "Gemini") %in% unique(unified_results$Source_analysis))) {
+            stop("Current, Claude and Gemini results were not standardized into one common reporting format.")
+          }
+
           legacy_results <- read.csv(
             file.path(legacy_dir, "03_legacy_results_standardized.csv"),
             stringsAsFactors = FALSE, check.names = FALSE
@@ -296,6 +313,7 @@ jobs:
             paste0("Claude/Gemini legacy files archived: ", sum(legacy_manifest$Files_archived_including_script)),
             paste0("Claude/Gemini CSV tables copied into workbook: ", nrow(legacy_table_map)),
             paste0("Legacy pooled result rows standardized: ", nrow(legacy_results)),
+            paste0("Current/legacy results in common schema: ", nrow(unified_results)),
             paste0("Source records reconciled in pooling audit: ", nrow(pool_audit)),
             paste0("Outcome compatibility groups documented: ", nrow(harmonization_audit)),
             paste0("Compatible delayed gastric emptying B/C studies pooled: ", pooled_dge$k_studies[1]),
