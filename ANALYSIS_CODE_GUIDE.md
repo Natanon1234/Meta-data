@@ -27,7 +27,7 @@ The workflow installs/checks the R packages it needs (meta, metafor, dplyr, ggpl
 | R/03_eligibility_and_audit.R | Eligibility, mortality windows, comparability and source-level pooling audit |
 | R/04_effects_and_models.R | RR/MD/SMD/HR effect sizes, REML random-effects models and cross-checks |
 | R/05_protocol_and_sensitivity.R | POOL/SENS, strict, no-derived, no-median, exploratory and broadened POPF lanes |
-| R/06_figures.R | Detailed forests, combined domain figures and primary manuscript figure |
+| R/06_figures.R | Input summaries, grouped pooled forests, individual-evidence composites and primary manuscript figure |
 | R/07_reporting_and_historical_archive.R | Descriptive outputs, narrative evidence and historical result archive |
 | R/08_legacy_comparison_and_export.R | Audit-only legacy standardisation and master workbook assembly |
 | R/09_quality_gate.R | Final scientific/reproducibility checks; does not change estimates |
@@ -72,19 +72,24 @@ The gate writes 008_Protocol Audit/99_quality_gate.csv and 99_quality_gate.txt a
 
 ## Figure outputs
 
-The combined manuscript figure, Fig2_primary_outcomes_combined, places the protocol-primary postoperative endpoints into one publication figure while keeping endpoint definitions, study-design strata and pooled estimates visually separate. It does not statistically combine different clinical outcomes.
+The primary figure includes protocol-primary postoperative endpoints with fitted multi-study estimates only. Single-study endpoints are moved to the individual-study evidence output.
 
-All figures are exported as vector PDF and 300-dpi PNG. The main combined figure additionally receives a 600-dpi LZW TIFF.
+Pooled domain figures retain separate endpoint facets and show diamonds only when a compatible pooled model exists. Captions state which direction favours EUS-CDS or ERCP. Single-study and otherwise unpooled estimates are consolidated into domain-level figures in the individual-study folder, avoiding one-outcome forest duplication.
 
-Detailed endpoint-specific forests, domain composites, sensitivity analyses and indirect evidence remain available as supplementary figures.
+Input summaries include study design/year, maximum reported arm denominators by dataset, extraction-record roles and outcome coverage. Arm denominators are not added across overlapping cohorts.
+
+Funnel plots are generated for fitted pooled strata with at least two studies. For k < 10 they are labelled visual-only; formal asymmetry tests are performed only with at least 10 independent studies.
+
+Figures are exported as vector PDF and 300-dpi PNG. The main combined figure additionally receives a 600-dpi LZW TIFF.
 
 ## Output directory
 
 The script writes to analyze_NK V1.4.0/, including:
 
-- 002_Study Level Output/ — descriptive characteristics and individual effect sizes.
-- 003_Forrest Plot/ — detailed outcome-specific forests and coverage figures.
-- 004_Pooled Plot/ — combined domain figures, broadened POPF sensitivity and the manuscript primary figure.
+- 002_Study Level Output/ — descriptive characteristics, input-summary graphs, effect sizes and grouped single-study/unpooled evidence forests.
+- 003_Forrest Plot/ — outcome-coverage figure.
+- 004_Pooled Plot/ — pooled domain forests, broadened POPF sensitivity and the primary manuscript figure; diamonds appear only for fitted models.
+- 005_Publication Bias/ — funnel plots and formal-diagnostic eligibility/results; plots with fewer than 10 studies are visual-only.
 - 006_Summary/ — pooled results, primary summary, run summary and figure index.
 - 008_Protocol Audit/ — source-level pooling audit, model plan, sensitivity checks, methods notes, cross-checks and quality gate.
 - 009_Previous AI Analyses/ — optional historical result artefacts and audit crosswalks; executable legacy R source is excluded.
