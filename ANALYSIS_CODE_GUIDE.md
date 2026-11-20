@@ -37,7 +37,7 @@ The modules are intentionally sequential: later modules consume objects created 
 ## Prespecified synthesis safeguards
 
 - The primary postoperative endpoints remain separate: clinically significant POPF (ISGPS/ISGPF grade B/C), major morbidity (Clavien-Dindo grade III or higher), and postoperative mortality.
-- 30-day and 90-day mortality are not combined with each other or with in-hospital mortality.
+- Primary mortality synthesis retains 30-day and 90-day windows as separate strata and excludes in-hospital/unspecified windows. A separate, explicitly labelled all-reported-mortality sensitivity combines the extractable in-hospital, unspecified and 90-day cohorts; it must not be interpreted as a uniform 90-day endpoint.
 - Randomized and observational study designs, exact endpoint definitions, protocol categories and POOL/SENS roles remain separate.
 - A study contributes at most once to an exact pooled outcome-definition-design stratum. Duplicate study rows are logged and not treated as independent observations.
 - Broad POPF is a separately labelled sensitivity analysis and never substitutes for confirmed grade B/C CR-POPF.
@@ -70,6 +70,12 @@ Before a run is considered publication-ready, the final quality gate checks:
 
 The gate writes 008_Protocol Audit/99_quality_gate.csv and 99_quality_gate.txt and stops the run on a hard failure.
 
+## Protocol-focused outputs
+
+The `010_Protocol Outcomes/` folder separates protocol-primary and secondary outcomes from exploratory analyses. Binary endpoints are exported as events and no-events for both arms (a 2 × 2 table), then pooled as risk ratios only within the declared endpoint group. Continuous outcomes retain means, SDs and arm denominators and are pooled as mean differences only when units match. The status table records why outcomes with overlapping event components, missing counts, or incompatible definitions remain unpooled.
+
+The primary package contains strict CR-POPF, major morbidity, qualifying 30/90-day mortality where available, a broad mixed-grade POPF sensitivity, and an all-reported mortality sensitivity with mixed follow-up clearly labelled. The secondary package includes available R0 resection, overall postoperative complications, biliary/chyle leak, post-pancreatectomy haemorrhage, intra-abdominal infection/collection, reoperation, operation time and blood loss. Grade-uncertain secondary endpoints are labelled broad sensitivities, not treated as confirmed grade B/C endpoints.
+
 ## Figure outputs
 
 The primary figure includes protocol-primary postoperative endpoints with fitted multi-study estimates only. Single-study endpoints are moved to the individual-study evidence output.
@@ -88,7 +94,8 @@ The script writes to analyze_NK V1.4.0/, including:
 
 - 002_Study Level Output/ — descriptive characteristics, input-summary graphs, effect sizes and grouped single-study/unpooled evidence forests.
 - 003_Forrest Plot/ — outcome-coverage figure.
-- 004_Pooled Plot/ — pooled domain forests, broadened POPF sensitivity and the primary manuscript figure; diamonds appear only for fitted models.
+- 010_Protocol Outcomes/ — protocol-priority primary/secondary outcome data, 2 × 2 event/no-event conversion, focused pooled results, availability/pooling decisions and primary/secondary forests with full CI diamonds.
+- 004_Pooled Plot/ — compact pooled-domain forests, broadened POPF sensitivity and the primary manuscript figure; diamonds appear only for fitted models.
 - 005_Publication Bias/ — funnel plots and formal-diagnostic eligibility/results; plots with fewer than 10 studies are visual-only.
 - 006_Summary/ — pooled results, primary summary, run summary and figure index.
 - 008_Protocol Audit/ — source-level pooling audit, model plan, sensitivity checks, methods notes, cross-checks and quality gate.

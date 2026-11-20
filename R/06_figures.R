@@ -190,6 +190,50 @@ make_summary_diamonds = function(x, panel_field, half_height = 0.30) {
   out
 }
 
+# Assign unique numeric y coordinates per forest row so the summary marker
+# can be drawn as a true four-point confidence-interval diamond.
+add_forest_y_positions = function(x, panel_field, label_field = "Study_label") {
+  x$Y_position = NA_real_
+  cursor = 0
+  panels = unique(as.character(x[[panel_field]]))
+  for (panel in panels) {
+    idx = which(as.character(x[[panel_field]]) == panel)
+    pooled_idx = idx[as.character(x$Series[idx]) == "Pooled"]
+    study_idx = idx[as.character(x$Series[idx]) == "Study"]
+    if (length(pooled_idx)) {
+      x$Y_position[pooled_idx] = cursor
+      cursor = cursor + 1
+    }
+    if (length(study_idx)) {
+      x$Y_position[study_idx] = cursor + rev(seq_along(study_idx))
+      cursor = cursor + length(study_idx) + 2
+    }
+  }
+  x
+}
+make_forest_ci_diamonds = function(x, panel_field = NULL, half_height = 0.30) {
+  x = x[as.character(x$Series) == "Pooled", , drop = FALSE]
+  if (!nrow(x)) {
+    out = data.frame(
+      Diamond_group = character(), Diamond_x = numeric(), Diamond_y = numeric()
+    )
+    if (!is.null(panel_field)) out[[panel_field]] = x[[panel_field]][0]
+    return(out)
+  }
+  parts = lapply(seq_len(nrow(x)), function(i) {
+    y = x$Y_position[i]
+    z = data.frame(
+      Diamond_group = paste0("pooled_", i),
+      Diamond_x = c(x$CI_low[i], x$Estimate[i], x$CI_high[i], x$Estimate[i]),
+      Diamond_y = c(y, y + half_height, y, y - half_height)
+    )
+    # Keep each polygon attached to its facet so free scales remain local.
+    if (!is.null(panel_field)) z[[panel_field]] = x[[panel_field]][i]
+    z
+  })
+  do.call(rbind, parts)
+}
+
 write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
   if (!nrow(lane_rows)) return(invisible(NULL))
   figure_groups = split(seq_len(nrow(lane_rows)),
@@ -237,15 +281,17 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
     if (!nrow(plot_data)) next
     plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
     plot_data$Panel_label = factor(plot_data$Panel_label, levels = unique(plot_data$Panel_label))
-    plot_data$Study_label = factor(plot_data$Study_label, levels = rev(unique(plot_data$Study_label)))
+    plot_data = add_forest_y_positions(plot_data, "Panel_label")
+    y_breaks = plot_data$Y_position
+    y_labels = plot_data$Study_label
     study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
     pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
-    pooled_diamonds = pooled_plot_data
+    diamond_data = make_forest_ci_diamonds(plot_data, "Panel_label")
     null_value = if (measure %in% c("RR", "HR")) 1 else 0
 
     p = ggplot2::ggplot(
       plot_data,
-      ggplot2::aes(x = Estimate, y = Study_label, colour = Series, shape = Series)
+      ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series)
     ) +
       ggplot2::geom_vline(xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4) +
       ggplot2::geom_errorbar(
@@ -254,22 +300,26 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
         width = 0.18, orientation = "y", linewidth = 0.55
       ) +
       ggplot2::geom_point(data = study_plot_data, size = 2.5, shape = 15) +
-      ggplot2::geom_errorbar(
-        data = pooled_diamonds,
-        ggplot2::aes(xmin = CI_low, xmax = CI_high),
-        width = 0.18, orientation = "y", linewidth = 0.9
+      ggplot2::geom_polygon(
+        data = diamond_data,
+        ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
+        inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.7
       ) +
       ggplot2::geom_point(
-        data = pooled_diamonds,
-        size = 3.2, shape = 18
+        data = pooled_plot_data,
+        ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series),
+        size = 2.8, fill = col_pool
       ) +
-      ggplot2::scale_y_discrete(drop = TRUE, expand = ggplot2::expansion(add = 0.35)) +
+      ggplot2::scale_y_continuous(
+        breaks = y_breaks, labels = y_labels,
+        expand = ggplot2::expansion(add = 0.45)
+      ) +
       ggplot2::scale_colour_manual(
         values = c("Study" = col_eus, "Pooled" = col_pool),
         labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
       ) +
       ggplot2::scale_shape_manual(
-        values = c("Study" = 15, "Pooled" = 18),
+        values = c("Study" = 15, "Pooled" = 23),
         labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
       ) +
       ggplot2::facet_grid(
@@ -436,28 +486,18 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
         wrap_forest_strip(plot_data$Outcome_section, 34),
         levels = wrap_forest_strip(sort(unique(plot_data$Outcome_section)), 34)
       )
-      plot_data$Y_key = paste(plot_data$Outcome_section, plot_data$Study_label, sep = " ||| ")
-      panel_y_levels = lapply(split(plot_data, plot_data$Outcome_section), function(g) {
-        study_keys = unique(g$Y_key[g$Series == "Study"])
-        pooled_keys = unique(g$Y_key[g$Series == "Pooled"])
-        c(study_keys, pooled_keys)
-      })
-      y_levels = unique(unlist(panel_y_levels, use.names = FALSE))
-      plot_data$Y_key = factor(plot_data$Y_key, levels = y_levels)
-      if (anyNA(plot_data$Y_key)) {
-        stop("A pooled or study row has no matching domain-panel key: ", domain, call. = FALSE)
-      }
-      y_labels = setNames(plot_data$Study_label, plot_data$Y_key)
+      plot_data = add_forest_y_positions(plot_data, "Outcome_section")
+      y_breaks = plot_data$Y_position
+      y_labels = plot_data$Study_label
 
       study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
       pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
-      pooled_diamonds = pooled_plot_data
+      diamond_data = make_forest_ci_diamonds(plot_data, "Outcome_section")
 
       null_value = if (measure %in% c("RR", "HR")) 1 else 0
-      scale_mode = if (measure %in% c("RR", "HR")) "free_y" else "free"
       p = ggplot2::ggplot(
         plot_data,
-        ggplot2::aes(x = Estimate, y = Y_key, colour = Series, shape = Series)
+        ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series)
       ) +
         ggplot2::geom_vline(
           xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4
@@ -468,19 +508,19 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
           width = 0.18, orientation = "y", linewidth = 0.5
         ) +
         ggplot2::geom_point(data = study_plot_data, size = 2.2, shape = 15) +
-        ggplot2::geom_errorbar(
-          data = pooled_diamonds,
-          ggplot2::aes(xmin = CI_low, xmax = CI_high),
-          width = 0.18, orientation = "y", linewidth = 0.9
+        ggplot2::geom_polygon(
+          data = diamond_data,
+          ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
+          inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.7
         ) +
         ggplot2::geom_point(
-          data = pooled_diamonds,
-          size = 3.2, shape = 18
+          data = pooled_plot_data,
+          ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series),
+          size = 2.8, fill = col_pool
         ) +
-        ggplot2::scale_y_discrete(
-          labels = y_labels,
-          drop = TRUE,
-          expand = ggplot2::expansion(add = 0.35)
+        ggplot2::scale_y_continuous(
+          breaks = y_breaks, labels = y_labels,
+          expand = ggplot2::expansion(add = 0.45)
         ) +
         ggplot2::scale_colour_manual(
           values = c("Study" = col_eus, "Pooled" = col_pool),
@@ -488,7 +528,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
           drop = TRUE
         ) +
         ggplot2::scale_shape_manual(
-          values = c("Study" = 15, "Pooled" = 18),
+          values = c("Study" = 15, "Pooled" = 23),
           labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"),
           drop = TRUE
         ) +
@@ -634,33 +674,22 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
   ]
   if (!nrow(plot_data)) return(invisible(NULL))
 
-  # Put the pooled row at the bottom of every panel. Because the y variable is
-  # discrete, facetting can now drop unused study rows independently.
   plot_data$Endpoint_panel = factor(
     wrap_forest_strip(plot_data$Endpoint_panel, 52),
     levels = wrap_forest_strip(unique(study_plot$Endpoint_panel), 52)
   )
   plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
-
-  plot_data$Y_key = paste(plot_data$Endpoint_panel, plot_data$Study_label, sep = " ||| ")
-  panel_y_levels = lapply(split(plot_data, plot_data$Endpoint_panel), function(g) {
-    study_keys = unique(g$Y_key[g$Series == "Study"])
-    pooled_keys = unique(g$Y_key[g$Series == "Pooled"])
-    c(study_keys, pooled_keys)
-  })
-  y_levels = unique(unlist(panel_y_levels, use.names = FALSE))
-  plot_data$Y_key = factor(plot_data$Y_key, levels = y_levels)
-  if (anyNA(plot_data$Y_key)) {
-    stop("A primary pooled or study row has no matching endpoint-panel key.", call. = FALSE)
-  }
-  y_labels = setNames(plot_data$Study_label, plot_data$Y_key)
+  plot_data = add_forest_y_positions(plot_data, "Endpoint_panel")
+  y_breaks = plot_data$Y_position
+  y_labels = plot_data$Study_label
 
   study_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
   pooled_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
+  diamond_data = make_forest_ci_diamonds(plot_data, "Endpoint_panel")
 
   p = ggplot2::ggplot(
     plot_data,
-    ggplot2::aes(x = Estimate, y = Y_key, colour = Series, shape = Series)
+    ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series)
   ) +
     ggplot2::geom_vline(
       xintercept = 1,
@@ -680,17 +709,15 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
       size = 2.5,
       shape = 15
     ) +
-    ggplot2::geom_errorbar(
-      data = pooled_data,
-      ggplot2::aes(xmin = CI_low, xmax = CI_high),
-      width = 0.20,
-      orientation = "y",
-      linewidth = 1.0
+    ggplot2::geom_polygon(
+      data = diamond_data,
+      ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
+      inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.7
     ) +
     ggplot2::geom_point(
       data = pooled_data,
-      size = 3.5,
-      shape = 18
+      ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series),
+      size = 2.8, fill = col_pool
     ) +
     ggplot2::facet_wrap(
       ~Endpoint_panel,
@@ -698,10 +725,9 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
       scales = "free_y",
       strip.position = "top"
     ) +
-    ggplot2::scale_y_discrete(
-      labels = y_labels,
-      drop = TRUE,
-      expand = ggplot2::expansion(add = 0.35)
+    ggplot2::scale_y_continuous(
+      breaks = y_breaks, labels = y_labels,
+      expand = ggplot2::expansion(add = 0.45)
     ) +
     ggplot2::scale_x_log10(
       breaks = c(0.25, 0.5, 1, 2, 4, 8),
@@ -717,7 +743,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
       drop = FALSE
     ) +
     ggplot2::scale_shape_manual(
-      values = c("Study" = 15, "Pooled" = 18),
+      values = c("Study" = 15, "Pooled" = 23),
       labels = c(
         "Study" = "Individual study",
         "Pooled" = "Random-effects estimate"
@@ -786,6 +812,187 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
   invisible(tiff_path)
 }
 
+# Focused, protocol-ordered forests. Unlike the compact overview plots, these
+# figures draw the pooled confidence interval as a filled four-point diamond,
+# so the summary estimate is visibly distinct from each study square.
+write_protocol_focused_forest = function(rows, summaries, filename, folder,
+                                         title, measure, direction_caption,
+                                         ncol = 1L) {
+  if (is.null(rows) || !nrow(rows)) return(invisible(NULL))
+  if (!"Protocol_panel" %in% names(rows)) rows$Protocol_panel = rows$Outcome
+  study_plot = data.frame(
+    Panel = rows$Protocol_panel,
+    Study = rows$Study,
+    Dataset_class = rows$Dataset_class,
+    Study_label = compact_study_label(rows$Study, rows$Dataset_class),
+    Estimate = rows$Estimate,
+    CI_low = rows$CI95_low_calc,
+    CI_high = rows$CI95_high_calc,
+    Series = "Study",
+    stringsAsFactors = FALSE
+  )
+  pooled_parts = list()
+  strata = unique(rows[, c(
+    "Outcome", "Definition_signature", "Study_design",
+    "Analysis_measure", "Protocol_panel"
+  ), drop = FALSE])
+  for (j in seq_len(nrow(strata))) {
+    g = strata[j, , drop = FALSE]
+    pooled = summaries[
+      summaries$Outcome == g$Outcome &
+        summaries$Definition_signature == g$Definition_signature &
+        summaries$Study_design == g$Study_design &
+        summaries$Effect_measure == measure,
+      , drop = FALSE
+    ]
+    if (!nrow(pooled)) next
+    pooled_parts[[length(pooled_parts) + 1L]] = data.frame(
+      Panel = g$Protocol_panel,
+      Study = "Pooled estimate",
+      Dataset_class = "",
+      Study_label = "Pooled estimate",
+      Estimate = pooled$Random_effect_estimate[1],
+      CI_low = pooled$CI95_low[1],
+      CI_high = pooled$CI95_high[1],
+      Series = "Pooled",
+      stringsAsFactors = FALSE
+    )
+  }
+  plot_data = study_plot
+  if (length(pooled_parts)) plot_data = rbind(plot_data, do.call(rbind, pooled_parts))
+  valid = is.finite(plot_data$Estimate) &
+    is.finite(plot_data$CI_low) & is.finite(plot_data$CI_high)
+  if (measure %in% c("RR", "HR")) {
+    valid = valid & plot_data$Estimate > 0 & plot_data$CI_low > 0 & plot_data$CI_high > 0
+  }
+  plot_data = plot_data[valid, , drop = FALSE]
+  if (!nrow(plot_data)) return(invisible(NULL))
+  plot_data$Study_label = disambiguate_panel_study_labels(
+    plot_data$Panel, plot_data$Study_label, plot_data$Series
+  )
+  plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
+
+  # Use panel-specific numeric y coordinates. This lets geom_polygon draw the
+  # full confidence-interval diamond while retaining independent facet labels.
+  plot_data$Y_position = NA_real_
+  next_position = 0L
+  for (panel in unique(plot_data$Panel)) {
+    idx = which(plot_data$Panel == panel)
+    study_idx = idx[plot_data$Series[idx] == "Study"]
+    pooled_idx = idx[plot_data$Series[idx] == "Pooled"]
+    if (length(pooled_idx)) plot_data$Y_position[pooled_idx] = next_position
+    if (length(study_idx)) {
+      plot_data$Y_position[study_idx] =
+        next_position + rev(seq_len(length(study_idx)))
+    }
+    next_position = next_position + length(study_idx) + 2L
+  }
+  y_labels = setNames(plot_data$Study_label, as.character(plot_data$Y_position))
+  study_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
+  pooled_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
+  diamond_parts = lapply(seq_len(nrow(pooled_data)), function(i) {
+    y = pooled_data$Y_position[i]
+    data.frame(
+      Panel = pooled_data$Panel[i],
+      Diamond_group = paste0("pooled_", i),
+      Diamond_x = c(
+        pooled_data$CI_low[i], pooled_data$Estimate[i],
+        pooled_data$CI_high[i], pooled_data$Estimate[i]
+      ),
+      Diamond_y = c(y, y + 0.28, y, y - 0.28)
+    )
+  })
+  diamond_data = if (length(diamond_parts)) do.call(rbind, diamond_parts) else data.frame()
+
+  null_value = if (measure %in% c("RR", "HR")) 1 else 0
+  p = ggplot2::ggplot() +
+    ggplot2::geom_vline(
+      xintercept = null_value, linetype = 2,
+      colour = col_grey, linewidth = 0.45
+    ) +
+    ggplot2::geom_errorbar(
+      data = study_data,
+      ggplot2::aes(
+        x = Estimate, y = Y_position,
+        xmin = CI_low, xmax = CI_high, colour = Series
+      ),
+      width = 0.16, orientation = "y", linewidth = 0.55
+    ) +
+    ggplot2::geom_point(
+      data = study_data,
+      ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series),
+      size = 2.7
+    ) +
+    ggplot2::geom_polygon(
+      data = diamond_data,
+      ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
+      fill = col_pool, colour = col_pool, linewidth = 0.7
+    ) +
+    ggplot2::geom_point(
+      data = pooled_data,
+      ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series),
+      size = 2.8, fill = col_pool, show.legend = TRUE
+    ) +
+    ggplot2::facet_wrap(
+      ~Panel, ncol = ncol, scales = "free",
+      strip.position = "top"
+    ) +
+    ggplot2::scale_y_continuous(
+      breaks = function(limits) {
+        z = as.numeric(names(y_labels))
+        z[z >= floor(limits[1]) & z <= ceiling(limits[2])]
+      },
+      labels = function(breaks) unname(y_labels[as.character(as.integer(round(breaks)))]),
+      expand = ggplot2::expansion(add = 0.45)
+    ) +
+    ggplot2::scale_colour_manual(
+      values = c("Study" = col_eus, "Pooled" = col_pool),
+      labels = c("Study" = "Individual study", "Pooled" = "Random-effects estimate"),
+      drop = FALSE
+    ) +
+    ggplot2::scale_shape_manual(
+      values = c("Study" = 15, "Pooled" = 23),
+      labels = c("Study" = "Individual study", "Pooled" = "Random-effects estimate"),
+      drop = FALSE
+    ) +
+    ggplot2::labs(
+      title = title, x = forest_axis_label(measure), y = NULL,
+      colour = NULL, shape = NULL,
+      caption = paste(
+        direction_caption,
+        "Squares = study estimates; filled diamonds span the pooled 95% CI."
+      )
+    ) +
+    theme_pub(9) +
+    ggplot2::theme(
+      strip.text = ggplot2::element_text(hjust = 0, face = "bold", size = 8.5),
+      axis.text.y = ggplot2::element_text(size = 7.2),
+      panel.spacing = grid::unit(0.9, "lines"),
+      legend.position = "bottom",
+      plot.title = ggplot2::element_text(face = "bold", size = 12),
+      plot.caption = ggplot2::element_text(size = 7.2, hjust = 0)
+    )
+  if (measure %in% c("RR", "HR")) p = p + ggplot2::scale_x_log10()
+  height = min(20, max(6.5, 2.8 + 1.05 * dplyr::n_distinct(plot_data$Panel) +
+                        0.28 * nrow(plot_data)))
+  save_plot(p, filename, folder, width = if (ncol > 1L) 13 else 10.5, height = height)
+  plot_index[[length(plot_index) + 1L]] <<- data.frame(
+    Analysis_set = if (grepl("primary", filename, ignore.case = TRUE)) {
+      "PROTOCOL_FOCUSED_PRIMARY"
+    } else {
+      "PROTOCOL_FOCUSED_SECONDARY"
+    },
+    Outcome = title, Effect_measure = measure,
+    Definition_panels = dplyr::n_distinct(plot_data$Panel),
+    Study_effects = sum(plot_data$Series == "Study"),
+    Pooled_estimates = sum(plot_data$Series == "Pooled"),
+    Figure_PNG = file.path(folder, paste0(filename, ".png")),
+    Figure_PDF = file.path(folder, paste0(filename, ".pdf")),
+    Figure_TIFF = NA_character_, stringsAsFactors = FALSE
+  )
+  invisible(p)
+}
+
 model_results_df = if (length(model_results)) do.call(rbind, model_results) else data.frame()
 pooling_quality_df = if (length(pooling_quality_results)) do.call(rbind, pooling_quality_results) else data.frame()
 if (nrow(pooling_quality_df)) save_tab(pooling_quality_df, "13_pooling_quality_audit", "008_Protocol Audit")
@@ -802,6 +1009,12 @@ broad_popf_summary = if (nrow(model_results_df)) {
   model_results_df[model_results_df$Analysis_set == "BROAD_POPF", , drop = FALSE]
 } else data.frame()
 sens_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "SENS", , drop = FALSE] else data.frame()
+broad_mortality_summary = if (nrow(model_results_df)) {
+  model_results_df[model_results_df$Analysis_set == "BROAD_MORTALITY", , drop = FALSE]
+} else data.frame()
+focused_secondary_summary = if (nrow(model_results_df)) {
+  model_results_df[model_results_df$Analysis_set == "FOCUSED_SECONDARY", , drop = FALSE]
+} else data.frame()
 exploratory_pool_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "EXPLORATORY_POOL", , drop = FALSE] else data.frame()
 exploratory_sens_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "EXPLORATORY_SENS", , drop = FALSE] else data.frame()
 broad_popf_summary = if (nrow(model_results_df)) {
@@ -903,6 +1116,267 @@ individual_evidence_rows = dplyr::bind_rows(
 write_domain_composite_figures(
   "INDIVIDUAL_EVIDENCE", individual_evidence_rows, data.frame(),
   "002_Study Level Output"
+)
+
+# Dedicated, protocol-ordered evidence package. Clinical outcomes remain
+# separate panels; standardisation harmonises the data structure, not distinct
+# clinical constructs into one shared effect estimate.
+protocol_output_root = "010_Protocol Outcomes"
+primary_outcome_names = c(
+  "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
+  "Major morbidity (Clavien-Dindo >= IIIa)",
+  "Postoperative mortality"
+)
+primary_focus_rows = pool_data[
+  pool_data$Outcome %in% primary_outcome_names &
+    pool_data$Role == "POOL", , drop = FALSE
+]
+primary_focus_rows$Protocol_panel = dplyr::case_when(
+  primary_focus_rows$Outcome == primary_outcome_names[1] ~
+    "CR-POPF — confirmed ISGPS/ISGPF grade B/C",
+  primary_focus_rows$Outcome == primary_outcome_names[2] ~
+    "Major morbidity — Clavien-Dindo grade III or higher",
+  primary_focus_rows$Outcome == primary_outcome_names[3] ~
+    paste0("Postoperative mortality — ", primary_focus_rows$Mortality_window),
+  TRUE ~ primary_focus_rows$Outcome
+)
+broad_popf_focus_rows = broad_popf_data
+broad_popf_focus_rows$Protocol_panel =
+  "POPF — any reported grade (mixed-grading sensitivity)"
+broad_mortality_focus_rows = broad_mortality_data
+broad_mortality_focus_rows$Protocol_panel =
+  "Mortality — all reported follow-up windows (sensitivity)"
+primary_focus_rows_all = dplyr::bind_rows(
+  primary_focus_rows, broad_popf_focus_rows, broad_mortality_focus_rows
+)
+primary_focus_summary = dplyr::bind_rows(
+  primary_summary[
+    primary_summary$Outcome %in% primary_outcome_names[1:2] &
+      primary_summary$Protocol_category == "Main", , drop = FALSE
+  ],
+  broad_popf_summary,
+  broad_mortality_summary
+)
+
+# Save the study-level 2x2 tables explicitly as event/no-event counts. The
+# primary and broad sensitivity rows can overlap by design, but their
+# Analysis_set labels make each estimand and population definition auditable.
+primary_2x2_rows = primary_focus_rows
+primary_2x2_rows$Analysis_set = "POOL_PRIMARY"
+broad_popf_2x2_rows = broad_popf_data
+broad_popf_2x2_rows$Analysis_set = "BROAD_POPF"
+broad_mortality_2x2_rows = broad_mortality_data
+broad_mortality_2x2_rows$Analysis_set = "BROAD_MORTALITY"
+secondary_2x2_rows = focused_secondary_data[
+  focused_secondary_data$Data_type == "binary", , drop = FALSE
+]
+secondary_2x2_rows$Analysis_set = "FOCUSED_SECONDARY"
+protocol_focused_binary_rows = dplyr::bind_rows(
+  primary_2x2_rows, broad_popf_2x2_rows,
+  broad_mortality_2x2_rows, secondary_2x2_rows
+)
+protocol_focused_binary_2x2 = protocol_focused_binary_rows %>%
+  dplyr::transmute(
+    Analysis_set, ES_number, Study, Study_year, Study_design, Outcome,
+    Definition_label, Protocol_category, Dataset, Effect_measure = Analysis_measure,
+    EUS_events = Exp_value_num,
+    EUS_no_events = Exp_n_num - Exp_value_num,
+    EUS_total = Exp_n_num,
+    ERCP_events = Ctrl_value_num,
+    ERCP_no_events = Ctrl_n_num - Ctrl_value_num,
+    ERCP_total = Ctrl_n_num,
+    Source_URL, Source_location, Comments, Derived_flag, Comparability_caution
+  )
+protocol_focused_binary_2x2$Valid_2x2 = with(
+  protocol_focused_binary_2x2,
+  is.finite(EUS_events) & is.finite(EUS_no_events) &
+    is.finite(ERCP_events) & is.finite(ERCP_no_events) &
+    EUS_events >= 0 & EUS_no_events >= 0 &
+    ERCP_events >= 0 & ERCP_no_events >= 0 &
+    EUS_total >= 5 & ERCP_total >= 5 &
+    EUS_events + EUS_no_events == EUS_total &
+    ERCP_events + ERCP_no_events == ERCP_total
+)
+if (nrow(protocol_focused_binary_2x2) &&
+    any(!protocol_focused_binary_2x2$Valid_2x2)) {
+  stop("Protocol-focused binary data contain an invalid event/no-event 2x2 table.", call. = FALSE)
+}
+save_tab(
+  protocol_focused_binary_2x2, "01_binary_2x2_data",
+  file.path(protocol_output_root, "01_Data")
+)
+
+protocol_focused_continuous_data = focused_secondary_data[
+  focused_secondary_data$Data_type == "continuous", , drop = FALSE
+] %>%
+  dplyr::transmute(
+    ES_number, Study, Study_year, Study_design, Outcome, Definition_label,
+    Dataset, Exp_n = Exp_n_num, EUS_mean = Exp_analysis_value_num,
+    EUS_SD = Exp_analysis_SD_num, ERCP_n = Ctrl_n_num,
+    ERCP_mean = Ctrl_analysis_value_num, ERCP_SD = Ctrl_analysis_SD_num,
+    Statistic, Conversion, Median_conversion_status, Source_URL,
+    Source_location, Comments
+  )
+save_tab(
+  protocol_focused_continuous_data, "02_continuous_study_data",
+  file.path(protocol_output_root, "01_Data")
+)
+
+focused_secondary_summary = model_results_df[
+  model_results_df$Analysis_set == "FOCUSED_SECONDARY", , drop = FALSE
+]
+focused_primary_results = dplyr::bind_rows(
+  primary_focus_summary, focused_secondary_summary
+)
+save_tab(
+  focused_primary_results, "03_protocol_focused_pooled_results",
+  file.path(protocol_output_root, "01_Data")
+)
+
+# Protocol outcome inventory: document which outcomes can be pooled now and
+# why others remain narrative/unpooled. Counts are computed from independent
+# surgical studies, never from repeated cohort rows.
+count_focus_studies = function(x) {
+  if (is.null(x) || !nrow(x)) return(0L)
+  dplyr::n_distinct(x$Study)
+}
+strict_popf_rows = primary_focus_rows[
+  primary_focus_rows$Outcome == primary_outcome_names[1], , drop = FALSE
+]
+major_morbidity_rows = primary_focus_rows[
+  primary_focus_rows$Outcome == primary_outcome_names[2], , drop = FALSE
+]
+protocol_mortality_rows = primary_focus_rows[
+  primary_focus_rows$Outcome == primary_outcome_names[3], , drop = FALSE
+]
+obstruction_records = dat[
+  dat$Protocol_category == "Additional: preoperative" &
+    grepl("obstruction|stent dysfunction|migration",
+          tolower(paste(dat$Outcome_source, dat$Outcome)), perl = TRUE),
+  , drop = FALSE
+]
+ssi_records = dat[
+  grepl("surgical site infection", tolower(paste(dat$Outcome_source, dat$Outcome))),
+  , drop = FALSE
+]
+intraop_comp_records = dat[
+  dat$Protocol_category == "Additional: intraoperative" &
+    grepl("intraoperative complication", tolower(dat$Outcome_source)),
+  , drop = FALSE
+]
+protocol_outcome_status = data.frame(
+  Priority = c(
+    "Primary", "Primary sensitivity", "Primary", "Primary sensitivity",
+    rep("Secondary", 12)
+  ),
+  Outcome = c(
+    "CR-POPF, grade B/C (strict)",
+    "Reported POPF, all available grades (broad sensitivity)",
+    "Major morbidity, Clavien-Dindo III+",
+    "Postoperative mortality (all reported follow-up windows)",
+    "Postoperative mortality (protocol 30/90-day window)",
+    "Recurrent biliary obstruction / stent dysfunction",
+    "Operation time",
+    "Intraoperative blood loss",
+    "Intraoperative complications",
+    "R0 resection",
+    "Any postoperative complication",
+    "Biliary leak / fistula",
+    "Chyle leak / chylous ascites",
+    "Post-pancreatectomy haemorrhage",
+    "Intra-abdominal infection / collection",
+    "Surgical site infection"
+  ),
+  Studies_with_extractable_or_relevant_records = c(
+    count_focus_studies(strict_popf_rows),
+    count_focus_studies(broad_popf_data),
+    count_focus_studies(major_morbidity_rows),
+    count_focus_studies(broad_mortality_data),
+    count_focus_studies(protocol_mortality_rows),
+    dplyr::n_distinct(obstruction_records$Study),
+    count_focus_studies(focused_secondary_data[focused_secondary_data$Outcome == "Operative time (minutes)", ]),
+    count_focus_studies(focused_secondary_data[focused_secondary_data$Outcome == "Intraoperative blood loss (mL)", ]),
+    dplyr::n_distinct(intraop_comp_records$Study),
+    count_focus_studies(focused_secondary_data[focused_secondary_data$Outcome == "R0 resection", ]),
+    count_focus_studies(focused_secondary_data[grepl("^Any postoperative complication", focused_secondary_data$Outcome), ]),
+    count_focus_studies(focused_secondary_data[grepl("^Biliary leak", focused_secondary_data$Outcome), ]),
+    count_focus_studies(focused_secondary_data[grepl("^Chyle leak", focused_secondary_data$Outcome), ]),
+    count_focus_studies(focused_secondary_data[grepl("^Post-pancreatectomy haemorrhage", focused_secondary_data$Outcome), ]),
+    count_focus_studies(focused_secondary_data[grepl("^Intra-abdominal infection", focused_secondary_data$Outcome), ]),
+    dplyr::n_distinct(ssi_records$Study)
+  ),
+  Studies_in_pooled_model = c(
+    if (nrow(popf_primary)) popf_primary$k_studies[1] else 0L,
+    if (nrow(broad_popf_summary)) broad_popf_summary$k_studies[1] else 0L,
+    if (nrow(morbidity_primary)) morbidity_primary$k_studies[1] else 0L,
+    if (nrow(broad_mortality_summary)) broad_mortality_summary$k_studies[1] else 0L,
+    0L,
+    0L,
+    if (any(focused_secondary_summary$Outcome == "Operative time (minutes)")) focused_secondary_summary$k_studies[focused_secondary_summary$Outcome == "Operative time (minutes)"][1] else 0L,
+    if (any(focused_secondary_summary$Outcome == "Intraoperative blood loss (mL)")) focused_secondary_summary$k_studies[focused_secondary_summary$Outcome == "Intraoperative blood loss (mL)"][1] else 0L,
+    0L,
+    if (any(focused_secondary_summary$Outcome == "R0 resection")) focused_secondary_summary$k_studies[focused_secondary_summary$Outcome == "R0 resection"][1] else 0L,
+    if (any(grepl("^Any postoperative complication", focused_secondary_summary$Outcome))) focused_secondary_summary$k_studies[grepl("^Any postoperative complication", focused_secondary_summary$Outcome)][1] else 0L,
+    if (any(grepl("^Biliary leak", focused_secondary_summary$Outcome))) focused_secondary_summary$k_studies[grepl("^Biliary leak", focused_secondary_summary$Outcome)][1] else 0L,
+    if (any(grepl("^Chyle leak", focused_secondary_summary$Outcome))) focused_secondary_summary$k_studies[grepl("^Chyle leak", focused_secondary_summary$Outcome)][1] else 0L,
+    if (any(grepl("^Post-pancreatectomy haemorrhage", focused_secondary_summary$Outcome))) focused_secondary_summary$k_studies[grepl("^Post-pancreatectomy haemorrhage", focused_secondary_summary$Outcome)][1] else 0L,
+    if (any(grepl("^Intra-abdominal infection", focused_secondary_summary$Outcome))) focused_secondary_summary$k_studies[grepl("^Intra-abdominal infection", focused_secondary_summary$Outcome)][1] else 0L,
+    0L
+  ),
+  Decision = c(
+    "Pool strict grade B/C only",
+    "Pool separately; do not relabel as strict CR-POPF",
+    "Pool strict Clavien-Dindo III+",
+    "Pool as sensitivity only; mixed in-hospital / unknown / 90-day follow-up",
+    "Only one qualifying 90-day cohort; retain study-level estimate",
+    "Do not pool: Janet composite adds obstruction and migration without overlap data",
+    "Pool MD in minutes; medians converted to means/SDs",
+    "Pool MD in mL; medians converted to means/SDs",
+    "Not poolable: no comparative event counts extracted",
+    "Pool RR; denominators are non-missing resection-margin assessments",
+    "Pool separately as mixed 30-/90-day follow-up sensitivity",
+    "Pool broad leak/fistula sensitivity; grade B/C is not confirmed in all cohorts",
+    "Pool broad sensitivity; grade definitions differ or are unstated",
+    "Pool broad sensitivity; grade B/C is not confirmed in all cohorts",
+    "Pool broad infection/collection category; interpretation cautious",
+    "Not poolable: one usable study and a second internally inconsistent extraction"
+  ),
+  stringsAsFactors = FALSE
+)
+save_tab(
+  protocol_outcome_status, "00_protocol_outcome_status",
+  file.path(protocol_output_root, "01_Data")
+)
+
+write_protocol_focused_forest(
+  primary_focus_rows_all, primary_focus_summary,
+  "Protocol_Primary_Outcomes_RR", file.path(protocol_output_root, "02_Figures/01_Primary"),
+  "Primary outcomes and prespecified sensitivity analyses", "RR",
+  "For adverse events, RR < 1 favours EUS-CDS; RR > 1 favours ERCP.", ncol = 1L
+)
+secondary_binary_rows = focused_secondary_data[
+  focused_secondary_data$Data_type == "binary", , drop = FALSE
+]
+secondary_binary_rows$Protocol_panel = secondary_binary_rows$Outcome
+write_protocol_focused_forest(
+  secondary_binary_rows, focused_secondary_summary,
+  "Protocol_Secondary_Binary_Outcomes_RR",
+  file.path(protocol_output_root, "02_Figures/02_Secondary"),
+  "Secondary binary outcomes", "RR",
+  "For adverse events, RR < 1 favours EUS-CDS; RR > 1 favours ERCP. For R0 resection, RR > 1 favours EUS-CDS.",
+  ncol = 2L
+)
+secondary_continuous_rows = focused_secondary_data[
+  focused_secondary_data$Data_type == "continuous", , drop = FALSE
+]
+secondary_continuous_rows$Protocol_panel = secondary_continuous_rows$Outcome
+write_protocol_focused_forest(
+  secondary_continuous_rows, focused_secondary_summary,
+  "Protocol_Secondary_Continuous_Outcomes_MD",
+  file.path(protocol_output_root, "02_Figures/02_Secondary"),
+  "Secondary continuous outcomes", "MD",
+  "Mean difference = EUS-CDS minus ERCP; lower operative time and blood loss favour EUS-CDS.",
+  ncol = 1L
 )
 
 # ---- 13 | Data coverage visualisation -------------------------------------

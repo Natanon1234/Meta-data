@@ -33,7 +33,11 @@ require_object = function(object_name) {
 
 required_objects = c(
   "dat", "effect_rows", "pool_data", "model_results_df",
-  "primary_summary", "plot_index", "TABLES"
+  "primary_summary", "plot_index", "TABLES",
+  "broad_popf_summary", "broad_mortality_summary",
+  "focused_secondary_data", "focused_secondary_summary",
+  "protocol_focused_binary_2x2", "protocol_focused_continuous_data",
+  "focused_primary_results", "protocol_outcome_status"
 )
 object_ok = all(vapply(required_objects, require_object, logical(1)))
 
@@ -235,6 +239,115 @@ if (object_ok) {
       paste0(nrow(pooled_forest_entries), " pooled domain forest(s) contain fitted pooled estimates and diamond rows.")
     } else {
       "Pooled domain figures must contain a fitted estimate/diamond and be saved in 004_Pooled Plot."
+    }
+  )
+
+  # Dedicated protocol-focused output: all primary/secondary endpoints,
+  # study-level 2x2 tables and separate pooled sensitivity models.
+  focused_entries = figure_index_qa[
+    figure_index_qa$Analysis_set %in% c(
+      "PROTOCOL_FOCUSED_PRIMARY", "PROTOCOL_FOCUSED_SECONDARY"
+    ), , drop = FALSE
+  ]
+  focused_figures_ok = nrow(focused_entries) == 3L &&
+    all(file.exists(file.path(output_path, focused_entries$Figure_PNG))) &&
+    all(file.exists(file.path(output_path, focused_entries$Figure_PDF))) &&
+    all(focused_entries$Pooled_estimates > 0L)
+  add_qa(
+    "Protocol-focused primary/secondary forest exports",
+    if (focused_figures_ok) "PASS" else "FAIL",
+    if (focused_figures_ok) {
+      paste0(nrow(focused_entries), " focused forests saved with visible pooled CI diamonds.")
+    } else {
+      "Expected primary, secondary binary RR and secondary continuous MD forests with pooled estimates."
+    }
+  )
+
+  binary_2x2_ok = is.data.frame(protocol_focused_binary_2x2) &&
+    nrow(protocol_focused_binary_2x2) > 0L &&
+    all(protocol_focused_binary_2x2$Valid_2x2) &&
+    all(
+      protocol_focused_binary_2x2$EUS_events +
+        protocol_focused_binary_2x2$EUS_no_events ==
+        protocol_focused_binary_2x2$EUS_total
+    ) &&
+    all(
+      protocol_focused_binary_2x2$ERCP_events +
+        protocol_focused_binary_2x2$ERCP_no_events ==
+        protocol_focused_binary_2x2$ERCP_total
+    )
+  add_qa(
+    "Protocol binary event/no-event 2x2 conversion",
+    if (binary_2x2_ok) "PASS" else "FAIL",
+    if (binary_2x2_ok) {
+      paste0(nrow(protocol_focused_binary_2x2), " study/analysis rows have internally consistent 2x2 counts.")
+    } else {
+      "At least one protocol-focused binary row has invalid event/no-event counts."
+    }
+  )
+
+  mortality_all_ok = nrow(broad_mortality_summary) == 1L &&
+    broad_mortality_summary$k_studies[1] == 3L
+  add_qa(
+    "All-reported postoperative mortality sensitivity",
+    if (mortality_all_ok) "PASS" else "FAIL",
+    if (mortality_all_ok) {
+      "Three independent surgical cohorts contribute; follow-up is explicitly mixed and sensitivity-only."
+    } else {
+      "Expected three independent mortality cohorts in the mixed-follow-up sensitivity model."
+    }
+  )
+
+  popf_broad_ok = nrow(broad_popf_summary) == 1L &&
+    broad_popf_summary$k_studies[1] == 3L
+  add_qa(
+    "Broad reported-POPF sensitivity",
+    if (popf_broad_ok) "PASS" else "FAIL",
+    if (popf_broad_ok) {
+      "Three independent cohorts contribute; grade-unspecified data remain outside the strict CR-POPF pool."
+    } else {
+      "Expected two grade-confirmed plus one grade-unspecified POPF cohort in the broad sensitivity model."
+    }
+  )
+
+  focused_continuous_outcomes = c("Operative time (minutes)", "Intraoperative blood loss (mL)")
+  focused_continuous_ok = all(focused_continuous_outcomes %in% focused_secondary_summary$Outcome) &&
+    all(focused_secondary_summary$k_studies[
+      match(focused_continuous_outcomes, focused_secondary_summary$Outcome)
+    ] >= 2L)
+  add_qa(
+    "Protocol-focused continuous-outcome pooling",
+    if (focused_continuous_ok) "PASS" else "FAIL",
+    if (focused_continuous_ok) {
+      "Operation time and blood loss each have a two-study inverse-variance MD model."
+    } else {
+      "Operation time and blood loss must both have fitted two-study MD models."
+    }
+  )
+
+  r0_source = dat[dat$ES_number_num == 19L, , drop = FALSE]
+  r0_denominator_ok = nrow(r0_source) == 1L &&
+    r0_source$Exp_n_num[1] == 38 && r0_source$Ctrl_n_num[1] == 118
+  add_qa(
+    "R0 resection non-missing denominators",
+    if (r0_denominator_ok) "PASS" else "FAIL",
+    if (r0_denominator_ok) {
+      "Fritzsche denominators are 38 and 118 as derived from the reported percentages."
+    } else {
+      "Fritzsche R0 resection must use the documented non-missing denominators (38 and 118)."
+    }
+  )
+
+  focused_inventory_ok = file.exists(file.path(
+    output_path, "010_Protocol Outcomes/01_Data/00_protocol_outcome_status.csv"
+  ))
+  add_qa(
+    "Protocol outcome availability inventory",
+    if (focused_inventory_ok) "PASS" else "FAIL",
+    if (focused_inventory_ok) {
+      "Primary and secondary outcomes include explicit pooling decisions and reasons."
+    } else {
+      "Protocol outcome status inventory is missing."
     }
   )
 

@@ -66,15 +66,17 @@ Repeated extraction rows from the same study within an exact pooling stratum are
 
 The primary postoperative outcomes remain separate:
 
-1. clinically significant POPF — ISGPS/ISGPF grade B/C;
-2. major morbidity — Clavien-Dindo grade III or higher;
-3. postoperative mortality, with 30-day and 90-day windows kept separate.
+1. clinically significant POPF — confirmed ISGPS/ISGPF grade B/C;
+2. major morbidity — confirmed Clavien-Dindo grade III or higher;
+3. postoperative mortality — 30-day or 90-day where available, with the follow-up window retained.
+
+A separate **all-reported postoperative mortality sensitivity** uses the three extractable surgical cohorts (in-hospital, unspecified, and 90-day follow-up). It is explicitly a mixed-follow-up sensitivity estimate, not a protocol-compliant 90-day estimate. Broad POPF is also reported separately, with grade-unspecified evidence never relabelled as strict CR-POPF.
 
 Indirect randomized-cohort evidence is not substituted for the protocol-defined resected pancreatoduodenectomy population.
 
 ## Statistical model
 
-Binary outcomes are synthesized as risk ratios. Continuous outcomes use mean differences or Hedges' g where specified. Time-to-event outcomes use hazard ratios.
+Binary outcomes are converted to a common study-level 2 × 2 format (event/no event in each arm) and synthesized as risk ratios when the outcome definition is sufficiently compatible. Continuous outcomes use mean differences for common units and Hedges' g only where standardized measurement is needed. Different clinical endpoints remain separate forest panels and separate models.
 
 Primary pooled models use inverse-variance random effects with REML estimation of tau-squared and Hartung-Knapp confidence intervals. DerSimonian-Laird is retained as a secondary estimator/check, and a `metafor::rma.uni()` REML/Hartung-Knapp cross-check is exported.
 
@@ -104,13 +106,19 @@ The generated `008_Protocol Audit/` directory contains the source-record pooling
 
 ## Publication figures
 
-The main combined figure is:
+The compact overview figure is:
 
 `004_Pooled Plot/Fig2_primary_outcomes_combined`
 
+The protocol-priority evidence package is stored in:
+
+`010_Protocol Outcomes/`
+
+It contains the source-level event/no-event 2 × 2 tables, continuous study data, the focused pooled-results table, an outcome-availability/pooling-decision inventory, and separate primary and secondary forest figures. The focused figures display the full pooled 95% CI as a filled diamond; study-level estimates remain squares.
+
 It combines protocol-primary postoperative endpoints with fitted multi-study estimates while keeping their clinical definitions and study-design strata separate. Different clinical outcomes are **not** statistically combined. Single-study endpoints are moved to individual-study evidence figures.
 
-Pooled domain forests retain separate endpoint facets and exact pooling strata. Diamonds appear only when a compatible random-effects model was fitted. Captions state which direction favours EUS-CDS or ERCP.
+Pooled domain forests retain separate endpoint facets and exact pooling strata. The focused forest figures draw the complete pooled 95% CI as a filled diamond rather than a small centre marker over a confidence-interval bar. Diamonds appear only when a compatible random-effects model was fitted. Captions state which direction favours EUS-CDS or ERCP.
 
 Single-study and otherwise unpooled estimates are consolidated into domain-level figures in the individual-study output rather than shown as one-outcome forests. Input-summary graphs show study design/year, maximum reported arm denominators by dataset, and extraction-record roles. The outcome-coverage figure summarises study-by-outcome availability. Denominators are not summed across overlapping cohorts.
 
