@@ -1094,7 +1094,7 @@ write_domain_composite_figures(
 # Dedicated, protocol-ordered evidence package. Clinical outcomes remain
 # separate panels; standardisation harmonises the data structure, not distinct
 # clinical constructs into one shared effect estimate.
-protocol_output_root = "003_Protocol Outcomes"
+protocol_output_root = "010_Protocol Outcomes"
 primary_outcome_names = c(
   "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
   "Major morbidity (Clavien-Dindo >= IIIa)",
