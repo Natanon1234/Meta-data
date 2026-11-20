@@ -663,33 +663,22 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
   ]
   if (!nrow(plot_data)) return(invisible(NULL))
 
-  # Put the pooled row at the bottom of every panel. Because the y variable is
-  # discrete, facetting can now drop unused study rows independently.
   plot_data$Endpoint_panel = factor(
     wrap_forest_strip(plot_data$Endpoint_panel, 52),
     levels = wrap_forest_strip(unique(study_plot$Endpoint_panel), 52)
   )
   plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
-
-  plot_data$Y_key = paste(plot_data$Endpoint_panel, plot_data$Study_label, sep = " ||| ")
-  panel_y_levels = lapply(split(plot_data, plot_data$Endpoint_panel), function(g) {
-    study_keys = unique(g$Y_key[g$Series == "Study"])
-    pooled_keys = unique(g$Y_key[g$Series == "Pooled"])
-    c(study_keys, pooled_keys)
-  })
-  y_levels = unique(unlist(panel_y_levels, use.names = FALSE))
-  plot_data$Y_key = factor(plot_data$Y_key, levels = y_levels)
-  if (anyNA(plot_data$Y_key)) {
-    stop("A primary pooled or study row has no matching endpoint-panel key.", call. = FALSE)
-  }
-  y_labels = setNames(plot_data$Study_label, plot_data$Y_key)
+  plot_data = add_forest_y_positions(plot_data, "Endpoint_panel")
+  y_breaks = plot_data$Y_position
+  y_labels = plot_data$Study_label
 
   study_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
   pooled_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
+  diamond_data = make_forest_ci_diamonds(plot_data)
 
   p = ggplot2::ggplot(
     plot_data,
-    ggplot2::aes(x = Estimate, y = Y_key, colour = Series, shape = Series)
+    ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series)
   ) +
     ggplot2::geom_vline(
       xintercept = 1,
@@ -709,17 +698,15 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
       size = 2.5,
       shape = 15
     ) +
-    ggplot2::geom_errorbar(
-      data = pooled_data,
-      ggplot2::aes(xmin = CI_low, xmax = CI_high),
-      width = 0.20,
-      orientation = "y",
-      linewidth = 1.0
+    ggplot2::geom_polygon(
+      data = diamond_data,
+      ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
+      inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.7
     ) +
     ggplot2::geom_point(
       data = pooled_data,
-      size = 3.5,
-      shape = 18
+      ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series),
+      size = 2.8, fill = col_pool
     ) +
     ggplot2::facet_wrap(
       ~Endpoint_panel,
@@ -727,10 +714,9 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
       scales = "free_y",
       strip.position = "top"
     ) +
-    ggplot2::scale_y_discrete(
-      labels = y_labels,
-      drop = TRUE,
-      expand = ggplot2::expansion(add = 0.35)
+    ggplot2::scale_y_continuous(
+      breaks = y_breaks, labels = y_labels,
+      expand = ggplot2::expansion(add = 0.45)
     ) +
     ggplot2::scale_x_log10(
       breaks = c(0.25, 0.5, 1, 2, 4, 8),
