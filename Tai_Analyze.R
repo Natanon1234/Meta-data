@@ -2105,6 +2105,8 @@ protocol_notes = c(
   "Roles POOL and SENS are kept in separate analysis lanes. SINGLE/DESC and INDIRECT evidence is retained and plotted without pooled estimates. NODATA is never recoded as zero.",
   "Models are stratified by study design, exact outcome, endpoint definition, protocol category, data type and, for mortality, follow-up window.",
   "Strict clinically significant POPF is the ISGPS/ISGPF grade B/C endpoint. A separate BROAD_POPF sensitivity combines all reported pancreatic fistula events in the comparative resected-PD cohorts; one included cohort has no grade stated. The broad estimate is a mixed-definition sensitivity, not a substitute for the grade B/C primary endpoint.",
+  "Study-level descriptive profiles combine the current maindata extraction with source-specific Claude and Gemini study inventory/modifier tables. Source-prefixed fields are retained independently to show differences rather than silently reconciling them.",
+  "Claude/Gemini descriptive arm sizes and current outcome-level arm denominators are not added together; matched, unmatched, intention-to-treat and as-treated cohorts may overlap.",
   "Explicit grade-B/C endpoint labels are accepted as grade-defined binary endpoints even if the source table does not separately tabulate B and C. Grade-unspecified pancreatic fistula is excluded from the strict grade B/C pool and included only in the separately labelled broad POPF sensitivity.",
   "Claude and Gemini legacy pooled-result tables are converted to one standardized reporting schema for comparison only. Their aggregate pooled estimates are never re-entered as observations; current models are recomputed only from independent source-level extraction records.",
   "Major morbidity is harmonised only as Clavien-Dindo grade III or higher when the extracted grades support that definition. Other definitions remain separate.",
@@ -2327,7 +2329,7 @@ integrated_study_descriptives$Descriptive_source_coverage = vapply(
   seq_len(nrow(integrated_study_descriptives)),
   function(i) {
     available = c(
-      if (is.finite(integrated_study_descriptives$Current_extraction_records[i])) "Current maindata",
+      if (!is.na(integrated_study_descriptives$Current_extraction_records[i]) && is.finite(integrated_study_descriptives$Current_extraction_records[i])) "Current maindata",
       if (!is.na(integrated_study_descriptives$Claude_contribution_status[i]) &&
           nzchar(integrated_study_descriptives$Claude_contribution_status[i])) "Claude",
       if (!is.na(integrated_study_descriptives$Gemini_study_design[i]) &&
