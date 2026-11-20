@@ -36,7 +36,7 @@ Separate lanes are retained for protocol sensitivity cohorts, no-derived-value s
 
 ## 9. Publication bias and small-study effects
 
-Funnel plots and formal asymmetry tests are not performed for pools with fewer than 10 independent studies. When eligible, the program records Egger, Harbord and Peters diagnostics as appropriate. Trim-and-fill is treated only as a conditional sensitivity diagnostic after a qualifying asymmetry signal, not as an automatic correction.
+Funnel plots are generated for fitted pooled strata with at least two independent studies so study-effect distributions can be inspected. For pools with fewer than 10 studies, each plot is explicitly labelled visual-only: its shape is not a reliable assessment of publication bias or small-study effects. Formal asymmetry tests (Egger, and Harbord/Peters where appropriate for binary outcomes) remain restricted to pools with at least 10 independent studies. Trim-and-fill is treated only as a conditional sensitivity diagnostic after a qualifying asymmetry signal, not as an automatic correction.
 
 ## 10. Interpretation hierarchy
 
