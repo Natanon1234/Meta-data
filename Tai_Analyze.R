@@ -935,7 +935,11 @@ for (ii in primary_groups) {
     )
   }
 }
-loo_df = if (length(leave_one_out)) do.call(rbind, leave_one_out) else data.frame()
+loo_df = if (length(leave_one_out)) {
+  do.call(rbind, leave_one_out)
+} else {
+  data.frame(Note = "Not applicable: no primary analysis group had at least three independent studies.")
+}
 save_tab(loo_df, "01_leave_one_out", "007_Additional")
 
 if (nrow(model_results_df)) {
