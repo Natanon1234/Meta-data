@@ -933,6 +933,47 @@ if (nrow(model_plan)) {
   save_tab(model_plan, "01_analysis_model_plan", "008_Protocol Audit")
 }
 
+# One-row-per-extraction-record pooling trace. This shows why each item is,
+# or is not, allowed into a primary, sensitivity, exploratory, indirect,
+# descriptive, or unpooled lane.
+pooling_record_audit = dat %>%
+  dplyr::mutate(
+    Pooling_lane = dplyr::case_when(
+      !Numeric_meta_eligible ~ "Not meta-analysis eligible",
+      !Protocol_meta_eligible ~ "Protocol-ineligible",
+      Role == "POOL" & Protocol_category == "Exploratory (not in amended list)" ~ "EXPLORATORY_POOL",
+      Role == "POOL" ~ "POOL",
+      Role == "SENS" & Protocol_category == "Exploratory (not in amended list)" ~ "EXPLORATORY_SENS",
+      Role == "SENS" ~ "SENS",
+      Role == "INDIRECT" ~ "INDIRECT — not the primary resected PD population",
+      Role %in% c("SINGLE", "DESC") ~ "Unpooled single-study/descriptive",
+      TRUE ~ paste0("Retained outside pooled models (role ", Role, ")")
+    ),
+    Pooling_reason = dplyr::case_when(
+      !Numeric_meta_eligible & nzchar(Meta_exclusion_reason) ~ Meta_exclusion_reason,
+      !Numeric_meta_eligible ~ "No valid numeric event, continuous-summary, or HR input.",
+      !Protocol_meta_eligible ~ Meta_exclusion_reason,
+      Role == "POOL" ~ paste(
+        "Primary protocol candidate. Pooled only with at least one other independent study",
+        "having the same outcome, definition, protocol category, and study design."
+      ),
+      Role == "SENS" ~ "Sensitivity cohort retained in a separate model lane; never added to the primary POOL denominator.",
+      Role == "INDIRECT" ~ "Indirect/full randomized-cohort evidence is kept separate from the resected pancreatoduodenectomy population.",
+      Role == "SINGLE" ~ "Single-study estimate retained; not treated as a multi-study pooled estimate.",
+      Role == "DESC" ~ "Descriptive evidence retained without adding it to a pooled estimate.",
+      TRUE ~ "Not assigned to a pooled analysis lane."
+    )
+  ) %>%
+  dplyr::select(
+    ES_number, Study, Study_year, Study_design, Outcome_source, Outcome,
+    Definition_label, Definition_signature, Protocol_category, Domain,
+    Data_type, Analysis_measure, Dataset, Dataset_class, Statistic, Role,
+    Numeric_meta_eligible, Protocol_meta_eligible, Meta_exclusion_reason,
+    Pooling_lane, Pooling_reason, Exp_value, Exp_n, Ctrl_value, Ctrl_n,
+    Derived, Comparability_caution, Source_URL, Source_location
+  )
+save_tab(pooling_record_audit, "02_source_record_pooling_audit", "008_Protocol Audit")
+
 run_lane("POOL", pool_data)
 run_lane("SENS", sens_data)
 run_lane("EXPLORATORY_POOL", exploratory_pool_data)
@@ -1144,6 +1185,27 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
       plot_data$Study_label = factor(
         plot_data$Study_label, levels = rev(unique(plot_data$Study_label))
       )
+      plot_data$Y_position = as.numeric(plot_data$Study_label)
+      study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
+      pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
+      pooled_diamonds = if (nrow(pooled_plot_data)) {
+        do.call(rbind, lapply(seq_len(nrow(pooled_plot_data)), function(j) {
+          z = pooled_plot_data[j, , drop = FALSE]
+          data.frame(
+            Outcome_section = z$Outcome_section,
+            Diamond_group = paste0("pooled_", j),
+            Diamond_x = c(z$CI_low, z$Estimate, z$CI_high, z$Estimate),
+            Diamond_y = c(z$Y_position, z$Y_position + 0.30,
+                          z$Y_position, z$Y_position - 0.30),
+            stringsAsFactors = FALSE
+          )
+        }))
+      } else {
+        data.frame(
+          Outcome_section = factor(character(), levels = levels(plot_data$Outcome_section)),
+          Diamond_group = character(), Diamond_x = numeric(), Diamond_y = numeric()
+        )
+      }
       null_value = if (measure %in% c("RR", "HR")) 1 else 0
       x_label = if (measure == "RR") {
         "Risk ratio (EUS-CDS versus ERCP; log scale)"
@@ -1158,33 +1220,45 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
         paste(
           "Reference line = 1. For adverse events, RR < 1 favours EUS-CDS;",
           "for success outcomes, RR > 1 favours EUS-CDS.",
-          "Each outcome is a separate section; study design, definition and dataset are retained in row labels."
+          "Filled diamonds show pooled estimates and their 95% CI; squares show individual studies."
         )
       } else if (measure == "HR") {
         paste(
           "Reference line = 1; HR < 1 favours EUS-CDS.",
-          "Each outcome is a separate section; study design and definition remain distinct."
+          "Filled diamonds show pooled estimates and their 95% CI; squares show individual studies."
         )
       } else {
         paste(
           "Reference line = 0. Each outcome is a separate section with its own x-axis scale;",
-          "continuous outcomes with different units are not placed on a common scale."
+          "continuous outcomes with different units are not placed on a common scale.",
+          "Filled diamonds show pooled estimates and their 95% CI; squares show individual studies."
         )
       }
 
       scale_mode = if (measure %in% c("RR", "HR")) "free_y" else "free"
       p = ggplot2::ggplot(
         plot_data,
-        ggplot2::aes(x = Estimate, y = Study_label, colour = Series, shape = Series)
+        ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series)
       ) +
         ggplot2::geom_vline(
           xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4
         ) +
         ggplot2::geom_errorbar(
+          data = study_plot_data,
           ggplot2::aes(xmin = CI_low, xmax = CI_high),
           width = 0.18, orientation = "y", linewidth = 0.5
         ) +
+        ggplot2::geom_polygon(
+          data = pooled_diamonds,
+          ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
+          inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.3
+        ) +
         ggplot2::geom_point(size = 2.2) +
+        ggplot2::scale_y_continuous(
+          breaks = seq_along(levels(plot_data$Study_label)),
+          labels = levels(plot_data$Study_label),
+          expand = ggplot2::expansion(add = 0.45)
+        ) +
         ggplot2::scale_colour_manual(
           values = c("Study" = col_eus, "Pooled" = col_pool), drop = FALSE
         ) +
@@ -1875,6 +1949,50 @@ legacy_readme = c(
 )
 writeLines(legacy_readme, file.path(legacy_archive_root, "README.txt"), useBytes = TRUE)
 
+# Import every Claude/Gemini CSV table into the main workbook on separate,
+# source-prefixed sheets. Original folders (including the legacy workbooks,
+# all PNG/PDF figures, CSVs and R scripts) remain archived verbatim as well.
+legacy_csv_paths = c(
+  list.files(file.path(legacy_archive_root, "Claude", "tables"),
+             pattern = "\\.csv$", full.names = TRUE, ignore.case = TRUE),
+  list.files(file.path(legacy_archive_root, "Gemini", "01_tables"),
+             pattern = "\\.csv$", full.names = TRUE, ignore.case = TRUE)
+)
+if (!length(legacy_csv_paths)) stop("No Claude/Gemini legacy CSV tables were found to import.")
+LEGACY_TABLES = list()
+legacy_sheet_names = character(length(legacy_csv_paths))
+used_legacy_sheets = names(TABLES)
+for (i in seq_along(legacy_csv_paths)) {
+  source_name = if (grepl(
+    file.path(legacy_archive_root, "Claude"), legacy_csv_paths[i], fixed = TRUE
+  )) "Claude" else "Gemini"
+  stem = safe_name(sub("\\.csv$", "", basename(legacy_csv_paths[i]), ignore.case = TRUE))
+  base_name = paste(source_name, stem, sep = "_")
+  candidate = substr(base_name, 1, 31)
+  suffix_n = 2L
+  while (candidate %in% used_legacy_sheets) {
+    suffix = paste0("_", suffix_n)
+    candidate = paste0(substr(base_name, 1, 31 - nchar(suffix)), suffix)
+    suffix_n = suffix_n + 1L
+  }
+  legacy_sheet_names[i] = candidate
+  used_legacy_sheets = c(used_legacy_sheets, candidate)
+  LEGACY_TABLES[[candidate]] = utils::read.csv(
+    legacy_csv_paths[i], stringsAsFactors = FALSE, check.names = FALSE,
+    fileEncoding = "UTF-8"
+  )
+}
+legacy_table_sheet_map = data.frame(
+  Source_analysis = ifelse(
+    grepl(file.path(legacy_archive_root, "Claude"), legacy_csv_paths, fixed = TRUE),
+    "Claude", "Gemini"
+  ),
+  Archived_CSV = substring(legacy_csv_paths, nchar(output_path) + 2L),
+  Workbook_sheet = legacy_sheet_names,
+  stringsAsFactors = FALSE
+)
+save_tab(legacy_table_sheet_map, "02_legacy_table_sheet_map", "009_Previous AI Analyses")
+
 
 run_summary = data.frame(
   Metric = c(
@@ -1882,14 +2000,14 @@ run_summary = data.frame(
     "Valid binary rows", "Valid continuous rows", "Valid time-to-event rows",
     "POOL protocol-eligible rows", "SENS protocol-eligible rows",
     "Primary pooled models", "Exploratory pooled models", "Metafor cross-checks",
-    "Figure files (individual + composite)", "Domain composite figure files", "Claude/Gemini legacy files archived", "Excluded mortality rows"
+    "Figure files (individual + composite)", "Domain composite figure files", "Claude/Gemini legacy files archived", "Claude/Gemini CSV tables imported", "Excluded mortality rows"
   ),
   Value = c(
     nrow(dat), dplyr::n_distinct(dat$Study), dplyr::n_distinct(dat$Outcome),
     sum(dat$Binary_informative), sum(dat$Continuous_valid), sum(dat$HR_valid),
     nrow(pool_data), nrow(sens_data), nrow(primary_summary),
     sum(model_results_df$Analysis_set == "EXPLORATORY_POOL"), nrow(crosscheck_df),
-    length(plot_index), domain_plot_count, sum(legacy_inventory$Files_archived_including_script), sum(mortality_rows & !dat$Mortality_window_eligible)
+    length(plot_index), domain_plot_count, sum(legacy_inventory$Files_archived_including_script), length(legacy_csv_paths), sum(mortality_rows & !dat$Mortality_window_eligible)
   ),
   stringsAsFactors = FALSE
 )
@@ -1907,6 +2025,15 @@ for (nm in names(TABLES)) {
   openxlsx::writeData(wb, nm, TABLES[[nm]], headerStyle = header_style)
   if (ncol(TABLES[[nm]]) > 0) {
     openxlsx::setColWidths(wb, nm, cols = seq_len(ncol(TABLES[[nm]])), widths = "auto")
+  }
+  openxlsx::freezePane(wb, nm, firstRow = TRUE)
+}
+for (nm in names(LEGACY_TABLES)) {
+  legacy_data = LEGACY_TABLES[[nm]]
+  openxlsx::addWorksheet(wb, nm)
+  openxlsx::writeData(wb, nm, legacy_data, headerStyle = header_style)
+  if (ncol(legacy_data) > 0) {
+    openxlsx::setColWidths(wb, nm, cols = seq_len(ncol(legacy_data)), widths = "auto")
   }
   openxlsx::freezePane(wb, nm, firstRow = TRUE)
 }
