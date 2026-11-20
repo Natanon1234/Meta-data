@@ -172,8 +172,8 @@ dat$Study_design = ifelse(
          "Other / unclear design")
 )
 dat$Dataset_class = ifelse(
-  grepl("PSM|matched", dat$Dataset, ignore.case = TRUE), "Propensity-score matched",
-  ifelse(grepl("unmatched", dat$Dataset, ignore.case = TRUE), "Unmatched",
+  grepl("unmatched", dat$Dataset, ignore.case = TRUE), "Unmatched",
+  ifelse(grepl("PSM|matched", dat$Dataset, ignore.case = TRUE), "Propensity-score matched",
          ifelse(grepl("per attempt", dat$Dataset, ignore.case = TRUE), "Per attempt",
                 ifelse(grepl("ITT|first-intent|randomized", dat$Dataset, ignore.case = TRUE), "Intention-to-treat",
                        ifelse(grepl("as-treated|per protocol", dat$Dataset, ignore.case = TRUE), "As-treated",
