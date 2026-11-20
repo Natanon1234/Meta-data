@@ -418,6 +418,9 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
             stringsAsFactors = FALSE
           )
         }
+        if (!length(pooled_parts)) {
+          stop("Eligible pooled rows produced no pooled diamonds for ", domain, " (", lane, ").", call. = FALSE)
+        }
       }
       study_plot$Study_label = disambiguate_panel_study_labels(
         study_plot$Outcome_section, study_plot$Study_label, study_plot$Series
@@ -614,6 +617,9 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
     )
   }
 
+  if (!length(pooled_parts)) {
+    stop("Primary endpoints have study rows but no matched pooled summary estimates.", call. = FALSE)
+  }
   study_plot$Study_label = disambiguate_panel_study_labels(
     study_plot$Endpoint_panel, study_plot$Study_label, study_plot$Series
   )
@@ -635,8 +641,6 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
 
   # Put the pooled row at the bottom of every panel. Because the y variable is
   # discrete, facetting can now drop unused study rows independently.
-  study_levels = unique(study_plot$Study_label)
-  pooled_levels = unique(pooled_parts[[1]]$Study_label)
   plot_data$Endpoint_panel = factor(
     wrap_forest_strip(plot_data$Endpoint_panel, 52),
     levels = wrap_forest_strip(unique(study_plot$Endpoint_panel), 52)
