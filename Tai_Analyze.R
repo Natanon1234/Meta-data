@@ -1,6 +1,35 @@
 # =============================================================================
+# EUS-CDS versus ERCP — PANCREATIC SURGERY META-ANALYSIS
+# =============================================================================
+#
+# INTENT
+#   Reproducibly analyse comparative outcomes using the extracted, study-level
+#   source records. Keep clinical definitions, cohorts and protocol lanes
+#   visible so the pooled estimates remain auditable.
+#
+# EXECUTION MAP
+#   1. Configuration, dependencies and project paths
+#   2. Read/validate maindata.csv; parse source values and preserve provenance
+#   3. Harmonise endpoint names and definitions (without inventing equivalence)
+#   4. Derive study effects and assign independent-analysis lanes
+#   5. Fit random-effects models and record every pooling decision
+#   6. Generate outcome-specific and domain-level forest plots
+#   7. Build descriptive, protocol, sensitivity and audit tables
+#   8. Preserve and standardise prior Claude/Gemini analyses
+#   9. Export CSVs, workbook, figures and runtime provenance
+#
+# INFERENCE RULES
+#   - A study contributes once to a given endpoint/cohort definition.
+#   - Exact definitions and population/design strata are pooled together.
+#   - Broader exploratory pools are labelled separately from protocol-primary
+#     estimates; they never replace the strict endpoint definition.
+#   - Legacy pooled estimates are comparisons only, never source observations.
+#   - Missing, unreported and zero values are never interchangeable.
+#
+# =============================================================================
 
-# ---- Setup and Imports ------------------------------------------------------
+# ---- 01 | Dependencies and runtime setup -----------------------------------
+# ---- Setup and Imports ------------------------------------------------------ ------------------------------------------------------
 options(stringsAsFactors = FALSE, scipen = 999, width = 120)
 # Runtime validation is executed by .github/workflows/run-analysis.yml on pushes to main.
 set.seed(20261120)
@@ -22,7 +51,7 @@ if (!all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
 }
 suppressPackageStartupMessages(invisible(lapply(packages, library, character.only = TRUE)))
 
-# ---- Run Variables ----------------------------------------------------------
+# ---- 02 | Analysis configuration ------------------------------------------
 in_file = "maindata.csv"
 analyze_version = "V1.3.0"
 out_dir = paste0("analyze_NK ", analyze_version)
@@ -30,12 +59,12 @@ min_arm_n = 5L
 arm_experimental = "EUS-CDS"
 arm_control = "ERCP"
 
-# ---- Configuration ----------------------------------------------------------
+# ---- 03 | Plot and report configuration ----------------------------------
 col_eus = "#1F4E79"
 col_pool = "#B2182B"
 col_grey = "grey45"
 
-# ---- Setup WD and output ----------------------------------------------------
+# ---- 04 | Project paths and output helpers --------------------------------
 find_input = function(file) {
   candidates = file.path(getwd(), file)
   script_arg = grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)
@@ -98,7 +127,7 @@ fmt_ci = function(est, lo, hi, digits = 2) {
 }
 section = function(x) cat("\n", strrep("=", 74), "\n", x, "\n", strrep("=", 74), "\n", sep = "")
 
-# ---- Data Setup -------------------------------------------------------------
+# ---- 05 | Input contract and source-data ingestion ------------------------
 section("STEP 1  Read and validate the extraction file")
 
 expected_columns = c(
@@ -224,7 +253,7 @@ dat$Outcome_source = dat$Outcome
 dat$Outcome_clean = clean_text(dat$Outcome_source)
 dat$Outcome = dat$Outcome_clean
 
-# ---- Outcome Definitions ----------------------------------------------------
+# ---- 06 | Clinical endpoint ontology and harmonisation --------------------
 outcome_key = tolower(dat$Outcome)
 dat$Outcome[outcome_key %in% c(
   "postoperative pancreatic fistula, grade b/c", "cr-popf grade b/c"
@@ -330,7 +359,7 @@ dat$Protocol_primary_outcome = dat$Outcome %in% c(
   "Postoperative mortality"
 )
 
-# ---- Eligibility and data quality -------------------------------------------
+# ---- 07 | Eligibility flags and data-quality decisions --------------------
 dat$Role = toupper(trimws(dat$Role))
 dat$Data_type = tolower(trimws(dat$Data_type))
 dat$Analysis_measure = ifelse(dat$Data_type == "binary", "RR",
@@ -502,7 +531,7 @@ outcome_harmonization_audit = dat %>%
   dplyr::arrange(Outcome, Protocol_category, Study_design, Outcome_definition_scope)
 save_tab(outcome_harmonization_audit, "07_outcome_harmonization_crosswalk", "002_Study Level Output")
 
-# ---- Input audit outputs -----------------------------------------------------
+# ---- 08 | Input and provenance audit tables --------------------------------
 column_dictionary = data.frame(
   Column = expected_columns,
   Storage_type = vapply(expected_columns, function(nm) class(dat[[nm]])[1], character(1)),
@@ -708,7 +737,7 @@ if (nrow(source_rr)) {
   )], "10_source_rr_crosscheck", "008_Protocol Audit")
 }
 
-# ---- Effect Sizes ------------------------------------------------------------
+# ---- 09 | Study-level effect-size calculation -----------------------------
 section("STEP 2  Calculate study-level effects")
 
 effect_rows = dat[
@@ -778,7 +807,7 @@ effect_rows$CI95_high_calc[hr_effect] = effect_rows$HR_upper[hr_effect]
 effect_rows$Estimate[hr_effect] = effect_rows$Exp_value_num[hr_effect]
 save_tab(effect_rows, "01_individual_effect_sizes", "002_Study Level Output")
 
-# ---- Analysis Groups ---------------------------------------------------------
+# ---- 10 | Random-effects model engine and analysis groups ------------------
 analysis_key = function(x) paste(
   x$Outcome, x$Definition_signature, x$Study_design,
   sep = " || "
@@ -974,7 +1003,7 @@ run_lane = function(lane, lane_data) {
   invisible(NULL)
 }
 
-# ---- Run protocol and sensitivity lanes -------------------------------------
+# ---- 11 | Protocol, sensitivity and broadened endpoint lanes ---------------
 protocol_candidates = effect_rows[
   effect_rows$Protocol_meta_eligible &
     effect_rows$Role %in% c("POOL", "SENS"),
@@ -992,6 +1021,40 @@ pool_data = protocol_rows[protocol_rows$Role == "POOL", , drop = FALSE]
 sens_data = protocol_rows[protocol_rows$Role == "SENS", , drop = FALSE]
 exploratory_pool_data = exploratory_rows[exploratory_rows$Role == "POOL", , drop = FALSE]
 exploratory_sens_data = exploratory_rows[exploratory_rows$Role == "SENS", , drop = FALSE]
+
+# Broad POPF sensitivity: any reported postoperative pancreatic fistula event
+# from a comparative resected-PD cohort. Two studies explicitly define grade
+# B/C; Janet 2023 cites ISGPS but does not state the grade in the extraction.
+# The mixed definition is disclosed in the label and must not be described as
+# the strict clinically significant (grade B/C) endpoint.
+broad_popf_data = effect_rows[
+  grepl("pancreatic fistula|cr[- ]?popf", tolower(paste(effect_rows$Outcome_source,
+      effect_rows$Outcome)), perl = TRUE) &
+    effect_rows$Role == "POOL" &
+    effect_rows$Protocol_category == "Main" &
+    effect_rows$Analysis_measure == "RR" &
+    effect_rows$Study_design == "Comparative observational cohort",
+  , drop = FALSE
+]
+if (nrow(broad_popf_data)) {
+  broad_popf_data$Outcome = "Reported POPF (mixed grading certainty)"
+  broad_popf_data$Definition_label =
+    "Mixed grading: grade B/C confirmed in two cohorts; grade unspecified in one"
+  broad_popf_data$Protocol_category = "Broad POPF sensitivity"
+  broad_popf_data$Definition_signature = paste(
+    "binary", "Mixed grading certainty; B/C confirmed or grade unspecified",
+    "Broad POPF sensitivity", "not applicable", sep = " || "
+  )
+  broad_popf_data$Pool_compatibility_key = paste(
+    broad_popf_data$Outcome, broad_popf_data$Definition_signature,
+    broad_popf_data$Study_design, sep = " || "
+  )
+}
+if (nrow(broad_popf_data) &&
+    dplyr::n_distinct(broad_popf_data$Study) != nrow(broad_popf_data)) {
+  stop("Broad POPF sensitivity contains more than one record per study.", call. = FALSE)
+}
+
 no_derived_data = pool_data[!pool_data$Derived_flag, , drop = FALSE]
 strict_data = pool_data[
   !pool_data$Derived_flag & !pool_data$Comparability_caution,
@@ -1004,6 +1067,7 @@ model_plan_parts = list(
   make_model_plan(sens_data, "SENS"),
   make_model_plan(exploratory_pool_data, "EXPLORATORY_POOL"),
   make_model_plan(exploratory_sens_data, "EXPLORATORY_SENS"),
+  make_model_plan(broad_popf_data, "BROAD_POPF"),
   make_model_plan(no_derived_data, "POOL_NO_DERIVED"),
   make_model_plan(strict_data, "POOL_STRICT"),
   make_model_plan(no_median_data, "POOL_NO_MEDIAN_CONVERSION")
@@ -1053,6 +1117,12 @@ pooling_record_audit = dat %>%
     Data_type, Analysis_measure, Dataset, Dataset_class, Statistic, Role,
     Numeric_meta_eligible, Protocol_meta_eligible, Meta_exclusion_reason,
     Outcome_harmonization_rule, Outcome_definition_scope, Pool_compatibility_key,
+    Broad_POPF_sensitivity_candidate = ES_number %in% broad_popf_data$ES_number,
+    Broad_POPF_sensitivity_definition = ifelse(
+      ES_number %in% broad_popf_data$ES_number,
+      "Reported POPF; mixed grading certainty (not strict B/C)",
+      ""
+    ),
     Pooling_lane, Pooling_reason, Exp_value, Exp_n, Ctrl_value, Ctrl_n,
     Derived, Comparability_caution, Source_URL, Source_location
   )
@@ -1069,6 +1139,9 @@ if (nrow(major_pool_inputs) &&
     any(major_pool_inputs$Definition_label != "Clavien-Dindo grade III or higher")) {
   stop("An unconfirmed Clavien-Dindo definition has entered the major morbidity primary pool.", call. = FALSE)
 }
+if (nrow(broad_popf_data) && dplyr::n_distinct(broad_popf_data$Study) < 2L) {
+  stop("Broad POPF sensitivity requires at least two independent studies.", call. = FALSE)
+}
 mortality_pool_inputs = pool_data[pool_data$Outcome == "Postoperative mortality", , drop = FALSE]
 if (nrow(mortality_pool_inputs) &&
     any(!mortality_pool_inputs$Mortality_window %in% c("30-day", "90-day"))) {
@@ -1079,11 +1152,12 @@ run_lane("POOL", pool_data)
 run_lane("SENS", sens_data)
 run_lane("EXPLORATORY_POOL", exploratory_pool_data)
 run_lane("EXPLORATORY_SENS", exploratory_sens_data)
+run_lane("BROAD_POPF", broad_popf_data)
 run_lane("POOL_NO_DERIVED", no_derived_data)
 run_lane("POOL_STRICT", strict_data)
 run_lane("POOL_NO_MEDIAN_CONVERSION", no_median_data)
 
-# ---- Study-level and outcome figures ----------------------------------------
+# ---- 12 | Forest-plot generation ------------------------------------------
 section("STEP 4  Create outcome-specific figures")
 
 write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
@@ -1246,7 +1320,7 @@ classify_composite_domain = function(outcome) {
     return("Intraoperative")
   }
   if (grepl(
-    "postoperative|post-operative|pancreatic fistula|cr-popf|major morbidity|mortality|bile leak|biliary leak|biliary fistula|chyle leak|chylous ascites|delayed gastric emptying|haemorrhage|hemorrhage|infection|collection|reoperation|revision surgery|r0 resection|surgical site|complication|pneumonia|readmission|icu admission|length of hospital stay|post-pancreatectomy",
+    "postoperative|post-operative|pancreatic fistula|cr-popf|reported popf|major morbidity|mortality|bile leak|biliary leak|biliary fistula|chyle leak|chylous ascites|delayed gastric emptying|haemorrhage|hemorrhage|infection|collection|reoperation|revision surgery|r0 resection|surgical site|complication|pneumonia|readmission|icu admission|length of hospital stay|post-pancreatectomy",
     z, perl = TRUE
   )) return("Postoperative")
   "Other / unclassified"
@@ -1456,9 +1530,15 @@ exploratory_pool_plot_rows = exploratory_pool_data
 exploratory_sens_plot_rows = exploratory_sens_data
 unpooled_plot_rows = effect_rows[effect_rows$Role %in% c("SINGLE", "DESC", "INDIRECT"), , drop = FALSE]
 primary_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "POOL", , drop = FALSE] else data.frame()
+broad_popf_summary = if (nrow(model_results_df)) {
+  model_results_df[model_results_df$Analysis_set == "BROAD_POPF", , drop = FALSE]
+} else data.frame()
 sens_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "SENS", , drop = FALSE] else data.frame()
 exploratory_pool_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "EXPLORATORY_POOL", , drop = FALSE] else data.frame()
 exploratory_sens_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "EXPLORATORY_SENS", , drop = FALSE] else data.frame()
+broad_popf_summary = if (nrow(model_results_df)) {
+  model_results_df[model_results_df$Analysis_set == "BROAD_POPF", , drop = FALSE]
+} else data.frame()
 
 popf_primary = primary_summary[
   primary_summary$Outcome == "CR-POPF (ISGPS grade B/C)" &
@@ -1506,13 +1586,15 @@ write_outcome_figures("SENS", sens_plot_rows, sens_summary, "007_Additional")
 write_outcome_figures("EXPLORATORY_POOL", exploratory_pool_plot_rows, exploratory_pool_summary, "007_Additional")
 write_outcome_figures("EXPLORATORY_SENS", exploratory_sens_plot_rows, exploratory_sens_summary, "007_Additional")
 write_outcome_figures("SINGLE_DESC_INDIRECT", unpooled_plot_rows, data.frame(), "002_Study Level Output")
+write_outcome_figures("BROAD_POPF", broad_popf_data, broad_popf_summary, "004_Pooled Plot")
+write_domain_composite_figures("BROAD_POPF", broad_popf_data, broad_popf_summary)
 write_domain_composite_figures("POOL", pool_plot_rows, primary_summary)
 write_domain_composite_figures("SENS", sens_plot_rows, sens_summary)
 write_domain_composite_figures("EXPLORATORY_POOL", exploratory_pool_plot_rows, exploratory_pool_summary)
 write_domain_composite_figures("EXPLORATORY_SENS", exploratory_sens_plot_rows, exploratory_sens_summary)
 write_domain_composite_figures("SINGLE_DESC_INDIRECT", unpooled_plot_rows, data.frame())
 
-# ---- Data coverage figure ----------------------------------------------------
+# ---- 13 | Data coverage visualisation -------------------------------------
 role_levels = c("POOL", "SENS", "SINGLE", "DESC", "INDIRECT", "NODATA")
 coverage = dat %>%
   dplyr::mutate(Role_rank = match(Role, role_levels)) %>%
@@ -1547,7 +1629,7 @@ p_coverage = ggplot2::ggplot(coverage, ggplot2::aes(x = Study, y = Outcome_panel
 save_plot(p_coverage, "Fig1_outcome_coverage", "003_Forrest Plot", 10,
           max(7, 0.30 * nlevels(coverage$Outcome_panel) + 2))
 
-# ---- Additional analyses ----------------------------------------------------
+# ---- 14 | Additional statistical analyses ---------------------------------
 section("STEP 5  Sensitivity and robustness")
 
 leave_one_out = list()
@@ -1580,6 +1662,13 @@ loo_df = if (length(leave_one_out)) {
 save_tab(loo_df, "01_leave_one_out", "007_Additional")
 
 if (nrow(model_results_df)) {
+  popf_scope_comparison = dplyr::bind_rows(
+    primary_summary[primary_summary$Outcome == "CR-POPF (ISGPS grade B/C)", , drop = FALSE],
+    broad_popf_summary
+  )
+  if (nrow(popf_scope_comparison)) {
+    save_tab(popf_scope_comparison, "16_popf_strict_vs_broad_sensitivity", "006_Summary")
+  }
   harmonized_current_results = model_results_df %>%
     dplyr::arrange(Analysis_set, Protocol_category, Outcome, Effect_measure, Study_design)
   save_tab(harmonized_current_results, "15_harmonized_outcome_results_all_lanes", "006_Summary")
@@ -1682,7 +1771,7 @@ publication_bias = if (length(publication_bias_rows)) do.call(rbind, publication
 save_tab(publication_bias, "10_publication_bias_eligibility", "005_Publication Bias")
 
 
-# ---- Protocol completion templates and narrative evidence -------------------
+# ---- 15 | Protocol completion and narrative synthesis ---------------------
 section("STEP 6  Protocol audit, narrative evidence and reviewer templates")
 
 narrative_rows = which(dat$Role %in% c("POOL", "SENS", "SINGLE", "DESC", "INDIRECT"))
@@ -1965,7 +2054,7 @@ sensitivity_feasibility = data.frame(
 )
 save_tab(sensitivity_feasibility, "09_sensitivity_analysis_feasibility", "008_Protocol Audit")
 
-# ---- Export ------------------------------------------------------------------
+# ---- 16 | Reporting, historical-source integration and export --------------
 section("STEP 7  Export and run summary")
 
 if (length(exclusion_log)) {
@@ -2015,7 +2104,8 @@ protocol_notes = c(
   paste0("Minimum arm size: ", min_arm_n, " participants in each arm."),
   "Roles POOL and SENS are kept in separate analysis lanes. SINGLE/DESC and INDIRECT evidence is retained and plotted without pooled estimates. NODATA is never recoded as zero.",
   "Models are stratified by study design, exact outcome, endpoint definition, protocol category, data type and, for mortality, follow-up window.",
-  "Explicit aliases are mapped to common endpoint labels, then pooled only within matching outcome definition, grading threshold, study design, protocol category, measure and population lane. CR-POPF includes only explicit ISGPS/ISGPF grade B/C; grade-unspecified pancreatic fistula remains a separate outcome. Explicit grade-B/C labels are accepted as grade-defined binary endpoints even if the source table does not separately tabulate B and C.",
+  "Strict clinically significant POPF is the ISGPS/ISGPF grade B/C endpoint. A separate BROAD_POPF sensitivity combines all reported pancreatic fistula events in the comparative resected-PD cohorts; one included cohort has no grade stated. The broad estimate is a mixed-definition sensitivity, not a substitute for the grade B/C primary endpoint.",
+  "Explicit grade-B/C endpoint labels are accepted as grade-defined binary endpoints even if the source table does not separately tabulate B and C. Grade-unspecified pancreatic fistula is excluded from the strict grade B/C pool and included only in the separately labelled broad POPF sensitivity.",
   "Claude and Gemini legacy pooled-result tables are converted to one standardized reporting schema for comparison only. Their aggregate pooled estimates are never re-entered as observations; current models are recomputed only from independent source-level extraction records.",
   "Major morbidity is harmonised only as Clavien-Dindo grade III or higher when the extracted grades support that definition. Other definitions remain separate.",
   "Mortality is eligible for protocol synthesis only when the extraction identifies a 30-day or 90-day window. In-hospital-only and unclear-window mortality remain descriptive and are not pooled with 30-/90-day mortality.",
@@ -2426,14 +2516,15 @@ run_summary = data.frame(
     "Input rows", "Studies", "Outcome labels after conservative harmonisation",
     "Valid binary rows", "Valid continuous rows", "Valid time-to-event rows",
     "POOL protocol-eligible rows", "SENS protocol-eligible rows",
-    "Primary pooled models", "Exploratory pooled models", "Metafor cross-checks",
+    "Primary pooled models", "Exploratory pooled models", "Broad reported POPF sensitivity models", "Metafor cross-checks",
     "Figure files (individual + composite)", "Domain composite figure files", "Claude/Gemini legacy files archived", "Claude/Gemini CSV tables imported", "Standardized current and legacy effect rows", "Excluded mortality rows"
   ),
   Value = c(
     nrow(dat), dplyr::n_distinct(dat$Study), dplyr::n_distinct(dat$Outcome),
     sum(dat$Binary_informative), sum(dat$Continuous_valid), sum(dat$HR_valid),
     nrow(pool_data), nrow(sens_data), nrow(primary_summary),
-    sum(model_results_df$Analysis_set == "EXPLORATORY_POOL"), nrow(crosscheck_df),
+    sum(model_results_df$Analysis_set == "EXPLORATORY_POOL"),
+    sum(model_results_df$Analysis_set == "BROAD_POPF"), nrow(crosscheck_df),
     length(plot_index), domain_plot_count, sum(legacy_inventory$Files_archived_including_script), length(legacy_csv_paths), nrow(current_legacy_comparison), sum(mortality_rows & !dat$Mortality_window_eligible)
   ),
   stringsAsFactors = FALSE
