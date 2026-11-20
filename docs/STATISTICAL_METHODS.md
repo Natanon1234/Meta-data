@@ -6,7 +6,9 @@ The analysis is organized around the protocol-defined comparison rather than aro
 
 ## 2. Endpoint harmonization
 
-The primary postoperative endpoints are clinically significant postoperative pancreatic fistula (CR-POPF), ISGPS/ISGPF grade B/C; major morbidity, Clavien-Dindo grade III or higher; and postoperative mortality. For mortality, 30-day and 90-day windows are separate strata. Grade-uncertain POPF and unconfirmed morbidity thresholds remain outside strict primary pools. A separately labelled broad POPF sensitivity analysis may retain grade-uncertain evidence when supported by the extraction.
+The primary postoperative endpoints are clinically significant postoperative pancreatic fistula (CR-POPF), confirmed ISGPS/ISGPF grade B/C; major morbidity, confirmed Clavien-Dindo grade III or higher; and postoperative mortality. Primary mortality retains 30-day and 90-day windows as separate strata; in-hospital and unspecified windows are not inserted into that protocol-compatible pool. Grade-uncertain POPF and unconfirmed morbidity thresholds remain outside strict primary pools. A separately labelled broad POPF sensitivity may retain grade-uncertain evidence.
+
+A separate all-reported postoperative mortality sensitivity includes the extractable in-hospital, unspecified and 90-day records. Because follow-up windows differ, it is interpreted only as a mixed-follow-up sensitivity, not as a 30-day or 90-day mortality estimate.
 
 ## 3. Effect measures
 
@@ -14,7 +16,7 @@ Binary outcomes use risk ratios (RR), expressed as EUS-CDS relative to ERCP. Con
 
 ## 4. Study-level calculations
 
-Binary effects are calculated from extracted event counts and denominators. A continuity correction of 0.5 is applied only where required for zero cells. Double-zero and double-all-event comparisons are not treated as informative pooled binary comparisons. Continuous effects use extracted means/SDs or explicitly flagged Wan et al. conversions for median/IQR or median/range summaries.
+Binary effects are calculated from extracted event counts and denominators. The focused protocol output exports event and no-event cells for each arm in a 2 × 2 format, making the risk-ratio estimand explicit. A continuity correction of 0.5 is applied only where required for zero cells. Double-zero and double-all-event comparisons are not treated as informative pooled binary comparisons. Continuous effects use extracted means/SDs or explicitly flagged Wan et al. conversions for median/IQR or median/range summaries.
 
 ## 5. Primary meta-analysis
 
@@ -32,7 +34,7 @@ The output reports tau-squared, I², Cochran's Q and its p-value. These statisti
 
 ## 8. Sensitivity analyses
 
-Separate lanes are retained for protocol sensitivity cohorts, no-derived-value sensitivity, strict sensitivity excluding comparability cautions, no-median-conversion sensitivity, broadened POPF sensitivity, exploratory outcomes outside the amended protocol, and indirect evidence. Leave-one-out analysis is generated for primary groups with at least three independent studies.
+Separate lanes are retained for protocol sensitivity cohorts, no-derived-value sensitivity, strict sensitivity excluding comparability cautions, no-median-conversion sensitivity, broadened POPF sensitivity, all-reported mixed-follow-up mortality sensitivity, focused secondary-outcome harmonisation, exploratory outcomes outside the amended protocol, and indirect evidence. Leave-one-out analysis is generated for primary groups with at least three independent studies.
 
 ## 9. Publication bias and small-study effects
 
@@ -46,6 +48,10 @@ Interpret results in this order: protocol-defined endpoint and population; numbe
 
 The repository contains structured risk-of-bias and GRADE templates. These are not inferred from the extraction table when required domain-level information is absent. An incomplete assessment remains an explicit manuscript task rather than being silently classified as low risk.
 
-## 12. Reproducibility
+## 12. Protocol-focused outcome harmonisation
+
+The focused package in `003_Protocol Outcomes/` converts binary study results to events and non-events in both arms and pools them as risk ratios only when the endpoint, population and event construct are sufficiently comparable. Clinical outcomes are never combined with each other to create a larger sample. For secondary outcomes with incompletely reported grading or mixed follow-up, an explicitly named broad sensitivity analysis is used; it does not replace the stricter protocol-defined outcome. Continuous outcomes are kept in their original units and pooled as mean differences only when units match. A pooled confidence interval is drawn as a filled diamond spanning its lower and upper limits.
+
+## 13. Reproducibility
 
 All current estimates are recalculated from `maindata.csv`. Historical Claude/Gemini aggregate estimates are comparison material only and are never entered into current statistical models as study-level observations.
