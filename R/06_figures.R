@@ -23,7 +23,7 @@ forest_direction_caption = function(measure, outcome = NULL, composite = FALSE) 
     }
     return("For adverse events, RR < 1 favours EUS-CDS; RR > 1 favours ERCP.")
   }
-  if (measure == "HR") return("HR < 1 favours EUS-CDS; HR > 1 favours ERCP.")
+  if (measure == "HR") return("HR < 1 indicates a lower event hazard with EUS-CDS; HR > 1 indicates a lower event hazard with ERCP.")
   if (measure %in% c("MD", "SMD")) {
     if (composite) return("MD < 0 means lower values with EUS-CDS; MD > 0 means lower values with ERCP. Clinical benefit depends on the outcome.")
     if (!is.null(outcome) && grepl("operative time|blood loss|length of stay|hospital stay", outcome, ignore.case = TRUE)) {
@@ -898,12 +898,10 @@ dataset_n_long = dplyr::bind_rows(
   dataset_plot_data %>%
     dplyr::transmute(Dataset_label, Study, Dataset_class_short, Arm = "ERCP", N = ERCP_N_max)
 ) %>% dplyr::filter(is.finite(N), N > 0)
-dataset_n_long$Dataset_label = factor(
-  dataset_n_long$Dataset_label,
-  levels = rev(dataset_plot_data$Dataset_label[
-    dataset_plot_data$Dataset_label %in% unique(as.character(dataset_n_long$Dataset_label))
-  ])
-)
+dataset_n_levels = rev(dataset_plot_data$Dataset_label[
+  dataset_plot_data$Dataset_label %in% unique(as.character(dataset_n_long$Dataset_label))
+])
+dataset_n_long$Dataset_label = factor(dataset_n_long$Dataset_label, levels = dataset_n_levels)
 p_dataset_n = ggplot2::ggplot(
   dataset_n_long,
   ggplot2::aes(x = N, y = Dataset_label, colour = Arm, shape = Arm)
