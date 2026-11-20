@@ -105,15 +105,14 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
     plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
     plot_data$Panel_label = factor(plot_data$Panel_label, levels = unique(plot_data$Panel_label))
     plot_data$Study_label = factor(plot_data$Study_label, levels = rev(unique(plot_data$Study_label)))
-    plot_data$Y_position = as.numeric(plot_data$Study_label)
     study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
     pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
-    pooled_diamonds = make_summary_diamonds(pooled_plot_data, "Panel_label")
+    pooled_diamonds = pooled_plot_data
     null_value = if (measure %in% c("RR", "HR")) 1 else 0
 
     p = ggplot2::ggplot(
       plot_data,
-      ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series)
+      ggplot2::aes(x = Estimate, y = Study_label, colour = Series, shape = Series)
     ) +
       ggplot2::geom_vline(xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4) +
       ggplot2::geom_errorbar(
@@ -122,16 +121,16 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
         width = 0.18, orientation = "y", linewidth = 0.55
       ) +
       ggplot2::geom_point(data = study_plot_data, size = 2.5, shape = 15) +
-      ggplot2::geom_polygon(
+      ggplot2::geom_errorbar(
         data = pooled_diamonds,
-        ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
-        inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.3
+        ggplot2::aes(xmin = CI_low, xmax = CI_high),
+        width = 0.18, orientation = "y", linewidth = 0.9
       ) +
-      ggplot2::scale_y_continuous(
-        breaks = seq_along(levels(plot_data$Study_label)),
-        labels = levels(plot_data$Study_label),
-        expand = ggplot2::expansion(add = 0.45)
+      ggplot2::geom_point(
+        data = pooled_diamonds,
+        size = 3.2, shape = 18
       ) +
+      ggplot2::scale_y_discrete(drop = TRUE, expand = ggplot2::expansion(add = 0.35)) +
       ggplot2::scale_colour_manual(
         values = c("Study" = col_eus, "Pooled" = col_pool),
         labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
@@ -140,7 +139,10 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
         values = c("Study" = 15, "Pooled" = 18),
         labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
       ) +
-      ggplot2::facet_wrap(~Panel_label, scales = "free_y", ncol = 1) +
+      ggplot2::facet_grid(
+        Panel_label ~ ., scales = "free_y", space = "free_y",
+        drop = TRUE, switch = "y"
+      ) +
       ggplot2::labs(
         title = outcome,
         subtitle = lane,
@@ -267,16 +269,15 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
       plot_data$Study_label = factor(
         plot_data$Study_label, levels = rev(unique(plot_data$Study_label))
       )
-      plot_data$Y_position = as.numeric(plot_data$Study_label)
       study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
       pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
-      pooled_diamonds = make_summary_diamonds(pooled_plot_data, "Outcome_section")
+      pooled_diamonds = pooled_plot_data
 
       null_value = if (measure %in% c("RR", "HR")) 1 else 0
       scale_mode = if (measure %in% c("RR", "HR")) "free_y" else "free"
       p = ggplot2::ggplot(
         plot_data,
-        ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series)
+        ggplot2::aes(x = Estimate, y = Study_label, colour = Series, shape = Series)
       ) +
         ggplot2::geom_vline(
           xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4
@@ -287,16 +288,16 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
           width = 0.18, orientation = "y", linewidth = 0.5
         ) +
         ggplot2::geom_point(data = study_plot_data, size = 2.2, shape = 15) +
-        ggplot2::geom_polygon(
+        ggplot2::geom_errorbar(
           data = pooled_diamonds,
-          ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
-          inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.3
+          ggplot2::aes(xmin = CI_low, xmax = CI_high),
+          width = 0.18, orientation = "y", linewidth = 0.9
         ) +
-        ggplot2::scale_y_continuous(
-          breaks = seq_along(levels(plot_data$Study_label)),
-          labels = levels(plot_data$Study_label),
-          expand = ggplot2::expansion(add = 0.45)
+        ggplot2::geom_point(
+          data = pooled_diamonds,
+          size = 3.2, shape = 18
         ) +
+        ggplot2::scale_y_discrete(drop = TRUE, expand = ggplot2::expansion(add = 0.35)) +
         ggplot2::scale_colour_manual(
           values = c("Study" = col_eus, "Pooled" = col_pool),
           labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
@@ -305,8 +306,9 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
           values = c("Study" = 15, "Pooled" = 18),
           labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
         ) +
-        ggplot2::facet_wrap(
-          ~Outcome_section, scales = scale_mode, ncol = 1, strip.position = "top"
+        ggplot2::facet_grid(
+          Outcome_section ~ ., scales = scale_mode, space = "free_y",
+          drop = TRUE, switch = "y"
         ) +
         ggplot2::labs(
           title = paste(domain, "outcomes"),
@@ -350,11 +352,16 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
 # forest plot. Endpoints remain separate facets; study-design and definition
 # strata are retained, and only the POOL lane contributes pooled diamonds.
 write_primary_outcomes_figure = function(lane_rows, lane_summary) {
+  # Publication-oriented summary forest plot.
+  # Each endpoint is its own panel; rows are study-level estimates followed by
+  # the pooled estimate. The y scale is discrete within each facet so study
+  # labels do not become detached from their confidence intervals.
   outcomes = c(
     "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
     "Major morbidity (Clavien-Dindo >= IIIa)",
     "Postoperative mortality"
   )
+
   x = lane_rows[
     lane_rows$Outcome %in% outcomes &
       lane_rows$Protocol_category == "Main" &
@@ -364,10 +371,13 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
   if (!nrow(x)) return(invisible(NULL))
 
   x$Endpoint_panel = paste(
-    x$Outcome, x$Definition_label, x$Study_design,
+    x$Outcome,
+    x$Definition_label,
+    x$Study_design,
     ifelse(x$Outcome == "Postoperative mortality", x$Mortality_window, ""),
     sep = "\n"
   )
+
   study_plot = data.frame(
     Endpoint_panel = x$Endpoint_panel,
     Study_label = paste(x$Study, x$Dataset, sep = " — "),
@@ -383,6 +393,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
     "Outcome", "Definition_signature", "Definition_label",
     "Study_design", "Protocol_category", "Mortality_window"
   ), drop = FALSE])
+
   for (j in seq_len(nrow(strata))) {
     g = strata[j, , drop = FALSE]
     pooled = lane_summary[
@@ -395,13 +406,14 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
       , drop = FALSE
     ]
     if (!nrow(pooled)) next
+
     pooled_parts[[length(pooled_parts) + 1L]] = data.frame(
       Endpoint_panel = paste(
         g$Outcome, g$Definition_label, g$Study_design,
         ifelse(g$Outcome == "Postoperative mortality", g$Mortality_window, ""),
         sep = "\n"
       ),
-      Study_label = "Random-effects summary",
+      Study_label = "Pooled random-effects estimate",
       Estimate = pooled$Random_effect_estimate[1],
       CI_low = pooled$CI95_low[1],
       CI_high = pooled$CI95_high[1],
@@ -409,25 +421,37 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
       stringsAsFactors = FALSE
     )
   }
+
   plot_data = study_plot
-  if (length(pooled_parts)) plot_data = rbind(plot_data, do.call(rbind, pooled_parts))
+  if (length(pooled_parts)) {
+    plot_data = rbind(plot_data, do.call(rbind, pooled_parts))
+  }
+
   plot_data = plot_data[
-    is.finite(plot_data$Estimate) & is.finite(plot_data$CI_low) &
-      is.finite(plot_data$CI_high) & plot_data$Estimate > 0 &
-      plot_data$CI_low > 0 & plot_data$CI_high > 0,
+    is.finite(plot_data$Estimate) &
+      is.finite(plot_data$CI_low) &
+      is.finite(plot_data$CI_high) &
+      plot_data$Estimate > 0 &
+      plot_data$CI_low > 0 &
+      plot_data$CI_high > 0,
     , drop = FALSE
   ]
   if (!nrow(plot_data)) return(invisible(NULL))
 
+  # Put the pooled row at the bottom of every panel. Because the y variable is
+  # discrete, facetting can now drop unused study rows independently.
+  study_levels = unique(study_plot$Study_label)
+  pooled_levels = unique(pooled_parts[[1]]$Study_label)
+  plot_data$Study_label = factor(
+    plot_data$Study_label,
+    levels = rev(unique(c(study_levels, pooled_levels)))
+  )
   plot_data$Endpoint_panel = factor(
     plot_data$Endpoint_panel,
     levels = unique(study_plot$Endpoint_panel)
   )
   plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
-  plot_data$Study_label = factor(
-    plot_data$Study_label,
-    levels = rev(unique(plot_data$Study_label))
-  )
+
   study_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
   pooled_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
 
@@ -436,55 +460,115 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
     ggplot2::aes(x = Estimate, y = Study_label, colour = Series, shape = Series)
   ) +
     ggplot2::geom_vline(
-      xintercept = 1, linetype = 2, colour = col_grey, linewidth = 0.45
+      xintercept = 1,
+      linetype = 2,
+      colour = col_grey,
+      linewidth = 0.45
     ) +
     ggplot2::geom_errorbar(
-      data = study_data, ggplot2::aes(xmin = CI_low, xmax = CI_high),
-      width = 0.18, orientation = "y", linewidth = 0.55
+      data = study_data,
+      ggplot2::aes(xmin = CI_low, xmax = CI_high),
+      width = 0.16,
+      orientation = "y",
+      linewidth = 0.5
     ) +
-    ggplot2::geom_point(data = study_data, size = 2.6, shape = 15) +
+    ggplot2::geom_point(
+      data = study_data,
+      size = 2.5,
+      shape = 15
+    ) +
     ggplot2::geom_errorbar(
-      data = pooled_data, ggplot2::aes(xmin = CI_low, xmax = CI_high),
-      width = 0.22, orientation = "y", linewidth = 1.1
+      data = pooled_data,
+      ggplot2::aes(xmin = CI_low, xmax = CI_high),
+      width = 0.20,
+      orientation = "y",
+      linewidth = 1.0
     ) +
-    ggplot2::geom_point(data = pooled_data, size = 3.8, shape = 18) +
-    ggplot2::facet_wrap(
-      ~Endpoint_panel, scales = "free_y", ncol = 1, strip.position = "top"
+    ggplot2::geom_point(
+      data = pooled_data,
+      size = 3.5,
+      shape = 18
     ) +
-    ggplot2::scale_x_log10() +
+    ggplot2::facet_grid(
+      Endpoint_panel ~ .,
+      scales = "free_y",
+      space = "free_y",
+      drop = TRUE,
+      switch = "y"
+    ) +
+    ggplot2::scale_x_log10(
+      breaks = c(0.25, 0.5, 1, 2, 4, 8),
+      labels = c("0.25", "0.5", "1", "2", "4", "8"),
+      minor_breaks = NULL
+    ) +
     ggplot2::scale_colour_manual(
       values = c("Study" = col_eus, "Pooled" = col_pool),
-      labels = c("Study" = "Individual study", "Pooled" = "Random-effects estimate"),
+      labels = c(
+        "Study" = "Individual study",
+        "Pooled" = "Random-effects estimate"
+      ),
       drop = FALSE
     ) +
     ggplot2::scale_shape_manual(
       values = c("Study" = 15, "Pooled" = 18),
-      labels = c("Study" = "Individual study", "Pooled" = "Random-effects estimate"),
+      labels = c(
+        "Study" = "Individual study",
+        "Pooled" = "Random-effects estimate"
+      ),
       drop = FALSE
     ) +
     ggplot2::labs(
-      title = "Protocol-specified postoperative outcomes",
-      subtitle = "Main protocol lane; each endpoint and study-design stratum is shown separately",
-      x = "Risk ratio, EUS-CDS versus ERCP (log scale)",
-      y = NULL, colour = NULL, shape = NULL,
+      title = "Primary postoperative outcomes",
+      subtitle = paste(
+        "EUS-CDS versus ERCP; protocol-defined main analysis",
+        "· pooled estimates shown only where eligible evidence permits pooling"
+      ),
+      x = "Risk ratio (EUS-CDS versus ERCP)",
+      y = NULL,
+      colour = NULL,
+      shape = NULL,
       caption = paste(
-        "RR < 1 favours EUS-CDS for adverse events. Individual-study intervals are conventional 95% CIs;",
-        "pooled intervals use Hartung–Knapp adjustment. No pooled estimate is displayed for single-study strata."
+        "The horizontal axis is logarithmic but labelled on the original RR scale.",
+        "RR < 1 favours EUS-CDS for adverse events.",
+        "Squares = individual studies; diamonds = random-effects pooled estimates.",
+        "Dashed line = no effect (RR = 1)."
       )
     ) +
     theme_pub(9) +
     ggplot2::theme(
-      strip.text = ggplot2::element_text(hjust = 0, face = "bold", size = 9),
-      panel.spacing = grid::unit(0.8, "lines"),
-      legend.position = "bottom"
+      strip.placement = "outside",
+      strip.text.y.left = ggplot2::element_text(
+        hjust = 0,
+        face = "bold",
+        size = 8.5
+      ),
+      axis.text.y = ggplot2::element_text(size = 7.5),
+      axis.title.x = ggplot2::element_text(size = 9),
+      panel.spacing = grid::unit(0.75, "lines"),
+      legend.position = "bottom",
+      plot.title = ggplot2::element_text(face = "bold", size = 12),
+      plot.subtitle = ggplot2::element_text(size = 8.5),
+      plot.caption = ggplot2::element_text(size = 7.5, hjust = 0)
     )
 
   filename = "Fig2_primary_outcomes_combined"
-  height = max(6.2, min(12.5, 3.2 + 0.65 * nrow(plot_data) +
-                         0.8 * dplyr::n_distinct(plot_data$Endpoint_panel)))
-  tiff_path = save_publication_plot(
-    p, filename, "004_Pooled Plot", width = 10.5, height = height
+  height = max(
+    6.2,
+    min(
+      13.5,
+      3.0 + 0.48 * nrow(plot_data) +
+        1.15 * dplyr::n_distinct(plot_data$Endpoint_panel)
+    )
   )
+
+  tiff_path = save_publication_plot(
+    p,
+    filename,
+    "004_Pooled Plot",
+    width = 10.5,
+    height = height
+  )
+
   plot_index[[length(plot_index) + 1L]] <<- data.frame(
     Analysis_set = "POOL_PRIMARY_COMBINED",
     Outcome = "Protocol-specified postoperative outcomes",
@@ -497,6 +581,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
     Figure_TIFF = file.path("004_Pooled Plot", basename(tiff_path)),
     stringsAsFactors = FALSE
   )
+
   invisible(tiff_path)
 }
 
