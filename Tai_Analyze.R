@@ -1358,7 +1358,7 @@ classify_composite_domain = function(outcome) {
     return("Intraoperative")
   }
   if (grepl(
-    "postoperative|post-operative|pancreatic fistula|cr-popf|reported popf|major morbidity|mortality|bile leak|biliary leak|biliary fistula|chyle leak|chylous ascites|delayed gastric emptying|haemorrhage|hemorrhage|infection|collection|reoperation|revision surgery|r0 resection|surgical site|complication|pneumonia|readmission|icu admission|length of hospital stay|post-pancreatectomy",
+    "postoperative|post-operative|pancreatic fistula|cr-popf|popf|reported popf|major morbidity|mortality|bile leak|biliary leak|biliary fistula|chyle leak|chylous ascites|delayed gastric emptying|haemorrhage|hemorrhage|infection|collection|reoperation|revision surgery|r0 resection|surgical site|complication|pneumonia|readmission|icu admission|length of hospital stay|post-pancreatectomy",
     z, perl = TRUE
   )) return("Postoperative")
   "Other / unclassified"
