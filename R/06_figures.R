@@ -16,7 +16,7 @@ forest_axis_label = function(measure) {
 forest_direction_caption = function(measure, outcome = NULL, composite = FALSE) {
   if (measure == "RR") {
     if (composite) {
-      return("Success: RR > 1 favours EUS-CDS; adverse events: RR < 1 favours EUS-CDS.")
+      return("Success: RR > 1 favours EUS-CDS; RR < 1 favours ERCP. Adverse events: RR < 1 favours EUS-CDS; RR > 1 favours ERCP.")
     }
     if (!is.null(outcome) && grepl("success|R0 resection", outcome, ignore.case = TRUE)) {
       return("RR > 1 favours EUS-CDS; RR < 1 favours ERCP.")
@@ -25,11 +25,11 @@ forest_direction_caption = function(measure, outcome = NULL, composite = FALSE) 
   }
   if (measure == "HR") return("HR < 1 favours EUS-CDS; HR > 1 favours ERCP.")
   if (measure %in% c("MD", "SMD")) {
-    if (composite) return("Negative values indicate lower values with EUS-CDS; clinical direction depends on the outcome.")
+    if (composite) return("MD < 0 means lower values with EUS-CDS; MD > 0 means lower values with ERCP. Clinical benefit depends on the outcome.")
     if (!is.null(outcome) && grepl("operative time|blood loss|length of stay|hospital stay", outcome, ignore.case = TRUE)) {
       return("Lower values favour EUS-CDS (MD < 0); higher values favour ERCP.")
     }
-    return("MD < 0 indicates a lower value with EUS-CDS; clinical direction depends on the outcome.")
+    return("MD < 0 means a lower value with EUS-CDS; MD > 0 means a lower value with ERCP. Clinical benefit depends on the outcome.")
   }
   "Effect direction is outcome-specific."
 }
@@ -888,7 +888,6 @@ dataset_plot_data = dataset_characteristics %>%
       "Per attempt" = "Per-attempt",
       .default = Dataset_class
     ),
-    Cohort_order = dplyr::row_number(),
     Dataset_label = paste0(Study, " — ", Dataset_class_short, " ", ave(seq_along(Study), Study, FUN = seq_along)),
     EUS_CDS_N_max = as.numeric(EUS_CDS_N_max),
     ERCP_N_max = as.numeric(ERCP_N_max)
@@ -901,7 +900,9 @@ dataset_n_long = dplyr::bind_rows(
 ) %>% dplyr::filter(is.finite(N), N > 0)
 dataset_n_long$Dataset_label = factor(
   dataset_n_long$Dataset_label,
-  levels = rev(unique(dataset_plot_data$Dataset_label))
+  levels = rev(dataset_plot_data$Dataset_label[
+    dataset_plot_data$Dataset_label %in% unique(as.character(dataset_n_long$Dataset_label))
+  ])
 )
 p_dataset_n = ggplot2::ggplot(
   dataset_n_long,
@@ -909,14 +910,14 @@ p_dataset_n = ggplot2::ggplot(
 ) +
   ggplot2::geom_point(size = 2.7, position = ggplot2::position_dodge(width = 0.48)) +
   ggplot2::scale_x_log10(
-    breaks = c(5, 10, 25, 50, 100, 250, 500, 1000),
-    labels = c("5", "10", "25", "50", "100", "250", "500", "1,000")
+    breaks = c(4, 5, 10, 25, 50, 100, 250, 500, 1000),
+    labels = c("4", "5", "10", "25", "50", "100", "250", "500", "1,000")
   ) +
   ggplot2::scale_colour_manual(values = c("EUS-CDS" = col_eus, "ERCP" = col_pool)) +
   ggplot2::labs(
-    title = "Largest extracted arm denominator by dataset",
+    title = "Maximum reported arm denominator by dataset",
     x = "Participants (log scale)", y = NULL, colour = NULL, shape = NULL,
-    caption = "Outcome-level denominators; overlapping cohorts are not added."
+    caption = "Largest outcome-level denominator per arm; overlapping cohorts are not summed."
   ) +
   theme_pub(8.5) +
   ggplot2::theme(axis.text.y = ggplot2::element_text(size = 7.2))
