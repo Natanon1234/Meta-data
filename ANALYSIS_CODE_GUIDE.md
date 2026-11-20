@@ -39,6 +39,10 @@ The workflow installs/checks the R packages it needs (\`meta\`, \`metafor\`, \`d
 - Missing, not reported and zero values remain distinct. Double-zero and double-all-event binary tables are not used to estimate an RR.
 - Current estimates are recalculated from source-level extraction rows only; historical aggregate estimates are never re-entered into meta-analysis.
 
+## Pooling-quality audit
+
+The generated `008_Protocol Audit/13_pooling_quality_audit.csv` records the independent-study count, duplicate-row status, derived-value count, median-conversion count, comparability cautions, REML tau-squared, I², heterogeneity p-value, and a small-evidence interpretation warning for every fitted pooled model. This is the quickest table to review before interpreting pooled estimates.
+
 ## Figure outputs
 
 All figures are exported as vector PDF and 300-dpi PNG. The combined protocol-primary postoperative figure (\`Fig2_primary_outcomes_combined\`) additionally has a 600-dpi LZW-compressed TIFF for journal submission. It combines the endpoint panels visually but does **not** combine different clinical outcomes statistically. Detailed endpoint-specific and domain-level figures remain available in the supplementary output folders.

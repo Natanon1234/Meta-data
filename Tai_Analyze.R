@@ -868,6 +868,7 @@ to_natural = function(x, measure) if (measure %in% c("RR", "HR")) exp(x) else x
 fit_model = function(x, measure, tau_method = "REML") {
   x = order_studies(x)
   prediction = length(unique(x$Study)) >= 3
+  # Sparse evidence is retained but explicitly flagged in the exported model results.
   if (measure == "RR") {
     return(meta::metabin(
       event.e = x$Exp_value_num, n.e = x$Exp_n_num,
@@ -908,6 +909,7 @@ fit_model = function(x, measure, tau_method = "REML") {
 model_results = list()
 study_results = list()
 crosscheck_results = list()
+pooling_quality_results = list()
 exclusion_log = list()
 plot_index = list()
 domain_plot_count = 0L
@@ -1019,9 +1021,21 @@ run_lane = function(lane, lane_data) {
       Prediction_low = prediction_low, Prediction_high = prediction_high,
       DL_estimate = dl_estimate, DL_CI95_low = dl_low, DL_CI95_high = dl_high,
       Method = "Inverse-variance random effects; REML tau-squared; Hartung-Knapp CI with ad hoc SE safeguard",
+      Inference_warning = if (k < 3L) "Very small evidence base (<3 independent studies): pooled inference and heterogeneity estimates are unstable; prediction interval not reported." else if (k < 5L) "Small evidence base (<5 independent studies): pooled inference and heterogeneity estimates should be interpreted cautiously." else "",
+      Pooling_quality = if (any(x$Comparability_caution)) "CAUTION: source comparability caveat present" else if (any(x$Derived_flag)) "CAUTION: derived values present" else if (any(x$Median_conversion_flag)) "CAUTION: median/IQR or range conversion present" else "No flagged extraction caveat",
       stringsAsFactors = FALSE
     )
 
+    pooling_quality_results[[length(pooling_quality_results) + 1L]] <<- data.frame(
+      Analysis_set = lane, Outcome = x$Outcome[1], Definition_label = x$Definition_label[1],
+      Protocol_category = x$Protocol_category[1], Study_design = x$Study_design[1], Effect_measure = measure,
+      Independent_studies = k, Extraction_records = nrow(x), Duplicate_study_rows = anyDuplicated(x$Study) > 0L,
+      Derived_records = sum(x$Derived_flag), Median_conversion_records = sum(x$Median_conversion_flag),
+      Comparability_caution_records = sum(x$Comparability_caution), Tau2_REML = extract_value(fit, "tau2"),
+      I2_pct = extract_value(fit, "I2"), Q_p = extract_value(fit, "pval.Q"),
+      Inference_warning = if (k < 3L) "Very small evidence base (<3 independent studies)" else if (k < 5L) "Small evidence base (<5 independent studies)" else "",
+      Pooling_decision = "Random-effects model fitted", stringsAsFactors = FALSE
+    )
     crosscheck = tryCatch(
       metafor::rma.uni(yi = x$TE, vi = x$Variance, method = "REML", test = "knha"),
       error = function(e) NULL
@@ -1702,6 +1716,8 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
 }
 
 model_results_df = if (length(model_results)) do.call(rbind, model_results) else data.frame()
+pooling_quality_df = if (length(pooling_quality_results)) do.call(rbind, pooling_quality_results) else data.frame()
+if (nrow(pooling_quality_df)) save_tab(pooling_quality_df, "13_pooling_quality_audit", "008_Protocol Audit")
 study_results_df = if (length(study_results)) do.call(rbind, study_results) else data.frame()
 crosscheck_df = if (length(crosscheck_results)) do.call(rbind, crosscheck_results) else data.frame()
 
@@ -1812,6 +1828,8 @@ save_plot(p_coverage, "Fig1_outcome_coverage", "003_Forrest Plot", 10,
           max(7, 0.30 * nlevels(coverage$Outcome_panel) + 2))
 
 # ---- 14 | Additional statistical analyses ---------------------------------
+# Publication-bias diagnostics are deliberately gated by evidence size; the
+# pipeline does not manufacture asymmetry tests for sparse primary pools.
 section("STEP 5  Sensitivity and robustness")
 
 leave_one_out = list()
