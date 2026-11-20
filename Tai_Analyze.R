@@ -2,6 +2,7 @@
 
 # ---- Setup and Imports ------------------------------------------------------
 options(stringsAsFactors = FALSE, scipen = 999, width = 120)
+# Runtime validation is executed by .github/workflows/run-analysis.yml on pushes to main.
 set.seed(20261120)
 
 auto_install_packages = TRUE
