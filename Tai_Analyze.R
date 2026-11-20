@@ -1198,6 +1198,56 @@ run_lane("POOL_NO_MEDIAN_CONVERSION", no_median_data)
 # ---- 12 | Forest-plot generation ------------------------------------------
 section("STEP 4  Create outcome-specific figures")
 
+forest_axis_label = function(measure) {
+  if (measure == "RR") return("Risk ratio, EUS-CDS versus ERCP (log scale)")
+  if (measure == "HR") return("Hazard ratio, EUS-CDS versus ERCP (log scale)")
+  if (measure == "SMD") return("Hedges' g (standardised mean difference)")
+  "Mean difference (EUS-CDS − ERCP; outcome-specific units)"
+}
+forest_direction_caption = function(measure, outcome = NULL, composite = FALSE) {
+  if (measure == "RR") {
+    if (composite) {
+      return("For success outcomes RR > 1 favours EUS-CDS; for adverse events RR < 1 favours EUS-CDS.")
+    }
+    if (!is.null(outcome) && outcome %in% c("R0 resection", "Technical success", "Clinical success")) {
+      return("RR > 1 favours EUS-CDS.")
+    }
+    return("RR < 1 favours EUS-CDS for adverse events.")
+  }
+  if (measure == "HR") return("HR < 1 favours EUS-CDS.")
+  if (!is.null(outcome) && outcome == "Days from drainage to surgery") {
+    return("Negative values indicate shorter time to surgery; this endpoint is descriptive.")
+  }
+  if (composite) {
+    return("Reference line = 0; each outcome is shown in its own section on an outcome-specific scale.")
+  }
+  "Negative values indicate a lower mean with EUS-CDS."
+}
+forest_ci_caption = "Squares show individual studies; filled diamonds span pooled estimates and their 95% CIs. The dashed line marks no effect."
+
+make_summary_diamonds = function(x, panel_field, half_height = 0.30) {
+  if (!nrow(x)) {
+    out = data.frame(
+      Diamond_group = character(), Diamond_x = numeric(), Diamond_y = numeric()
+    )
+    out[[panel_field]] = x[[panel_field]][0]
+    return(out[c(panel_field, "Diamond_group", "Diamond_x", "Diamond_y")])
+  }
+  parts = lapply(seq_len(nrow(x)), function(i) {
+    y = x$Y_position[i]
+    z = data.frame(
+      Diamond_group = paste0("pooled_", i),
+      Diamond_x = c(x$CI_low[i], x$Estimate[i], x$CI_high[i], x$Estimate[i]),
+      Diamond_y = c(y, y + half_height, y, y - half_height)
+    )
+    z[[panel_field]] = x[[panel_field]][i]
+    z[c(panel_field, "Diamond_group", "Diamond_x", "Diamond_y")]
+  })
+  out = do.call(rbind, parts)
+  rownames(out) = NULL
+  out
+}
+
 write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
   if (!nrow(lane_rows)) return(invisible(NULL))
   figure_groups = split(seq_len(nrow(lane_rows)),
@@ -1249,38 +1299,8 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
     plot_data$Y_position = as.numeric(plot_data$Study_label)
     study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
     pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
-    pooled_diamonds = if (nrow(pooled_plot_data)) {
-      do.call(rbind, lapply(seq_len(nrow(pooled_plot_data)), function(j) {
-        z = pooled_plot_data[j, , drop = FALSE]
-        data.frame(
-          Panel_label = z$Panel_label,
-          Diamond_group = paste0("pooled_", j),
-          Diamond_x = c(z$CI_low, z$Estimate, z$CI_high, z$Estimate),
-          Diamond_y = c(z$Y_position, z$Y_position + 0.30,
-                        z$Y_position, z$Y_position - 0.30),
-          stringsAsFactors = FALSE
-        )
-      }))
-    } else {
-      data.frame(
-        Panel_label = factor(character(), levels = levels(plot_data$Panel_label)),
-        Diamond_group = character(), Diamond_x = numeric(), Diamond_y = numeric()
-      )
-    }
+    pooled_diamonds = make_summary_diamonds(pooled_plot_data, "Panel_label")
     null_value = if (measure %in% c("RR", "HR")) 1 else 0
-    direction_text = if (measure == "RR") {
-      if (outcome %in% c("R0 resection", "Technical success", "Clinical success")) {
-        "For success outcomes, RR > 1 favours EUS-CDS."
-      } else {
-        "For adverse events, RR < 1 favours EUS-CDS."
-      }
-    } else if (measure == "HR") {
-      "HR < 1 favours EUS-CDS."
-    } else if (outcome == "Days from drainage to surgery") {
-      "Negative values indicate shorter time to surgery; this endpoint is descriptive."
-    } else {
-      "Negative values indicate a lower mean with EUS-CDS."
-    }
 
     p = ggplot2::ggplot(
       plot_data,
@@ -1303,22 +1323,22 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
         labels = levels(plot_data$Study_label),
         expand = ggplot2::expansion(add = 0.45)
       ) +
-      ggplot2::scale_colour_manual(values = c("Study" = col_eus, "Pooled" = col_pool), drop = FALSE) +
-      ggplot2::scale_shape_manual(values = c("Study" = 15, "Pooled" = 18), drop = FALSE) +
+      ggplot2::scale_colour_manual(
+        values = c("Study" = col_eus, "Pooled" = col_pool),
+        labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
+      ) +
+      ggplot2::scale_shape_manual(
+        values = c("Study" = 15, "Pooled" = 18),
+        labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
+      ) +
       ggplot2::facet_wrap(~Panel_label, scales = "free_y", ncol = 1) +
       ggplot2::labs(
         title = outcome,
-        subtitle = paste(lane, "| study design and definition kept in separate panels"),
-        x = if (measure == "RR") "Risk ratio, EUS-CDS versus ERCP (log scale)" else
-          if (measure == "HR") "Hazard ratio, EUS-CDS versus ERCP (log scale)" else
-            if (measure == "SMD") "Hedges' g, EUS-CDS versus ERCP" else
-              "Mean difference, EUS-CDS minus ERCP",
+        subtitle = lane,
+        x = forest_axis_label(measure),
         y = NULL,
-        caption = paste(
-          direction_text,
-          "Squares show individual studies; filled diamonds span pooled estimate and its 95% CI.",
-          "Only compatible endpoint definitions and study-design strata are pooled."
-        )
+        caption = paste(forest_direction_caption(measure, outcome), forest_ci_caption),
+        colour = NULL, shape = NULL
       ) +
       theme_pub(9) +
       ggplot2::theme(
@@ -1379,11 +1399,11 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
       if (!nrow(x)) next
 
       study_plot = data.frame(
-        Outcome_section = x$Outcome,
-        Study_label = paste0(
-          x$Study, " — ", x$Dataset, " [", x$Definition_label,
-          "; ", x$Study_design, "; ", x$Protocol_category, "]"
+        Outcome_section = paste(
+          x$Outcome, x$Definition_label, x$Study_design, x$Protocol_category,
+          sep = "\n"
         ),
+        Study_label = paste(x$Study, x$Dataset, sep = " — "),
         Estimate = x$Estimate,
         CI_low = x$CI95_low_calc,
         CI_high = x$CI95_high_calc,
@@ -1409,11 +1429,11 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
           ]
           if (!nrow(pooled)) next
           pooled_parts[[length(pooled_parts) + 1L]] = data.frame(
-            Outcome_section = g$Outcome,
-            Study_label = paste(
-              "Random-effects summary", g$Definition_label,
-              g$Study_design, g$Protocol_category, sep = " — "
+            Outcome_section = paste(
+              g$Outcome, g$Definition_label, g$Study_design, g$Protocol_category,
+              sep = "\n"
             ),
+            Study_label = "Pooled estimate",
             Estimate = pooled$Random_effect_estimate[1],
             CI_low = pooled$CI95_low[1],
             CI_high = pooled$CI95_high[1],
@@ -1440,53 +1460,9 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
       plot_data$Y_position = as.numeric(plot_data$Study_label)
       study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
       pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
-      pooled_diamonds = if (nrow(pooled_plot_data)) {
-        do.call(rbind, lapply(seq_len(nrow(pooled_plot_data)), function(j) {
-          z = pooled_plot_data[j, , drop = FALSE]
-          data.frame(
-            Outcome_section = z$Outcome_section,
-            Diamond_group = paste0("pooled_", j),
-            Diamond_x = c(z$CI_low, z$Estimate, z$CI_high, z$Estimate),
-            Diamond_y = c(z$Y_position, z$Y_position + 0.30,
-                          z$Y_position, z$Y_position - 0.30),
-            stringsAsFactors = FALSE
-          )
-        }))
-      } else {
-        data.frame(
-          Outcome_section = factor(character(), levels = levels(plot_data$Outcome_section)),
-          Diamond_group = character(), Diamond_x = numeric(), Diamond_y = numeric()
-        )
-      }
-      null_value = if (measure %in% c("RR", "HR")) 1 else 0
-      x_label = if (measure == "RR") {
-        "Risk ratio (EUS-CDS versus ERCP; log scale)"
-      } else if (measure == "HR") {
-        "Hazard ratio (log scale)"
-      } else if (measure == "SMD") {
-        "Standardised mean difference (Hedges' g; outcome-specific scale)"
-      } else {
-        "Mean difference (EUS-CDS minus ERCP; outcome-specific units and scale)"
-      }
-      caption_text = if (measure == "RR") {
-        paste(
-          "Reference line = 1. For adverse events, RR < 1 favours EUS-CDS;",
-          "for success outcomes, RR > 1 favours EUS-CDS.",
-          "Filled diamonds span the pooled estimate and 95% CI; squares show individual studies."
-        )
-      } else if (measure == "HR") {
-        paste(
-          "Reference line = 1; HR < 1 favours EUS-CDS.",
-          "Filled diamonds span the pooled estimate and 95% CI; squares show individual studies."
-        )
-      } else {
-        paste(
-          "Reference line = 0. Each outcome is a separate section with its own x-axis scale;",
-          "continuous outcomes with different units are not placed on a common scale.",
-          "Filled diamonds span the pooled estimate and 95% CI; squares show individual studies."
-        )
-      }
+      pooled_diamonds = make_summary_diamonds(pooled_plot_data, "Outcome_section")
 
+      null_value = if (measure %in% c("RR", "HR")) 1 else 0
       scale_mode = if (measure %in% c("RR", "HR")) "free_y" else "free"
       p = ggplot2::ggplot(
         plot_data,
@@ -1512,21 +1488,21 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
           expand = ggplot2::expansion(add = 0.45)
         ) +
         ggplot2::scale_colour_manual(
-          values = c("Study" = col_eus, "Pooled" = col_pool), drop = FALSE
+          values = c("Study" = col_eus, "Pooled" = col_pool),
+          labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
         ) +
         ggplot2::scale_shape_manual(
-          values = c("Study" = 15, "Pooled" = 18), drop = FALSE
+          values = c("Study" = 15, "Pooled" = 18),
+          labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
         ) +
         ggplot2::facet_wrap(
           ~Outcome_section, scales = scale_mode, ncol = 1, strip.position = "top"
         ) +
         ggplot2::labs(
-          title = paste(domain, "outcomes —", measure),
-          subtitle = paste(
-            lane, "| one effect measure per figure | outcome-specific sections"
-          ),
-          x = x_label, y = NULL, colour = NULL, shape = NULL,
-          caption = caption_text
+          title = paste(domain, "outcomes"),
+          subtitle = lane,
+          x = forest_axis_label(measure), y = NULL, colour = NULL, shape = NULL,
+          caption = paste(forest_direction_caption(measure, composite = TRUE), forest_ci_caption)
         ) +
         theme_pub(8.5) +
         ggplot2::theme(
@@ -1537,15 +1513,15 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
         )
       if (measure %in% c("RR", "HR")) p = p + ggplot2::scale_x_log10()
 
-      n_outcomes = dplyr::n_distinct(plot_data$Outcome_section)
-      height = min(32, max(6, 2.4 + 0.34 * nrow(plot_data) + 0.75 * n_outcomes))
+      n_sections = dplyr::n_distinct(plot_data$Outcome_section)
+      height = min(32, max(6, 2.4 + 0.34 * nrow(plot_data) + 0.75 * n_sections))
       filename = paste(lane, measure, safe_name(domain), "combined", sep = "_")
       save_plot(p, filename, "004_Pooled Plot", width = 12.5, height = height)
       plot_index[[length(plot_index) + 1L]] <<- data.frame(
         Analysis_set = lane,
         Outcome = paste(domain, "combined outcomes"),
         Effect_measure = measure,
-        Definition_panels = n_outcomes,
+        Definition_panels = n_sections,
         Study_effects = sum(plot_data$Series == "Study"),
         Pooled_estimates = sum(plot_data$Series == "Pooled"),
         Figure_PNG = file.path("004_Pooled Plot", paste0(filename, ".png")),
@@ -1653,7 +1629,7 @@ p_coverage = ggplot2::ggplot(coverage, ggplot2::aes(x = Study, y = Outcome_panel
   ) +
   ggplot2::scale_x_discrete(position = "top") +
   ggplot2::labs(
-    title = "Outcome data available from each study",
+    title = "Outcome coverage by study",
     x = NULL, y = NULL,
     caption = "Rows retain distinct endpoint definitions. POOL and SENS records are not combined."
   ) +
@@ -1792,8 +1768,7 @@ if (nrow(primary_summary)) {
           ggplot2::geom_vline(xintercept = as.numeric(fit$TE.random), linetype = 2, colour = col_pool) +
           ggplot2::scale_y_reverse() +
           ggplot2::labs(title = summary_row$Outcome,
-                        x = "Study effect on log / natural scale", y = "Standard error",
-                        caption = "Funnel plot shown only when at least 10 independent studies contribute.") +
+                        x = "Study effect", y = "Standard error") +
           theme_pub(9)
         save_plot(p_funnel, paste0("Funnel_", safe_name(summary_row$Outcome),
                                    "_", safe_name(summary_row$Definition_label)),
@@ -2093,7 +2068,7 @@ sensitivity_feasibility = data.frame(
 save_tab(sensitivity_feasibility, "09_sensitivity_analysis_feasibility", "008_Protocol Audit")
 
 # ---- 16 | Reporting, historical-source integration and export --------------
-section("STEP 7  Export and run summary")
+section("STEP 7  Build final audit, methods notes and source archive")
 
 if (length(exclusion_log)) {
   exclusion_df = do.call(rbind, exclusion_log)
@@ -2223,16 +2198,32 @@ legacy_readme = c(
 )
 writeLines(legacy_readme, file.path(legacy_archive_root, "README.txt"), useBytes = TRUE)
 
-# ---- Historical study-characteristics sources ------------------------------
+# ---- 17 | Historical study-characteristics sources ------------------------
+section("STEP 8  Integrate current, Claude and Gemini study descriptives")
 # Read the original descriptive tables from both historical analysis packages.
 # Preserve source-specific values in separate columns; do not overwrite
 # discrepancies with a falsely reconciled single value.
-read_archive_csv = function(path) {
-  if (!file.exists(path)) stop("Expected archived descriptive source is missing: ", path)
-  x = utils::read.csv(
-    path, stringsAsFactors = FALSE, check.names = FALSE,
-    na.strings = c("", "NA"), fileEncoding = "UTF-8"
-  )
+# Read each archived CSV once. Descriptive summaries can optionally
+# normalise blank character cells to NA on a copy, while workbook sheets keep
+# the original imported blank strings.
+legacy_csv_cache = list()
+read_legacy_csv = function(path, blank_as_na = FALSE) {
+  path_key = normalizePath(path, winslash = "/", mustWork = TRUE)
+  if (is.null(legacy_csv_cache[[path_key]])) {
+    legacy_csv_cache[[path_key]] <<- utils::read.csv(
+      path_key, stringsAsFactors = FALSE, check.names = FALSE,
+      fileEncoding = "UTF-8"
+    )
+  }
+  x = legacy_csv_cache[[path_key]]
+  if (blank_as_na) {
+    for (column in names(x)) {
+      if (is.character(x[[column]])) {
+        blank = !is.na(x[[column]]) & !nzchar(trimws(x[[column]]))
+        x[[column]][blank] = NA_character_
+      }
+    }
+  }
   x
 }
 source_column = function(x, name, default = "") {
@@ -2240,18 +2231,18 @@ source_column = function(x, name, default = "") {
 }
 study_key = function(x) trimws(as.character(x))
 
-claude_study_source = read_archive_csv(file.path(
+claude_study_source = read_legacy_csv(file.path(
   legacy_archive_root, "Claude", "tables", "1a_study_overview.csv"
-))
-claude_modifier_source = read_archive_csv(file.path(
+), blank_as_na = TRUE)
+claude_modifier_source = read_legacy_csv(file.path(
   legacy_archive_root, "Claude", "tables", "7e_study_level_modifiers.csv"
-))
-gemini_study_source = read_archive_csv(file.path(
+), blank_as_na = TRUE)
+gemini_study_source = read_legacy_csv(file.path(
   legacy_archive_root, "Gemini", "01_tables", "Step1_Study_Paper_Inventory.csv"
-))
-gemini_metric_source = read_archive_csv(file.path(
+), blank_as_na = TRUE)
+gemini_metric_source = read_legacy_csv(file.path(
   legacy_archive_root, "Gemini", "01_tables", "Step2_All_Study_Level_Metrics.csv"
-))
+), blank_as_na = TRUE)
 
 claude_study_source = claude_study_source[
   !is.na(claude_study_source$Study) & nzchar(study_key(claude_study_source$Study)),
@@ -2412,10 +2403,7 @@ for (i in seq_along(legacy_csv_paths)) {
   }
   legacy_sheet_names[i] = candidate
   used_legacy_sheets = c(used_legacy_sheets, candidate)
-  LEGACY_TABLES[[candidate]] = utils::read.csv(
-    legacy_csv_paths[i], stringsAsFactors = FALSE, check.names = FALSE,
-    fileEncoding = "UTF-8"
-  )
+  LEGACY_TABLES[[candidate]] = read_legacy_csv(legacy_csv_paths[i])
 }
 legacy_table_sheet_map = data.frame(
   Source_analysis = ifelse(
@@ -2428,7 +2416,7 @@ legacy_table_sheet_map = data.frame(
 )
 save_tab(legacy_table_sheet_map, "02_legacy_table_sheet_map", "009_Previous AI Analyses")
 
-# ---- 11 | Integrate study-level descriptive evidence across all sources ----
+# ---- 18 | Merge source-prefixed study profiles and provenance ------------
 # Original CSVs remain archived and separate. This consolidated view keeps
 # source attribution in the column names and retains differences between tools.
 legacy_table = function(source, file_name) {
@@ -2644,7 +2632,7 @@ descriptive_data_availability = data.frame(
 )
 save_tab(descriptive_data_availability, "11_integrated_descriptive_data_availability", "002_Study Level Output")
 
-# ---- 12 | Standardise legacy pooled estimates for side-by-side comparison ----
+# ---- 19 | Standardise legacy pooled estimates for side-by-side comparison -
 parse_ci_bounds = function(x) {
   z = as.character(x)
   hit = regmatches(z, regexec("\\[\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)\\s*,\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)\\s*\\]", z, perl = TRUE))
@@ -2792,12 +2780,21 @@ standardize_legacy_result = function(source_table, source_name, x) {
     )
   }
   if (is_claude) clinical_group = rep("", nrow(x))
+
+  # Canonicalise each legacy endpoint once, then reuse it in the report fields
+  # and comparability notes below.
+  legacy_outcome = as.character(outcome)
+  harmonized_outcome = vapply(legacy_outcome, canonical_legacy_outcome, character(1))
+  definition_scope = vapply(legacy_outcome, legacy_definition_scope, character(1))
+  is_popf = grepl("POPF|pancreatic fistula", harmonized_outcome, ignore.case = TRUE)
+  grade_not_stated = grepl("grade not stated", definition_scope, ignore.case = TRUE)
+
   data.frame(
     Source_analysis = source_name,
     Source_table = table_base,
-    Legacy_outcome = as.character(outcome),
-    Harmonized_outcome = vapply(as.character(outcome), canonical_legacy_outcome, character(1)),
-    Definition_scope = vapply(as.character(outcome), legacy_definition_scope, character(1)),
+    Legacy_outcome = legacy_outcome,
+    Harmonized_outcome = harmonized_outcome,
+    Definition_scope = definition_scope,
     Protocol_category = as.character(protocol),
     Clinical_group = as.character(clinical_group),
     Effect_measure = toupper(as.character(measure)),
@@ -2809,14 +2806,12 @@ standardize_legacy_result = function(source_table, source_name, x) {
     CI_method = ci_method,
     Population_scope = population_scope,
     Reanalysis_note = dplyr::case_when(
-      grepl("POPF|pancreatic fistula", vapply(as.character(outcome), canonical_legacy_outcome, character(1)), ignore.case = TRUE) &
-        source_name == "Gemini" & table_base == "Step4_Primary_Pooled_MetaAnalysis_21_Outcomes.csv" &
+      is_popf & source_name == "Gemini" & table_base == "Step4_Primary_Pooled_MetaAnalysis_21_Outcomes.csv" &
         k >= 3L ~ paste(
           "Not comparable with the current confirmed grade B/C pool: the Gemini k=3 contributor list includes Janet 2023",
           "grade-unspecified pancreatic fistula. Current primary pool uses only the two explicit ISGPS/ISGPF grade B/C records."
         ),
-      grepl("POPF|pancreatic fistula", vapply(as.character(outcome), canonical_legacy_outcome, character(1)), ignore.case = TRUE) &
-        grepl("grade not stated", vapply(as.character(outcome), legacy_definition_scope, character(1)), ignore.case = TRUE) ~
+      is_popf & grade_not_stated ~
           "Not compatible with explicit grade B/C CR-POPF pool.",
       grepl("Harmonized_Combined", table_base, fixed = TRUE) |
         grepl("Indirect RCT|Combined PD Cohorts", population_scope, ignore.case = TRUE) ~
@@ -2950,6 +2945,9 @@ run_summary = data.frame(
 save_tab(run_summary, "13_run_summary", "006_Summary")
 if (length(plot_index)) save_tab(do.call(rbind, plot_index), "14_figure_index", "006_Summary")
 
+
+# ---- 20 | Assemble the final master workbook -------------------------------
+section("STEP 9  Assemble the master workbook and finish")
 
 wb = openxlsx::createWorkbook()
 header_style = openxlsx::createStyle(
