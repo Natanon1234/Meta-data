@@ -489,7 +489,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
         ggplot2::scale_shape_manual(
           values = c("Study" = 15, "Pooled" = 18),
           labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"),
-          drop = lane != "INDIVIDUAL_EVIDENCE"
+          drop = TRUE
         ) +
         ggplot2::facet_wrap(
           ~Outcome_section,
