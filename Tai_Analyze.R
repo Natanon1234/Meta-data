@@ -1204,7 +1204,7 @@ forest_axis_label = function(measure) {
   if (measure == "SMD") return("Hedges' g")
   "Mean difference (EUS-CDS − ERCP)"
 }
-forest_ci_caption = "Dashed line = no effect; pooled diamonds span the 95% CI."
+forest_ci_caption = forest_ci_caption
 
 make_summary_diamonds = function(x, panel_field, half_height = 0.30) {
   if (!nrow(x)) {
