@@ -34,7 +34,8 @@ modules = c(
   "05_protocol_and_sensitivity.R",
   "06_figures.R",
   "07_reporting_and_historical_archive.R",
-  "08_legacy_comparison_and_export.R"
+  "08_legacy_comparison_and_export.R",
+  "09_quality_gate.R"
 )
 
 missing_modules = modules[!file.exists(file.path(module_dir, modules))]
