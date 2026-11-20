@@ -114,9 +114,9 @@ The protocol-priority evidence package is stored in:
 
 `010_Protocol Outcomes/`
 
-It contains the source-level event/no-event 2 × 2 tables, continuous study data, the focused pooled-results table, an outcome-availability/pooling-decision inventory, and separate primary and secondary forest figures. The focused figures display the full pooled 95% CI as a filled diamond; study-level estimates remain squares.
+It contains the source-level event/no-event 2 × 2 tables, continuous study data, the focused pooled-results table, an outcome-availability/pooling-decision inventory, and separate primary, secondary postoperative and exploratory preoperative forest figures. The focused figures display the full pooled 95% CI as a filled diamond; study-level estimates remain squares.
 
-It combines protocol-primary postoperative endpoints with fitted multi-study estimates while keeping their clinical definitions and study-design strata separate. Different clinical outcomes are **not** statistically combined. Single-study endpoints are moved to individual-study evidence figures.
+It combines protocol-primary postoperative endpoints with fitted multi-study estimates while keeping their clinical definitions and study-design strata separate. Different clinical outcomes are **not** statistically combined. CR-POPF and Clavien-Dindo III+ remain separate outcomes because patient-level overlap may exist; their event counts are not added together. A separate exploratory preoperative lane covers drainage-related adverse events, cholangitis/sepsis and post-drainage pancreatitis. Single-study endpoints are moved to individual-study evidence figures.
 
 Pooled domain forests retain separate endpoint facets and exact pooling strata. The focused forest figures draw the complete pooled 95% CI as a filled diamond rather than a small centre marker over a confidence-interval bar. Diamonds appear only when a compatible random-effects model was fitted. Each binary-outcome panel labels the LEFT and RIGHT of RR = 1 separately; adverse-event and success endpoints explicitly reverse direction. Continuous panels label negative/positive mean differences and what lower values mean.
 
@@ -148,7 +148,7 @@ A hard technical failure stops the run. Technical validation is reported separat
 
 ## Latest protocol-focused analysis update (20 November 2026)
 
-The current pipeline separates strict protocol primary endpoints from clearly labelled broad sensitivities and the secondary outcome synthesis. Binary endpoints are exported as study-level 2×2 event/no-event tables; continuous endpoints retain arm-specific means, standard deviations and sample sizes. Filled CI diamonds now span each fitted pooled 95% confidence interval. The mixed-follow-up all-reported mortality result is sensitivity-only and must not be interpreted as a uniform 90-day estimate.
+The current pipeline separates strict protocol-primary endpoints, broad postoperative sensitivities and exploratory preoperative outcomes. Binary endpoints are exported as study-level 2×2 event/no-event tables; continuous endpoints retain arm-specific means, standard deviations and sample sizes. Focused forest plots display source data in a left-hand table and label the treatment favoured on each side of the effect axis. Filled CI diamonds span each fitted pooled 95% confidence interval. Mixed-follow-up mortality and mixed-definition complication pools remain sensitivity-only.
 
 ## Reproducibility
 
