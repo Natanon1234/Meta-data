@@ -741,7 +741,7 @@ p_coverage = ggplot2::ggplot(coverage, ggplot2::aes(x = Study, y = Outcome_panel
   ggplot2::labs(
     title = "Outcome coverage by study",
     x = NULL, y = NULL,
-    caption = "Rows retain distinct endpoint definitions. POOL and SENS records are not combined."
+    caption = NULL
   ) +
   theme_pub(8.5) +
   ggplot2::theme(
