@@ -339,7 +339,7 @@ if (object_ok) {
   )
 
   focused_inventory_ok = file.exists(file.path(
-    output_path, "003_Protocol Outcomes/01_Data/00_protocol_outcome_status.csv"
+    output_path, "010_Protocol Outcomes/01_Data/00_protocol_outcome_status.csv"
   ))
   add_qa(
     "Protocol outcome availability inventory",
