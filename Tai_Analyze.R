@@ -315,7 +315,7 @@ for (i in which(other_definition)) {
   # An explicit endpoint label of "grade B/C" defines a binary grade B/C
   # event even when the paper's extraction table does not separately list
   # the B and C counts. This permits like-for-like grade B/C pooling.
-  if (explicit_grade_bc_label && cl %in% c("isgps", "isgls")) {
+  if (explicit_grade_bc_label && toupper(cl) %in% c("ISGPS", "ISGLS")) {
     dat$Definition_label[i] = paste0(toupper(cl), " grade B/C")
   } else if (gr == "" || is.na(gr) || grepl("not stated|not reported", gr)) {
     dat$Definition_label[i] = if (cl == "definition not stated") "Definition not stated" else paste0(cl, "; grade not stated")
