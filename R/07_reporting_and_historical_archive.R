@@ -61,36 +61,80 @@ if (nrow(model_results_df)) {
 if (nrow(study_results_df)) save_tab(study_results_df, "08_study_level_model_inputs", "002_Study Level Output")
 if (nrow(crosscheck_df)) save_tab(crosscheck_df, "09_meta_metafor_crosscheck", "007_Additional")
 
+old_funnel_files = list.files(
+  file.path(output_path, "005_Publication Bias"),
+  pattern = "^Funnel_.*\\.(png|pdf)$", full.names = TRUE, ignore.case = TRUE
+)
+if (length(old_funnel_files)) unlink(old_funnel_files)
+
+# Include the primary, recorded sensitivity, exploratory and broad-POPF
+# synthesis lanes. Robustness-only model variants are not separate bias plots.
+publication_bias_lanes = list(
+  POOL = pool_data,
+  SENS = sens_data,
+  EXPLORATORY_POOL = exploratory_pool_data,
+  EXPLORATORY_SENS = exploratory_sens_data,
+  BROAD_POPF = broad_popf_data
+)
+publication_bias_summaries = model_results_df[
+  model_results_df$Analysis_set %in% names(publication_bias_lanes),
+  , drop = FALSE
+]
+
 publication_bias_rows = list()
-if (nrow(primary_summary)) {
-  for (i in seq_len(nrow(primary_summary))) {
-    summary_row = primary_summary[i, , drop = FALSE]
-    z = pool_data[
-      pool_data$Outcome == summary_row$Outcome &
-        pool_data$Definition_signature == summary_row$Definition_signature &
-        pool_data$Study_design == summary_row$Study_design &
-        pool_data$Protocol_category == summary_row$Protocol_category,
+if (nrow(publication_bias_summaries)) {
+  for (i in seq_len(nrow(publication_bias_summaries))) {
+    summary_row = publication_bias_summaries[i, , drop = FALSE]
+    lane_rows_for_bias = publication_bias_lanes[[summary_row$Analysis_set]]
+    same_mortality_window = if (is.na(summary_row$Mortality_window[1])) {
+      is.na(lane_rows_for_bias$Mortality_window)
+    } else {
+      lane_rows_for_bias$Mortality_window == summary_row$Mortality_window[1]
+    }
+    z = lane_rows_for_bias[
+      lane_rows_for_bias$Outcome == summary_row$Outcome &
+        lane_rows_for_bias$Definition_signature == summary_row$Definition_signature &
+        lane_rows_for_bias$Study_design == summary_row$Study_design &
+        lane_rows_for_bias$Protocol_category == summary_row$Protocol_category &
+        same_mortality_window,
       , drop = FALSE
     ]
     k = dplyr::n_distinct(z$Study)
     result_row = data.frame(
+      Analysis_set = summary_row$Analysis_set,
       Outcome = summary_row$Outcome,
       Definition_label = summary_row$Definition_label,
       Protocol_category = summary_row$Protocol_category,
       Study_design = summary_row$Study_design,
+      Mortality_window = summary_row$Mortality_window,
       Effect_measure = summary_row$Effect_measure,
       k_studies = k,
-      Funnel_plot = ifelse(k >= 10, "Eligible", "Not performed: fewer than 10 studies"),
+      Funnel_plot = "Not generated",
+      Publication_bias_interpretation = if (k < 10L) {
+        paste0("Visual only: k=", k, ". Funnel asymmetry and publication bias are not reliably assessable.")
+      } else {
+        "Visual funnel plot; formal asymmetry tests are eligible."
+      },
       Egger_p = NA_real_, Harbord_p = NA_real_, Peters_p = NA_real_,
       Asymmetry_detected = NA,
       Trimfill_k0 = NA_real_, Trimfill_estimate = NA_real_,
       Trimfill_CI95_low = NA_real_, Trimfill_CI95_high = NA_real_,
-      Trimfill_status = ifelse(k >= 10, "Pending", "Not performed: fewer than 10 studies"),
+      Trimfill_status = ifelse(k < 10L, "Not performed: fewer than 10 studies", "Pending"),
       stringsAsFactors = FALSE
     )
-    if (k >= 10) {
-      fit = tryCatch(fit_model(z, summary_row$Effect_measure, "REML"), error = function(e) NULL)
-      if (!is.null(fit)) {
+
+    # Funnel plots are generated for inspection at k >= 2. Below ten studies,
+    # they are visual-only and must not be interpreted as tests for publication
+    # bias. Formal asymmetry tests retain the k >= 10 gate.
+    fit = if (k >= 2L) {
+      tryCatch(fit_model(z, summary_row$Effect_measure, "REML"), error = function(e) NULL)
+    } else {
+      NULL
+    }
+
+    if (!is.null(fit) && all(is.finite(z$TE)) &&
+        all(is.finite(z$seTE)) && all(z$seTE > 0)) {
+      if (k >= 10L) {
         egger = tryCatch(meta::metabias(fit, method.bias = "Egger", k.min = 10), error = function(e) NULL)
         if (!is.null(egger)) result_row$Egger_p = extract_value(egger, "pval")
         if (summary_row$Effect_measure == "RR") {
@@ -115,35 +159,91 @@ if (nrow(primary_summary)) {
         } else {
           result_row$Trimfill_status = "Not applied: no asymmetry test p < 0.05."
         }
-
-        se_grid = seq(0, max(z$seTE, na.rm = TRUE) * 1.1, length.out = 100)
-        funnel_band = data.frame(
-          se = rep(se_grid, 2),
-          effect = c(as.numeric(fit$TE.random) - 1.96 * se_grid,
-                     as.numeric(fit$TE.random) + 1.96 * se_grid),
-          boundary = rep(c("Lower 95% boundary", "Upper 95% boundary"), each = length(se_grid))
-        )
-        p_funnel = ggplot2::ggplot(z, ggplot2::aes(x = TE, y = seTE)) +
-          ggplot2::geom_line(data = funnel_band, ggplot2::aes(x = effect, y = se, group = boundary),
-                             inherit.aes = FALSE, colour = col_grey, linewidth = 0.5) +
-          ggplot2::geom_point(colour = col_eus, size = 2) +
-          ggplot2::geom_vline(xintercept = as.numeric(fit$TE.random), linetype = 2, colour = col_pool) +
-          ggplot2::scale_y_reverse() +
-          ggplot2::labs(title = summary_row$Outcome,
-                        x = "Study effect", y = "Standard error") +
-          theme_pub(9)
-        save_plot(p_funnel, paste0("Funnel_", safe_name(summary_row$Outcome),
-                                   "_", safe_name(summary_row$Definition_label)),
-                  "005_Publication Bias", 7, 6)
-      } else {
-        result_row$Trimfill_status = "Not performed: the random-effects model could not be refitted."
       }
+
+      se_grid = seq(0, max(z$seTE, na.rm = TRUE) * 1.1, length.out = 100)
+      pooled_te = as.numeric(fit$TE.random)
+      funnel_band = data.frame(
+        se = rep(se_grid, 2),
+        effect = c(pooled_te - 1.96 * se_grid, pooled_te + 1.96 * se_grid),
+        boundary = rep(c("Lower 95% boundary", "Upper 95% boundary"), each = length(se_grid))
+      )
+      effect_label = switch(
+        summary_row$Effect_measure,
+        RR = "Log risk ratio",
+        HR = "Log hazard ratio",
+        SMD = "Standardised mean difference",
+        "Mean difference"
+      )
+      funnel_filename = paste(
+        "Funnel", safe_name(summary_row$Analysis_set),
+        safe_name(summary_row$Outcome), safe_name(summary_row$Definition_label),
+        safe_name(summary_row$Study_design), safe_name(summary_row$Protocol_category),
+        safe_name(summary_row$Mortality_window), sep = "_"
+      )
+      visual_note = if (k < 10L) {
+        paste0("Visual only (k = ", k, "); publication-bias assessment is not reliable.")
+      } else {
+        paste0("k = ", k, "; formal asymmetry tests are reported where estimable.")
+      }
+      funnel_title = if (summary_row$Outcome == "Postoperative mortality") {
+        paste(summary_row$Outcome, summary_row$Mortality_window, "funnel plot")
+      } else {
+        paste(summary_row$Outcome, "funnel plot")
+      }
+      funnel_title = paste(strwrap(funnel_title, width = 52), collapse = "\n")
+      p_funnel = ggplot2::ggplot(z, ggplot2::aes(x = TE, y = seTE)) +
+        ggplot2::geom_line(
+          data = funnel_band,
+          ggplot2::aes(x = effect, y = se, group = boundary),
+          inherit.aes = FALSE, colour = col_grey, linewidth = 0.5
+        ) +
+        ggplot2::geom_point(colour = col_eus, size = 2.4) +
+        ggplot2::geom_vline(xintercept = pooled_te, linetype = 2, colour = col_pool) +
+        ggplot2::scale_y_reverse() +
+        ggplot2::labs(
+          title = funnel_title,
+          subtitle = visual_note,
+          x = effect_label, y = "Standard error"
+        ) +
+        theme_pub(9) +
+        ggplot2::theme(
+          plot.title = ggplot2::element_text(size = 10),
+          plot.subtitle = ggplot2::element_text(size = 7.5, colour = col_grey)
+        )
+      save_plot(p_funnel, funnel_filename, "005_Publication Bias", 7.5, 6)
+      result_row$Funnel_plot = if (k < 10L) {
+        paste0("Generated: visual only; k=", k)
+      } else {
+        "Generated: formal-test eligible"
+      }
+      plot_index[[length(plot_index) + 1L]] = data.frame(
+        Analysis_set = "PUBLICATION_BIAS",
+        Outcome = paste(summary_row$Analysis_set, summary_row$Outcome, sep = " — "),
+        Effect_measure = summary_row$Effect_measure,
+        Definition_panels = 1L,
+        Study_effects = k,
+        Pooled_estimates = 0L,
+        Figure_PNG = file.path("005_Publication Bias", paste0(funnel_filename, ".png")),
+        Figure_PDF = file.path("005_Publication Bias", paste0(funnel_filename, ".pdf")),
+        Figure_TIFF = NA_character_,
+        stringsAsFactors = FALSE
+      )
+    } else {
+      result_row$Funnel_plot = if (k < 2L) {
+        "Not generated: fewer than two independent studies"
+      } else {
+        "Not generated: model or standard errors unavailable"
+      }
+      if (k >= 10L) result_row$Trimfill_status = "Not performed: random-effects fit unavailable"
     }
+
     publication_bias_rows[[length(publication_bias_rows) + 1L]] = result_row
   }
 }
 publication_bias = if (length(publication_bias_rows)) do.call(rbind, publication_bias_rows) else data.frame()
 save_tab(publication_bias, "10_publication_bias_eligibility", "005_Publication Bias")
+
 
 
 # ---- 15 | Protocol completion and narrative synthesis ---------------------
@@ -490,7 +590,7 @@ protocol_notes = c(
   "Continuous outcomes use mean differences when units are directly comparable and Hedges' g when SMD is explicitly specified. For median/IQR records, existing extracted analysis mean/SD values are retained when available; Wan et al. (2014) estimates are used only for arms without a complete extracted analysis pair and with compatible numeric median/IQR/sample-size inputs. Original extraction values are preserved. Unit-bearing or otherwise unconvertible median/range records remain descriptive.",
   "Hazard ratios are reconstructed from the supplied HR confidence limits where available. The current extraction contains single-study survival evidence and does not support pooled time-to-event synthesis.",
   "DerSimonian-Laird is reported as a secondary estimator. A metafor REML/Hartung-Knapp cross-check is exported for pooled groups. Harbord and Peters tests accompany Egger for binary outcomes only when at least 10 studies contribute; trim-and-fill is applied only after a flagged asymmetry test.",
-  "Prediction intervals are reported only when at least three independent studies contribute. Funnel plots and Egger tests are performed only when at least 10 independent studies contribute.",
+  "Prediction intervals are reported only when at least three independent studies contribute. Funnel plots are generated for eligible pooled strata for visual inspection; with fewer than 10 studies they are visual-only and publication bias cannot be assessed reliably. Formal Egger/Harbord/Peters tests require at least 10 independent studies.",
   "Supplementary outcome-specific forest plots retain detailed endpoint definitions and study-design strata. A combined manuscript figure brings together the protocol-specified postoperative endpoints without pooling across outcomes; protocol POOL/SENS and exploratory lanes remain separate.",
   "Exploratory outcomes outside the amended protocol are analyzed in separate EXPLORATORY_POOL and EXPLORATORY_SENS lanes and never enter the protocol primary summary. The extraction lacks device subtype, initial EUS indication, neoadjuvant-treatment, and geographic fields; these subgroup analyses are not inferred.",
   "Dataset-level descriptive characteristics are exported by study and dataset. Arm N values are outcome-level denominators and are not summed because cohort structures can overlap.",

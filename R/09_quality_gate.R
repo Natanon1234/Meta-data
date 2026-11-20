@@ -38,6 +38,12 @@ required_objects = c(
 object_ok = all(vapply(required_objects, require_object, logical(1)))
 
 if (object_ok) {
+  figure_index_qa = if (length(plot_index)) {
+    do.call(rbind, plot_index)
+  } else {
+    data.frame()
+  }
+
   primary_outcomes = c(
     "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
     "Major morbidity (Clavien-Dindo >= IIIa)",
@@ -195,6 +201,86 @@ if (object_ok) {
     "Analysis version",
     if (current_version_ok) "PASS" else "FAIL",
     paste0("Current analysis version = ", analyze_version, ".")
+  )
+
+  expected_input_figures = c(
+    "003_Forrest Plot/Fig1_outcome_coverage.png",
+    "002_Study Level Output/Fig0A_study_design_year.png",
+    "002_Study Level Output/Fig0B_dataset_arm_denominators.png",
+    "002_Study Level Output/Fig0C_extraction_role_counts.png"
+  )
+  input_figures_ok = all(file.exists(file.path(output_path, expected_input_figures)))
+  add_qa(
+    "Input and descriptive summary figures",
+    if (input_figures_ok) "PASS" else "FAIL",
+    if (input_figures_ok) {
+      "Study design/year, arm denominators, extraction roles and outcome coverage figures are present."
+    } else {
+      paste0("Missing: ", paste(expected_input_figures[!file.exists(file.path(output_path, expected_input_figures))], collapse = "; "))
+    }
+  )
+
+  pooled_forest_entries = figure_index_qa[
+    figure_index_qa$Analysis_set %in% c("POOL", "BROAD_POPF") &
+      grepl("004_Pooled Plot/", figure_index_qa$Figure_PNG, fixed = TRUE),
+    , drop = FALSE
+  ]
+  pooled_forest_ok = nrow(pooled_forest_entries) > 0L &&
+    all(pooled_forest_entries$Pooled_estimates > 0L) &&
+    all(file.exists(file.path(output_path, pooled_forest_entries$Figure_PNG)))
+  add_qa(
+    "Pooled forest diamonds and figure routing",
+    if (pooled_forest_ok) "PASS" else "FAIL",
+    if (pooled_forest_ok) {
+      paste0(nrow(pooled_forest_entries), " pooled domain forest(s) contain fitted pooled estimates and diamond rows.")
+    } else {
+      "Pooled domain figures must contain a fitted estimate/diamond and be saved in 004_Pooled Plot."
+    }
+  )
+
+  individual_forest_entries = figure_index_qa[
+    figure_index_qa$Analysis_set == "INDIVIDUAL_EVIDENCE",
+    , drop = FALSE
+  ]
+  individual_forest_ok = nrow(individual_forest_entries) > 0L &&
+    all(grepl("^002_Study Level Output/", individual_forest_entries$Figure_PNG)) &&
+    all(individual_forest_entries$Pooled_estimates == 0L) &&
+    all(file.exists(file.path(output_path, individual_forest_entries$Figure_PNG)))
+  add_qa(
+    "Single-study and unpooled forest routing",
+    if (individual_forest_ok) "PASS" else "FAIL",
+    if (individual_forest_ok) {
+      paste0(nrow(individual_forest_entries), " individual-evidence domain forest(s) are saved outside pooled figures and contain no pooled diamonds.")
+    } else {
+      "Unpooled and single-study forest figures must be routed to 002_Study Level Output without summary diamonds."
+    }
+  )
+
+  funnel_entries = figure_index_qa[
+    figure_index_qa$Analysis_set == "PUBLICATION_BIAS",
+    , drop = FALSE
+  ]
+  funnel_files_ok = nrow(funnel_entries) > 0L &&
+    all(file.exists(file.path(output_path, funnel_entries$Figure_PNG))) &&
+    all(file.exists(file.path(output_path, funnel_entries$Figure_PDF)))
+  sparse_funnel_rows = if (exists("publication_bias")) {
+    publication_bias[publication_bias$k_studies < 10L, , drop = FALSE]
+  } else data.frame()
+  sparse_funnel_note_ok = !nrow(sparse_funnel_rows) || (
+    all(grepl("visual only", sparse_funnel_rows$Funnel_plot, ignore.case = TRUE)) &&
+    all(grepl("not reliably assessable", sparse_funnel_rows$Publication_bias_interpretation, ignore.case = TRUE)) &&
+    all(is.na(sparse_funnel_rows$Egger_p) &
+        is.na(sparse_funnel_rows$Harbord_p) &
+        is.na(sparse_funnel_rows$Peters_p))
+  )
+  add_qa(
+    "Publication-bias funnel plots and sparse-evidence warning",
+    if (funnel_files_ok && sparse_funnel_note_ok) "PASS" else "FAIL",
+    if (funnel_files_ok && sparse_funnel_note_ok) {
+      paste0(nrow(funnel_entries), " funnel plots generated; sparse plots are labelled visual-only and formal tests remain gated.")
+    } else {
+      "Funnel plots, visual-only caveats or formal-test eligibility rules are incomplete."
+    }
   )
 }
 

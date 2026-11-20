@@ -16,27 +16,37 @@ forest_axis_label = function(measure) {
 forest_direction_caption = function(measure, outcome = NULL, composite = FALSE) {
   if (measure == "RR") {
     if (composite) {
-      return("For success outcomes RR > 1 favours EUS-CDS; for adverse events RR < 1 favours EUS-CDS.")
+      return("Success: RR > 1 favours EUS-CDS; RR < 1 favours ERCP. Adverse events: RR < 1 favours EUS-CDS; RR > 1 favours ERCP.")
     }
-    if (!is.null(outcome) && outcome %in% c("R0 resection", "Technical success", "Clinical success")) {
-      return("RR > 1 favours EUS-CDS.")
+    if (!is.null(outcome) && grepl("success|R0 resection", outcome, ignore.case = TRUE)) {
+      return("RR > 1 favours EUS-CDS; RR < 1 favours ERCP.")
     }
-    return("RR < 1 favours EUS-CDS for adverse events.")
+    return("For adverse events, RR < 1 favours EUS-CDS; RR > 1 favours ERCP.")
   }
-  if (measure == "HR") return("HR < 1 favours EUS-CDS.")
-  if (!is.null(outcome) && outcome == "Days from drainage to surgery") {
-    return("Negative values indicate shorter time to surgery; this endpoint is descriptive.")
+  if (measure == "HR") return("HR < 1 indicates a lower event hazard with EUS-CDS; HR > 1 indicates a lower event hazard with ERCP.")
+  if (measure %in% c("MD", "SMD")) {
+    if (composite) return("MD < 0 means lower values with EUS-CDS; MD > 0 means lower values with ERCP. Clinical benefit depends on the outcome.")
+    if (!is.null(outcome) && grepl("operative time|blood loss|length of stay|hospital stay", outcome, ignore.case = TRUE)) {
+      return("Lower values favour EUS-CDS (MD < 0); higher values favour ERCP.")
+    }
+    return("MD < 0 means a lower value with EUS-CDS; MD > 0 means a lower value with ERCP. Clinical benefit depends on the outcome.")
   }
-  if (composite) {
-    return("Reference line = 0; each outcome is shown in its own section on an outcome-specific scale.")
-  }
-  "Negative values indicate a lower mean with EUS-CDS."
+  "Effect direction is outcome-specific."
 }
 forest_ci_caption = "Squares = studies; diamonds = pooled estimates; dashed line = no effect."
 
 compact_study_label = function(study, dataset = NULL) {
   study = as.character(study)
   dataset = as.character(dataset)
+  dataset[is.na(dataset)] = ""
+  dataset_short = dataset
+  dataset_short[grepl("propensity-score matched", dataset, ignore.case = TRUE)] = "PSM"
+  dataset_short[grepl("intention-to-treat", dataset, ignore.case = TRUE)] = "ITT"
+  dataset_short[grepl("other / unclear", dataset, ignore.case = TRUE)] = "cohort"
+  dataset_short[grepl("as-treated", dataset, ignore.case = TRUE)] = "as-treated"
+  dataset_short[grepl("unmatched", dataset, ignore.case = TRUE)] = "unmatched"
+  dataset_short[grepl("per attempt", dataset, ignore.case = TRUE)] = "per attempt"
+  dataset = dataset_short
   out = study
   dup = duplicated(study) | duplicated(study, fromLast = TRUE)
   out[dup & nzchar(dataset)] = paste0(study[dup & nzchar(dataset)], " (", dataset[dup & nzchar(dataset)], ")")
@@ -49,6 +59,112 @@ wrap_forest_strip = function(x, width = 34) {
       paste(strwrap(z, width = width), collapse = "\n")
     }, character(1)), collapse = "\n")
   }, character(1))
+}
+
+# Disambiguate repeated records only within the same displayed endpoint panel.
+# This avoids overloading labels when one cohort contributes to several outcomes.
+disambiguate_panel_study_labels = function(panel, label, series) {
+  key = paste(as.character(panel), as.character(label), as.character(series), sep = " ||| ")
+  duplicated_key = duplicated(key) | duplicated(key, fromLast = TRUE)
+  occurrence = ave(seq_along(key), key, FUN = seq_along)
+  use_suffix = duplicated_key & as.character(series) == "Study"
+  label[use_suffix] = paste0(label[use_suffix], " [", occurrence[use_suffix], "]")
+  label
+}
+
+compact_definition_label = function(outcome, definition) {
+  outcome = tolower(as.character(outcome))
+  definition = trimws(as.character(definition))
+  z = tolower(definition)
+  out = definition
+
+  out[is.na(z) | !nzchar(z) | grepl("^definition not stated$", z)] = ""
+  out[grepl("grade definition not confirmed|grades? not stated", z)] = "Grade unspecified"
+  out[grepl("clavien-dindo.*grades? 1-5|grades? 1-5.*any", z)] = "All grades"
+  out[grepl("grade b/c", z) & grepl("grade b/c", outcome)] = ""
+  out[grepl("clavien-dindo grade iii or higher", z) &
+        grepl("clavien-dindo", outcome)] = ""
+  out[grepl("^(30-day|90-day|in-hospital|unclear / not stated) mortality$", z)] = ""
+  out[grepl("^not applicable$", z)] = ""
+  out[is.na(out)] = ""
+  out
+}
+
+# Add study-design/protocol text only when it distinguishes otherwise
+# identical outcome-definition panels.
+compact_outcome_panel = function(x) {
+  outcome = as.character(x$Outcome)
+  definition = compact_definition_label(outcome, x$Definition_label)
+  window = as.character(x$Mortality_window)
+  window[is.na(window) | !nzchar(window) | window == "not applicable"] = ""
+  window[outcome != "Postoperative mortality"] = ""
+
+  panel_text = vapply(seq_len(nrow(x)), function(i) {
+    bits = c(outcome[i], definition[i], window[i])
+    paste(bits[nzchar(bits)], collapse = "\n")
+  }, character(1))
+  base_key = paste(outcome, definition, window, sep = " ||| ")
+  design = as.character(x$Study_design)
+  protocol = as.character(x$Protocol_category)
+  signature = as.character(x$Definition_signature)
+  design[is.na(design)] = ""
+  protocol[is.na(protocol)] = ""
+  signature[is.na(signature)] = ""
+
+  for (key in unique(base_key)) {
+    idx = which(base_key == key)
+    designs = unique(design[idx][nzchar(design[idx])])
+    protocols = unique(protocol[idx][nzchar(protocol[idx])])
+    if (length(designs) > 1L) {
+      panel_text[idx] = paste(panel_text[idx], design[idx], sep = "\n")
+    }
+    if (length(protocols) > 1L) {
+      panel_text[idx] = paste(panel_text[idx], protocol[idx], sep = "\n")
+    }
+
+    stratum_key = paste(base_key, design, protocol, sep = " ||| ")
+    for (subkey in unique(stratum_key[idx])) {
+      j = idx[stratum_key[idx] == subkey]
+      signatures = unique(signature[j][nzchar(signature[j])])
+      if (length(signatures) > 1L) {
+        for (m in seq_along(signatures)) {
+          k = j[signature[j] == signatures[m]]
+          panel_text[k] = paste(panel_text[k], paste0("Definition ", m), sep = "\n")
+        }
+      }
+    }
+  }
+  panel_text
+}
+
+# Match extraction rows to actual fitted models. Only these strata can carry
+# pooled diamonds or appear in pooled composite figures.
+pooled_stratum_key = function(x, effect_field) {
+  fields = c("Outcome", "Definition_signature", "Study_design",
+             "Protocol_category", "Mortality_window")
+  values = lapply(fields, function(nm) {
+    z = if (nm %in% names(x)) as.character(x[[nm]]) else rep("", nrow(x))
+    z[is.na(z)] = ""
+    z
+  })
+  effect = if (effect_field %in% names(x)) as.character(x[[effect_field]]) else rep("", nrow(x))
+  effect[is.na(effect)] = ""
+  do.call(paste, c(values, list(effect), sep = " ||| "))
+}
+
+rows_with_pooled_summary = function(rows, summaries) {
+  if (!nrow(rows) || !nrow(summaries)) return(rows[0, , drop = FALSE])
+  row_keys = pooled_stratum_key(rows, "Analysis_measure")
+  summary_keys = unique(pooled_stratum_key(summaries, "Effect_measure"))
+  rows[row_keys %in% summary_keys, , drop = FALSE]
+}
+
+rows_without_pooled_summary = function(rows, summaries) {
+  if (!nrow(rows)) return(rows)
+  if (!nrow(summaries)) return(rows)
+  row_keys = pooled_stratum_key(rows, "Analysis_measure")
+  summary_keys = unique(pooled_stratum_key(summaries, "Effect_measure"))
+  rows[!row_keys %in% summary_keys, , drop = FALSE]
 }
 
 make_summary_diamonds = function(x, panel_field, half_height = 0.30) {
@@ -85,7 +201,7 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
     if (length(measure) != 1L || is.na(measure)) next
     plot_data = data.frame(
       Panel_label = paste(x$Definition_label, x$Study_design, sep = "\n"),
-      Study_label = compact_study_label(x$Study, x$Dataset),
+      Study_label = compact_study_label(x$Study, x$Dataset_class),
       Estimate = x$Estimate, CI_low = x$CI95_low_calc, CI_high = x$CI95_high_calc,
       Series = "Study", stringsAsFactors = FALSE
     )
@@ -165,7 +281,7 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
         subtitle = NULL,
         x = forest_axis_label(measure),
         y = NULL,
-        caption = forest_ci_caption,
+        caption = paste(forest_direction_caption(measure, outcome), forest_ci_caption),
         colour = NULL, shape = NULL
       ) +
       theme_pub(9) +
@@ -231,8 +347,14 @@ classify_composite_domain = function(outcome) {
   "Other outcomes"
 }
 
-write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
+write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder = NULL) {
   if (!nrow(lane_rows)) return(invisible(NULL))
+  if (nrow(lane_summary)) lane_rows = rows_with_pooled_summary(lane_rows, lane_summary)
+  if (!nrow(lane_rows)) return(invisible(NULL))
+  if (is.null(folder)) {
+    folder = if (lane %in% c("POOL", "BROAD_POPF")) "004_Pooled Plot" else
+      if (lane == "INDIVIDUAL_EVIDENCE") "002_Study Level Output" else "007_Additional"
+  }
   lane_rows$Composite_domain = vapply(
     lane_rows$Outcome, classify_composite_domain, character(1)
   )
@@ -252,12 +374,10 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
       x = domain_rows[domain_rows$Analysis_measure == measure, , drop = FALSE]
       if (!nrow(x)) next
 
+      x$Outcome_section = compact_outcome_panel(x)
       study_plot = data.frame(
-        Outcome_section = paste(
-          x$Outcome, x$Definition_label, x$Study_design, x$Protocol_category,
-          sep = "\n"
-        ),
-        Study_label = compact_study_label(x$Study, x$Dataset),
+        Outcome_section = x$Outcome_section,
+        Study_label = compact_study_label(x$Study, x$Dataset_class),
         Estimate = x$Estimate,
         CI_low = x$CI95_low_calc,
         CI_high = x$CI95_high_calc,
@@ -269,7 +389,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
       if (nrow(lane_summary)) {
         strata = unique(x[, c(
           "Outcome", "Definition_signature", "Definition_label",
-          "Study_design", "Protocol_category"
+          "Study_design", "Protocol_category", "Mortality_window", "Outcome_section"
         ), drop = FALSE])
         for (j in seq_len(nrow(strata))) {
           g = strata[j, , drop = FALSE]
@@ -278,15 +398,13 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
               lane_summary$Effect_measure == measure &
               lane_summary$Definition_signature == g$Definition_signature &
               lane_summary$Study_design == g$Study_design &
-              lane_summary$Protocol_category == g$Protocol_category,
+              lane_summary$Protocol_category == g$Protocol_category &
+              lane_summary$Mortality_window == g$Mortality_window,
             , drop = FALSE
           ]
           if (!nrow(pooled)) next
           pooled_parts[[length(pooled_parts) + 1L]] = data.frame(
-            Outcome_section = paste(
-              g$Outcome, g$Definition_label, g$Study_design,
-              sep = "\n"
-            ),
+            Outcome_section = g$Outcome_section,
             Study_label = "Pooled estimate",
             Estimate = pooled$Random_effect_estimate[1],
             CI_low = pooled$CI95_low[1],
@@ -295,13 +413,22 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
             stringsAsFactors = FALSE
           )
         }
+        if (!length(pooled_parts)) {
+          stop("Eligible pooled rows produced no pooled diamonds for ", domain, " (", lane, ").", call. = FALSE)
+        }
       }
+      study_plot$Study_label = disambiguate_panel_study_labels(
+        study_plot$Outcome_section, study_plot$Study_label, study_plot$Series
+      )
       plot_data = study_plot
       if (length(pooled_parts)) plot_data = rbind(plot_data, do.call(rbind, pooled_parts))
-      plot_data = plot_data[
-        is.finite(plot_data$Estimate) & is.finite(plot_data$CI_low) &
-          is.finite(plot_data$CI_high), , drop = FALSE
-      ]
+      valid_effect = is.finite(plot_data$Estimate) &
+        is.finite(plot_data$CI_low) & is.finite(plot_data$CI_high)
+      if (measure %in% c("RR", "HR")) {
+        valid_effect = valid_effect & plot_data$Estimate > 0 &
+          plot_data$CI_low > 0 & plot_data$CI_high > 0
+      }
+      plot_data = plot_data[valid_effect, , drop = FALSE]
       if (!nrow(plot_data)) next
 
       plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
@@ -313,10 +440,13 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
       panel_y_levels = lapply(split(plot_data, plot_data$Outcome_section), function(g) {
         study_keys = unique(g$Y_key[g$Series == "Study"])
         pooled_keys = unique(g$Y_key[g$Series == "Pooled"])
-        rev(c(study_keys, pooled_keys))
+        c(study_keys, pooled_keys)
       })
       y_levels = unique(unlist(panel_y_levels, use.names = FALSE))
       plot_data$Y_key = factor(plot_data$Y_key, levels = y_levels)
+      if (anyNA(plot_data$Y_key)) {
+        stop("A pooled or study row has no matching domain-panel key: ", domain, call. = FALSE)
+      }
       y_labels = setNames(plot_data$Study_label, plot_data$Y_key)
 
       study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
@@ -354,11 +484,13 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
         ) +
         ggplot2::scale_colour_manual(
           values = c("Study" = col_eus, "Pooled" = col_pool),
-          labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
+          labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"),
+          drop = TRUE
         ) +
         ggplot2::scale_shape_manual(
           values = c("Study" = 15, "Pooled" = 18),
-          labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
+          labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"),
+          drop = TRUE
         ) +
         ggplot2::facet_wrap(
           ~Outcome_section,
@@ -367,16 +499,27 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
           strip.position = "top"
         ) +
         ggplot2::labs(
-          title = paste(domain, "outcomes", ifelse(lane == "POOL", "", paste0("— ", tolower(lane), " analysis"))),
+          title = if (lane == "INDIVIDUAL_EVIDENCE") {
+            paste(domain, "— individual-study evidence")
+          } else {
+            paste(domain, "outcomes", ifelse(lane == "POOL", "", paste0("— ", tolower(lane), " analysis")))
+          },
           x = forest_axis_label(measure), y = NULL, colour = NULL, shape = NULL,
-          caption = forest_ci_caption
+          caption = paste(
+            forest_direction_caption(measure, composite = TRUE),
+            if (lane == "INDIVIDUAL_EVIDENCE") {
+              "Squares = study estimates; dashed line = no effect."
+            } else {
+              forest_ci_caption
+            }
+          )
         ) +
         theme_pub(8.5) +
         ggplot2::theme(
           axis.text.y = ggplot2::element_text(size = 7.0),
           strip.text = ggplot2::element_text(hjust = 0, face = "bold", size = 8.5),
           panel.spacing = grid::unit(0.9, "lines"),
-          legend.position = "bottom"
+          legend.position = if (lane == "INDIVIDUAL_EVIDENCE") "none" else "bottom"
         )
       if (measure %in% c("RR", "HR")) p = p + ggplot2::scale_x_log10()
 
@@ -384,7 +527,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
       n_rows_per_col = ceiling(n_sections / 2)
       height = min(20, max(6.5, 2.6 + 0.62 * n_rows_per_col + 0.32 * nrow(plot_data)))
       filename = paste(lane, measure, safe_name(domain), "combined", sep = "_")
-      save_plot(p, filename, "004_Pooled Plot", width = 12.5, height = height)
+      save_plot(p, filename, folder, width = 12.5, height = height)
       plot_index[[length(plot_index) + 1L]] <<- data.frame(
         Analysis_set = lane,
         Outcome = paste(domain, "combined outcomes"),
@@ -392,8 +535,8 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
         Definition_panels = n_sections,
         Study_effects = sum(plot_data$Series == "Study"),
         Pooled_estimates = sum(plot_data$Series == "Pooled"),
-        Figure_PNG = file.path("004_Pooled Plot", paste0(filename, ".png")),
-        Figure_PDF = file.path("004_Pooled Plot", paste0(filename, ".pdf")),
+        Figure_PNG = file.path(folder, paste0(filename, ".png")),
+        Figure_PDF = file.path(folder, paste0(filename, ".pdf")),
         Figure_TIFF = NA_character_,
         stringsAsFactors = FALSE
       )
@@ -418,24 +561,20 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
     "Postoperative mortality"
   )
 
-  x = lane_rows[
-    lane_rows$Outcome %in% outcomes &
-      lane_rows$Protocol_category == "Main" &
-      lane_rows$Analysis_measure == "RR",
+  x = rows_with_pooled_summary(lane_rows, lane_summary)
+  x = x[
+    x$Outcome %in% outcomes &
+      x$Protocol_category == "Main" &
+      x$Analysis_measure == "RR",
     , drop = FALSE
   ]
   if (!nrow(x)) return(invisible(NULL))
 
-  x$Endpoint_panel = paste(
-    x$Outcome,
-    x$Definition_label,
-    ifelse(x$Outcome == "Postoperative mortality", x$Mortality_window, ""),
-    sep = "\n"
-  )
+  x$Endpoint_panel = compact_outcome_panel(x)
 
   study_plot = data.frame(
     Endpoint_panel = x$Endpoint_panel,
-    Study_label = compact_study_label(x$Study, x$Dataset),
+    Study_label = compact_study_label(x$Study, x$Dataset_class),
     Estimate = x$Estimate,
     CI_low = x$CI95_low_calc,
     CI_high = x$CI95_high_calc,
@@ -446,7 +585,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
   pooled_parts = list()
   strata = unique(x[, c(
     "Outcome", "Definition_signature", "Definition_label",
-    "Study_design", "Protocol_category", "Mortality_window"
+    "Study_design", "Protocol_category", "Mortality_window", "Endpoint_panel"
   ), drop = FALSE])
 
   for (j in seq_len(nrow(strata))) {
@@ -463,12 +602,8 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
     if (!nrow(pooled)) next
 
     pooled_parts[[length(pooled_parts) + 1L]] = data.frame(
-      Endpoint_panel = paste(
-        g$Outcome, g$Definition_label,
-        ifelse(g$Outcome == "Postoperative mortality", g$Mortality_window, ""),
-        sep = "\n"
-      ),
-      Study_label = "Pooled random-effects estimate",
+      Endpoint_panel = g$Endpoint_panel,
+      Study_label = "Pooled estimate",
       Estimate = pooled$Random_effect_estimate[1],
       CI_low = pooled$CI95_low[1],
       CI_high = pooled$CI95_high[1],
@@ -477,6 +612,12 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
     )
   }
 
+  if (!length(pooled_parts)) {
+    stop("Primary endpoints have study rows but no matched pooled summary estimates.", call. = FALSE)
+  }
+  study_plot$Study_label = disambiguate_panel_study_labels(
+    study_plot$Endpoint_panel, study_plot$Study_label, study_plot$Series
+  )
   plot_data = study_plot
   if (length(pooled_parts)) {
     plot_data = rbind(plot_data, do.call(rbind, pooled_parts))
@@ -495,8 +636,6 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
 
   # Put the pooled row at the bottom of every panel. Because the y variable is
   # discrete, facetting can now drop unused study rows independently.
-  study_levels = unique(study_plot$Study_label)
-  pooled_levels = unique(pooled_parts[[1]]$Study_label)
   plot_data$Endpoint_panel = factor(
     wrap_forest_strip(plot_data$Endpoint_panel, 52),
     levels = wrap_forest_strip(unique(study_plot$Endpoint_panel), 52)
@@ -507,10 +646,13 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
   panel_y_levels = lapply(split(plot_data, plot_data$Endpoint_panel), function(g) {
     study_keys = unique(g$Y_key[g$Series == "Study"])
     pooled_keys = unique(g$Y_key[g$Series == "Pooled"])
-    rev(c(study_keys, pooled_keys))
+    c(study_keys, pooled_keys)
   })
   y_levels = unique(unlist(panel_y_levels, use.names = FALSE))
   plot_data$Y_key = factor(plot_data$Y_key, levels = y_levels)
+  if (anyNA(plot_data$Y_key)) {
+    stop("A primary pooled or study row has no matching endpoint-panel key.", call. = FALSE)
+  }
   y_labels = setNames(plot_data$Study_label, plot_data$Y_key)
 
   study_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
@@ -589,7 +731,10 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
       y = NULL,
       colour = NULL,
       shape = NULL,
-      caption = "Squares = studies; diamonds = pooled estimates; dashed line = no effect."
+      caption = paste(
+        "Adverse events: RR < 1 favours EUS-CDS; RR > 1 favours ERCP.",
+        "Squares = studies; diamonds = pooled estimates; dashed line = no effect."
+      )
     ) +
     theme_pub(9) +
     ggplot2::theme(
@@ -704,30 +849,76 @@ if (any(runtime_invariants$Status != "PASS")) {
 }
 save_tab(runtime_invariants, "11_runtime_protocol_invariants", "008_Protocol Audit")
 
-write_outcome_figures("POOL", pool_plot_rows, primary_summary, "003_Forrest Plot")
-write_outcome_figures("SENS", sens_plot_rows, sens_summary, "007_Additional")
-write_outcome_figures("EXPLORATORY_POOL", exploratory_pool_plot_rows, exploratory_pool_summary, "007_Additional")
-write_outcome_figures("EXPLORATORY_SENS", exploratory_sens_plot_rows, exploratory_sens_summary, "007_Additional")
-write_outcome_figures("SINGLE_DESC_INDIRECT", unpooled_plot_rows, data.frame(), "002_Study Level Output")
-write_outcome_figures("BROAD_POPF", broad_popf_data, broad_popf_summary, "004_Pooled Plot")
-write_domain_composite_figures("BROAD_POPF", broad_popf_data, broad_popf_summary)
-write_primary_outcomes_figure(pool_plot_rows, primary_summary)
-write_domain_composite_figures("POOL", pool_plot_rows, primary_summary)
-write_domain_composite_figures("SENS", sens_plot_rows, sens_summary)
-write_domain_composite_figures("EXPLORATORY_POOL", exploratory_pool_plot_rows, exploratory_pool_summary)
-write_domain_composite_figures("EXPLORATORY_SENS", exploratory_sens_plot_rows, exploratory_sens_summary)
-write_domain_composite_figures("SINGLE_DESC_INDIRECT", unpooled_plot_rows, data.frame())
+# Remove stale forest figures from prior runs so the figure package reflects
+# the current compact design rather than leaving superseded one-outcome plots.
+for (folder in c("002_Study Level Output", "003_Forrest Plot",
+                 "004_Pooled Plot", "007_Additional")) {
+  old_figures = list.files(
+    file.path(output_path, folder),
+    pattern = "\\.(png|pdf|tiff)$", full.names = TRUE, ignore.case = TRUE
+  )
+  if (length(old_figures)) unlink(old_figures)
+}
+
+pool_pooled_rows = rows_with_pooled_summary(pool_plot_rows, primary_summary)
+pool_individual_rows = rows_without_pooled_summary(pool_plot_rows, primary_summary)
+sens_pooled_rows = rows_with_pooled_summary(sens_plot_rows, sens_summary)
+sens_individual_rows = rows_without_pooled_summary(sens_plot_rows, sens_summary)
+exploratory_pool_pooled_rows = rows_with_pooled_summary(
+  exploratory_pool_plot_rows, exploratory_pool_summary
+)
+exploratory_pool_individual_rows = rows_without_pooled_summary(
+  exploratory_pool_plot_rows, exploratory_pool_summary
+)
+exploratory_sens_pooled_rows = rows_with_pooled_summary(
+  exploratory_sens_plot_rows, exploratory_sens_summary
+)
+exploratory_sens_individual_rows = rows_without_pooled_summary(
+  exploratory_sens_plot_rows, exploratory_sens_summary
+)
+
+# Pooled forests combine compatible outcomes by clinical domain. The primary
+# figure contains only endpoints with an actual multi-study pooled estimate.
+write_primary_outcomes_figure(pool_pooled_rows, primary_summary)
+write_domain_composite_figures("POOL", pool_pooled_rows, primary_summary, "004_Pooled Plot")
+write_domain_composite_figures("BROAD_POPF", broad_popf_data, broad_popf_summary, "004_Pooled Plot")
+write_domain_composite_figures("SENS", sens_pooled_rows, sens_summary, "007_Additional")
+write_domain_composite_figures(
+  "EXPLORATORY_POOL", exploratory_pool_pooled_rows,
+  exploratory_pool_summary, "007_Additional"
+)
+write_domain_composite_figures(
+  "EXPLORATORY_SENS", exploratory_sens_pooled_rows,
+  exploratory_sens_summary, "007_Additional"
+)
+
+# One compact domain forest per measure holds all non-pooled individual evidence.
+# Single-study outcomes therefore live with individual-study outputs, not in
+# pooled folders; they receive no artificial summary diamond.
+individual_evidence_rows = dplyr::bind_rows(
+  pool_individual_rows, sens_individual_rows,
+  exploratory_pool_individual_rows, exploratory_sens_individual_rows,
+  unpooled_plot_rows
+)
+write_domain_composite_figures(
+  "INDIVIDUAL_EVIDENCE", individual_evidence_rows, data.frame(),
+  "002_Study Level Output"
+)
 
 # ---- 13 | Data coverage visualisation -------------------------------------
 role_levels = c("POOL", "SENS", "SINGLE", "DESC", "INDIRECT", "NODATA")
 coverage = dat %>%
   dplyr::mutate(Role_rank = match(Role, role_levels)) %>%
-  dplyr::group_by(Outcome, Definition_label, Study) %>%
+  dplyr::mutate(Outcome_panel = compact_outcome_panel(.)) %>%
+  dplyr::group_by(Outcome_panel, Study) %>%
   dplyr::slice_min(order_by = Role_rank, n = 1, with_ties = FALSE) %>%
   dplyr::ungroup() %>%
   dplyr::mutate(Role = factor(Role, levels = role_levels),
-                Outcome_panel = paste0(Outcome, "\n", Definition_label))
-coverage$Outcome_panel = factor(coverage$Outcome_panel, levels = rev(unique(coverage$Outcome_panel)))
+                Outcome_panel = Outcome_panel)
+coverage$Outcome_panel = factor(
+  wrap_forest_strip(coverage$Outcome_panel, 40),
+  levels = rev(wrap_forest_strip(unique(coverage$Outcome_panel), 40))
+)
 p_coverage = ggplot2::ggplot(coverage, ggplot2::aes(x = Study, y = Outcome_panel, fill = Role)) +
   ggplot2::geom_tile(colour = "white", linewidth = 0.7) +
   ggplot2::scale_fill_manual(
@@ -752,5 +943,127 @@ p_coverage = ggplot2::ggplot(coverage, ggplot2::aes(x = Study, y = Outcome_panel
   )
 save_plot(p_coverage, "Fig1_outcome_coverage", "003_Forrest Plot", 10,
           max(7, 0.30 * nlevels(coverage$Outcome_panel) + 2))
+plot_index[[length(plot_index) + 1L]] = data.frame(
+  Analysis_set = "INPUT_SUMMARY", Outcome = "Outcome coverage by study",
+  Effect_measure = "Coverage", Definition_panels = nlevels(coverage$Outcome_panel),
+  Study_effects = dplyr::n_distinct(coverage$Study), Pooled_estimates = 0L,
+  Figure_PNG = file.path("003_Forrest Plot", "Fig1_outcome_coverage.png"),
+  Figure_PDF = file.path("003_Forrest Plot", "Fig1_outcome_coverage.pdf"),
+  Figure_TIFF = NA_character_, stringsAsFactors = FALSE
+)
+
+# Study design and publication year overview.
+study_overview_plot = study_overview %>%
+  dplyr::distinct(Study, Study_year, Study_design) %>%
+  dplyr::mutate(Study = factor(Study, levels = rev(study_overview$Study[order(study_overview$Study_year)])))
+p_study_design = ggplot2::ggplot(
+  study_overview_plot,
+  ggplot2::aes(x = Study_year, y = Study, colour = Study_design)
+) +
+  ggplot2::geom_point(size = 3) +
+  ggplot2::scale_x_continuous(breaks = sort(unique(study_overview_plot$Study_year))) +
+  ggplot2::labs(title = "Included studies", x = "Publication year", y = NULL, colour = "Design") +
+  theme_pub(9) +
+  ggplot2::theme(axis.text.y = ggplot2::element_text(size = 8))
+save_plot(p_study_design, "Fig0A_study_design_year", "002_Study Level Output", 9, 4.8)
+plot_index[[length(plot_index) + 1L]] = data.frame(
+  Analysis_set = "INPUT_SUMMARY", Outcome = "Study design and publication year",
+  Effect_measure = "Descriptive", Definition_panels = 1L, Study_effects = nrow(study_overview_plot),
+  Pooled_estimates = 0L, Figure_PNG = file.path("002_Study Level Output", "Fig0A_study_design_year.png"),
+  Figure_PDF = file.path("002_Study Level Output", "Fig0A_study_design_year.pdf"),
+  Figure_TIFF = NA_character_, stringsAsFactors = FALSE
+)
+
+# Largest observed outcome-level arm denominators within each extracted dataset.
+# Values are not summed across outcomes or overlapping dataset definitions.
+dataset_plot_data = dataset_characteristics %>%
+  dplyr::mutate(
+    Dataset_class = ifelse(is.na(Dataset_class) | !nzchar(Dataset_class), "Other/unclear", Dataset_class),
+    Dataset_short = dplyr::case_when(
+      grepl("whole randomized cohort", Dataset, ignore.case = TRUE) ~ "Whole RCT (ITT)",
+      grepl("PD subgroup by randomized arm", Dataset, ignore.case = TRUE) ~ "PD subgroup by arm",
+      grepl("^PD subgroup$", trimws(Dataset), ignore.case = TRUE) ~ "PD subgroup",
+      grepl("ITT and as-treated", Dataset, ignore.case = TRUE) ~ "ITT / as-treated",
+      grepl("ITT: first-intent", Dataset, ignore.case = TRUE) ~ "ITT (PD-only)",
+      grepl("PSM.*PDAC", Dataset, ignore.case = TRUE) ~ "Matched PDAC",
+      grepl("unmatched", Dataset, ignore.case = TRUE) ~ "Unmatched PD-only",
+      grepl("PSM|matched", Dataset, ignore.case = TRUE) ~ "Matched PD-only",
+      grepl("as-treated", Dataset, ignore.case = TRUE) ~ "As-treated PD-only",
+      grepl("per attempt", Dataset, ignore.case = TRUE) ~ "Per attempt",
+      grepl("mixed EUS-BD", Dataset, ignore.case = TRUE) ~ "Mixed EUS-BD",
+      grepl("EUS-CDS arm only", Dataset, ignore.case = TRUE) ~ "EUS-CDS only",
+      grepl("all-comer", Dataset, ignore.case = TRUE) ~ "All-comer RCT",
+      grepl("^all$", trimws(Dataset), ignore.case = TRUE) ~ "All cohort",
+      TRUE ~ "Other cohort"
+    ),
+    Dataset_label = paste0(Study, " — ", Dataset_short),
+    EUS_CDS_N_max = as.numeric(EUS_CDS_N_max),
+    ERCP_N_max = as.numeric(ERCP_N_max)
+  )
+dataset_n_long = dplyr::bind_rows(
+  dataset_plot_data %>%
+    dplyr::transmute(Dataset_label, Study, Arm = "EUS arm", N = EUS_CDS_N_max),
+  dataset_plot_data %>%
+    dplyr::transmute(Dataset_label, Study, Arm = "ERCP", N = ERCP_N_max)
+) %>% dplyr::filter(is.finite(N), N > 0)
+dataset_n_levels = rev(dataset_plot_data$Dataset_label[
+  dataset_plot_data$Dataset_label %in% unique(as.character(dataset_n_long$Dataset_label))
+])
+dataset_n_long$Dataset_label = factor(dataset_n_long$Dataset_label, levels = dataset_n_levels)
+p_dataset_n = ggplot2::ggplot(
+  dataset_n_long,
+  ggplot2::aes(x = N, y = Dataset_label, colour = Arm, shape = Arm)
+) +
+  ggplot2::geom_point(size = 2.7, position = ggplot2::position_dodge(width = 0.48)) +
+  ggplot2::scale_x_log10(
+    breaks = c(4, 5, 10, 25, 50, 100, 250, 500, 1000),
+    labels = c("4", "5", "10", "25", "50", "100", "250", "500", "1,000")
+  ) +
+  ggplot2::scale_colour_manual(values = c("EUS arm" = col_eus, "ERCP" = col_pool)) +
+  ggplot2::labs(
+    title = "Reported arm sizes by cohort",
+    x = "Participants (log scale)", y = NULL, colour = NULL, shape = NULL,
+    caption = "Largest outcome-level N per arm; overlapping cohorts are not summed."
+  ) +
+  theme_pub(8.5) +
+  ggplot2::theme(axis.text.y = ggplot2::element_text(size = 7.2))
+dataset_n_height = max(7.5, 0.34 * nlevels(dataset_n_long$Dataset_label) + 2.5)
+save_plot(p_dataset_n, "Fig0B_dataset_arm_denominators", "002_Study Level Output", 10.5, dataset_n_height)
+plot_index[[length(plot_index) + 1L]] = data.frame(
+  Analysis_set = "INPUT_SUMMARY", Outcome = "Largest arm denominators by dataset",
+  Effect_measure = "Descriptive", Definition_panels = nlevels(dataset_n_long$Dataset_label),
+  Study_effects = dplyr::n_distinct(dataset_n_long$Study), Pooled_estimates = 0L,
+  Figure_PNG = file.path("002_Study Level Output", "Fig0B_dataset_arm_denominators.png"),
+  Figure_PDF = file.path("002_Study Level Output", "Fig0B_dataset_arm_denominators.pdf"),
+  Figure_TIFF = NA_character_, stringsAsFactors = FALSE
+)
+
+# Extraction-record composition: source rows are counted, not participants.
+role_order = c("POOL", "SENS", "SINGLE", "DESC", "INDIRECT", "NODATA")
+role_summary = dat %>%
+  dplyr::count(Study, Role, name = "Records") %>%
+  dplyr::mutate(Role = factor(Role, levels = role_order))
+p_roles = ggplot2::ggplot(
+  role_summary, ggplot2::aes(x = Study, y = Records, fill = Role)
+) +
+  ggplot2::geom_col(width = 0.72) +
+  ggplot2::scale_fill_brewer(palette = "Set2", drop = FALSE) +
+  ggplot2::labs(
+    title = "Extraction records by study",
+    x = NULL, y = "Source records", fill = NULL
+  ) +
+  theme_pub(8.5) +
+  ggplot2::theme(
+    axis.text.x = ggplot2::element_text(angle = 28, hjust = 1, size = 7.5),
+    legend.position = "bottom"
+  )
+save_plot(p_roles, "Fig0C_extraction_role_counts", "002_Study Level Output", 9.5, 5.2)
+plot_index[[length(plot_index) + 1L]] = data.frame(
+  Analysis_set = "INPUT_SUMMARY", Outcome = "Extraction records by study and role",
+  Effect_measure = "Counts", Definition_panels = 1L, Study_effects = dplyr::n_distinct(role_summary$Study),
+  Pooled_estimates = 0L, Figure_PNG = file.path("002_Study Level Output", "Fig0C_extraction_role_counts.png"),
+  Figure_PDF = file.path("002_Study Level Output", "Fig0C_extraction_role_counts.pdf"),
+  Figure_TIFF = NA_character_, stringsAsFactors = FALSE
+)
 
 # ---- 14 | Additional statistical analyses ---------------------------------
