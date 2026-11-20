@@ -1075,7 +1075,10 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
       x_part$X_estimate = map_x(x_part$Estimate)
       x_part$X_low = map_x(x_part$CI_low)
       x_part$X_high = map_x(x_part$CI_high)
-      plot_rows[panel_plot_idx] = list(x_part)
+      if (length(panel_plot_idx) > 1L) {
+        for (idx_remove in rev(panel_plot_idx[-1L])) plot_rows[[idx_remove]] = NULL
+      }
+      plot_rows[[panel_plot_idx[1L]]] = x_part
       pooled_part = x_part[x_part$Series == "Pooled", , drop = FALSE]
       if (nrow(pooled_part)) {
         diamond_rows[[length(diamond_rows) + 1L]] = do.call(rbind, lapply(seq_len(nrow(pooled_part)), function(i) {
@@ -1119,6 +1122,8 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
       axis_title = "Risk ratio"
     } else {
       tick_t = pretty(panel_range, n = 5L)
+      valid_ticks = tick_t >= panel_range[1] & tick_t <= panel_range[2]
+      tick_t = tick_t[valid_ticks]
       tick_positions = (tick_t - panel_range[1]) / diff(panel_range)
       tick_labels = vapply(tick_t, function(x) format(round(x, 1), trim = TRUE), character(1))
       axis_title = "Mean difference"
@@ -1228,7 +1233,7 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
       size = 2.7, colour = "black"
     ) +
     ggplot2::geom_text(
-      data = direction_data,
+      data = direction_data[!duplicated(direction_data$Panel), , drop = FALSE],
       ggplot2::aes(x = 0.5, y = -1.68, label = Axis_title),
       inherit.aes = FALSE, size = 2.35, colour = col_grey
     ) +
