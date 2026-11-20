@@ -53,7 +53,7 @@ output_path = file.path(project_dir, out_dir)
 output_dirs = c(
   "001_Input Analyze", "002_Study Level Output", "003_Forrest Plot",
   "004_Pooled Plot", "005_Publication Bias", "006_Summary",
-  "007_Additional", "008_Protocol Audit"
+  "007_Additional", "008_Protocol Audit", "009_Previous AI Analyses"
 )
 for (folder in output_dirs) dir.create(file.path(output_path, folder), recursive = TRUE, showWarnings = FALSE)
 
@@ -1296,6 +1296,7 @@ write_domain_composite_figures("POOL", pool_plot_rows, primary_summary)
 write_domain_composite_figures("SENS", sens_plot_rows, sens_summary)
 write_domain_composite_figures("EXPLORATORY_POOL", exploratory_pool_plot_rows, exploratory_pool_summary)
 write_domain_composite_figures("EXPLORATORY_SENS", exploratory_sens_plot_rows, exploratory_sens_summary)
+write_domain_composite_figures("SINGLE_DESC_INDIRECT", unpooled_plot_rows, data.frame())
 
 # ---- Data coverage figure ----------------------------------------------------
 role_levels = c("POOL", "SENS", "SINGLE", "DESC", "INDIRECT", "NODATA")
@@ -1821,19 +1822,78 @@ run_summary = data.frame(
     "Valid binary rows", "Valid continuous rows", "Valid time-to-event rows",
     "POOL protocol-eligible rows", "SENS protocol-eligible rows",
     "Primary pooled models", "Exploratory pooled models", "Metafor cross-checks",
-    "Figure files (individual + composite)", "Domain composite figure files", "Excluded mortality rows"
+    "Figure files (individual + composite)", "Domain composite figure files", "Claude/Gemini legacy files archived", "Excluded mortality rows"
   ),
   Value = c(
     nrow(dat), dplyr::n_distinct(dat$Study), dplyr::n_distinct(dat$Outcome),
     sum(dat$Binary_informative), sum(dat$Continuous_valid), sum(dat$HR_valid),
     nrow(pool_data), nrow(sens_data), nrow(primary_summary),
     sum(model_results_df$Analysis_set == "EXPLORATORY_POOL"), nrow(crosscheck_df),
-    length(plot_index), domain_plot_count, sum(mortality_rows & !dat$Mortality_window_eligible)
+    length(plot_index), domain_plot_count, sum(legacy_inventory$Files_archived_including_script), sum(mortality_rows & !dat$Mortality_window_eligible)
   ),
   stringsAsFactors = FALSE
 )
 save_tab(run_summary, "13_run_summary", "006_Summary")
 if (length(plot_index)) save_tab(do.call(rbind, plot_index), "14_figure_index", "006_Summary")
+
+# Preserve every existing Claude and Gemini analysis deliverable verbatim.
+# These remain separate historical analyses rather than being silently
+# mixed into the current protocol-locked V1.3.0 estimates.
+copy_legacy_analysis = function(source_dir, target_dir, source_script) {
+  source_path = file.path(project_dir, source_dir)
+  if (!dir.exists(source_path)) stop("Legacy analysis folder is missing: ", source_path)
+  files = list.files(source_path, recursive = TRUE, full.names = TRUE,
+                     all.files = TRUE, no.. = TRUE)
+  files = files[!is.na(file.info(files)$isdir) & !file.info(files)$isdir]
+  if (!length(files)) stop("Legacy analysis folder contains no files: ", source_path)
+  for (src in files) {
+    rel = substring(src, nchar(source_path) + 2L)
+    dst = file.path(target_dir, rel)
+    dir.create(dirname(dst), recursive = TRUE, showWarnings = FALSE)
+    copied = file.copy(src, dst, overwrite = TRUE, copy.mode = FALSE, copy.date = TRUE)
+    if (!isTRUE(copied)) stop("Could not archive legacy analysis file: ", src)
+  }
+  script_src = file.path(project_dir, source_script)
+  if (!file.exists(script_src)) stop("Legacy analysis script is missing: ", script_src)
+  dir.create(target_dir, recursive = TRUE, showWarnings = FALSE)
+  script_dst = file.path(target_dir, basename(source_script))
+  if (!file.copy(script_src, script_dst, overwrite = TRUE, copy.mode = FALSE, copy.date = TRUE)) {
+    stop("Could not archive legacy analysis script: ", script_src)
+  }
+  archived_files = c(file.path(target_dir, substring(files, nchar(source_path) + 2L)), script_dst)
+  data.frame(
+    Source_analysis = if (grepl("claude", source_dir, ignore.case = TRUE)) "Claude" else "Gemini",
+    Original_folder = source_dir,
+    Archived_folder = substring(target_dir, nchar(output_path) + 2L),
+    Source_script = source_script,
+    Files_archived_including_script = length(archived_files),
+    CSV_files = sum(grepl("\\.csv$", archived_files, ignore.case = TRUE)),
+    PDF_files = sum(grepl("\\.pdf$", archived_files, ignore.case = TRUE)),
+    PNG_files = sum(grepl("\\.png$", archived_files, ignore.case = TRUE)),
+    Workbook_files = sum(grepl("\\.xlsx$", archived_files, ignore.case = TRUE)),
+    stringsAsFactors = FALSE
+  )
+}
+legacy_archive_root = file.path(output_path, "009_Previous AI Analyses")
+legacy_inventory = rbind(
+  copy_legacy_analysis("claude analysis", file.path(legacy_archive_root, "Claude"), "Claude.R"),
+  copy_legacy_analysis("gemini analysis", file.path(legacy_archive_root, "Gemini"), "gemini.R")
+)
+save_tab(legacy_inventory, "01_legacy_analysis_inventory", "009_Previous AI Analyses")
+legacy_readme = c(
+  "PREVIOUS CLAUDE AND GEMINI ANALYSES — PRESERVED SOURCE PACKAGE",
+  "",
+  "This directory contains verbatim copies of the complete existing Claude and Gemini analysis folders, including CSV tables, Excel workbooks, figures (PNG/PDF), session information, manifests, and R source scripts.",
+  "",
+  "These historical analyses are retained in full for auditability and review. They are not re-run by the V1.3.0 workflow and their numerical estimates are not silently combined with the current protocol-locked analysis.",
+  "The analyses use different outcome harmonisation, cohort selection, pooling eligibility, indirect-evidence inclusion, and/or interval choices. Compare the original methods and tables before using a legacy estimate.",
+  "The current V1.3.0 primary analysis remains in 006_Summary. Current domain figures are separately labelled by analysis lane and effect measure.",
+  "",
+  "Archive inventory: 01_legacy_analysis_inventory.csv and the matching workbook sheet.",
+  "Original Claude folder: Claude/",
+  "Original Gemini folder: Gemini/"
+)
+writeLines(legacy_readme, file.path(legacy_archive_root, "README.txt"), useBytes = TRUE)
 
 wb = openxlsx::createWorkbook()
 header_style = openxlsx::createStyle(
