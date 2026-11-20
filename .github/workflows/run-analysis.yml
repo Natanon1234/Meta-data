@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   analyze:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       OUTPUT_DIR: "analyze_NK V1.3.0"
@@ -48,7 +48,7 @@ jobs:
           Rscript - <<'RS'
           required <- c("meta", "metafor", "dplyr", "ggplot2", "openxlsx", "png", "pdftools")
           missing <- required[!vapply(required, requireNamespace, logical(1), quietly = TRUE)]
-          if (length(missing)) install.packages(missing, repos = c(CRAN = "https://packagemanager.posit.co/cran/latest"))
+          if (length(missing)) install.packages(missing, repos = getOption("repos"))
           unavailable <- required[!vapply(required, requireNamespace, logical(1), quietly = TRUE)]
           if (length(unavailable)) stop("Could not install required packages: ", paste(unavailable, collapse = ", "))
           for (pkg in required) message(pkg, " ", as.character(packageVersion(pkg)))
