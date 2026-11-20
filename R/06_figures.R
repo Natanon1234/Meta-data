@@ -332,7 +332,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
           size = 3.2, shape = 18
         ) +
         ggplot2::scale_y_discrete(
-          limits = rev(levels(plot_data$Study_label)),
+          limits = levels(plot_data$Study_label),
           drop = TRUE,
           expand = ggplot2::expansion(add = 0.35)
         ) +
