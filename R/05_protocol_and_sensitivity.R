@@ -242,6 +242,8 @@ if (nrow(model_plan)) {
 # Compute this cross-reference outside dplyr's data mask: source-record IDs
 # are a separate data-provenance key, not an expression to resolve in select().
 broad_popf_record_match = dat$ES_number %in% broad_popf_data$ES_number
+broad_mortality_record_match = dat$ES_number %in% broad_mortality_data$ES_number
+focused_secondary_record_match = dat$ES_number %in% focused_secondary_data$ES_number
 pooling_audit_data = dat
 pooling_audit_data$Broad_POPF_sensitivity_candidate = broad_popf_record_match
 pooling_audit_data$Broad_POPF_sensitivity_definition = ifelse(
@@ -249,10 +251,24 @@ pooling_audit_data$Broad_POPF_sensitivity_definition = ifelse(
   paste("Reported POPF; source definition:", dat$Definition_label),
   ""
 )
+pooling_audit_data$Broad_mortality_sensitivity_candidate = broad_mortality_record_match
+pooling_audit_data$Broad_mortality_sensitivity_definition = ifelse(
+  broad_mortality_record_match,
+  paste("All reported postoperative mortality; follow-up:", dat$Mortality_window),
+  ""
+)
+pooling_audit_data$Focused_secondary_candidate = focused_secondary_record_match
+pooling_audit_data$Focused_secondary_definition = ifelse(
+  focused_secondary_record_match,
+  paste("Protocol-focused secondary harmonisation:", dat$Outcome),
+  ""
+)
 pooling_record_audit = pooling_audit_data %>%
   dplyr::mutate(
     Pooling_lane = dplyr::case_when(
       !Numeric_meta_eligible ~ "Not meta-analysis eligible",
+      broad_mortality_record_match ~ "BROAD_MORTALITY — mixed follow-up sensitivity",
+      focused_secondary_record_match ~ "FOCUSED_SECONDARY — protocol outcome harmonisation",
       !Protocol_meta_eligible ~ "Protocol-ineligible",
       Role == "POOL" & Protocol_category == "Exploratory (not in amended list)" ~ "EXPLORATORY_POOL",
       Role == "POOL" ~ "POOL",
@@ -265,6 +281,11 @@ pooling_record_audit = pooling_audit_data %>%
     Pooling_reason = dplyr::case_when(
       !Numeric_meta_eligible & nzchar(Meta_exclusion_reason) ~ Meta_exclusion_reason,
       !Numeric_meta_eligible ~ "No valid numeric event, continuous-summary, or HR input.",
+      broad_mortality_record_match ~ paste(
+        "Included only in a separately labelled sensitivity estimate because follow-up varies:",
+        Mortality_window
+      ),
+      focused_secondary_record_match ~ "Included in the protocol-focused secondary synthesis after harmonising the comparable outcome construct.",
       !Protocol_meta_eligible ~ Meta_exclusion_reason,
       Role == "POOL" ~ paste(
         "Primary protocol candidate. Pooled only with at least one other independent study",
@@ -284,6 +305,8 @@ pooling_record_audit = pooling_audit_data %>%
     Numeric_meta_eligible, Protocol_meta_eligible, Meta_exclusion_reason,
     Outcome_harmonization_rule, Outcome_definition_scope, Pool_compatibility_key,
     Broad_POPF_sensitivity_candidate, Broad_POPF_sensitivity_definition,
+    Broad_mortality_sensitivity_candidate, Broad_mortality_sensitivity_definition,
+    Focused_secondary_candidate, Focused_secondary_definition,
     Pooling_lane, Pooling_reason, Exp_value, Exp_n, Ctrl_value, Ctrl_n,
     Derived, Comparability_caution, Source_URL, Source_location
   )
