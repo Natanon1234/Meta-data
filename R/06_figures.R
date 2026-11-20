@@ -276,15 +276,17 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
     if (!nrow(plot_data)) next
     plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
     plot_data$Panel_label = factor(plot_data$Panel_label, levels = unique(plot_data$Panel_label))
-    plot_data$Study_label = factor(plot_data$Study_label, levels = rev(unique(plot_data$Study_label)))
+    plot_data = add_forest_y_positions(plot_data, "Panel_label")
+    y_breaks = plot_data$Y_position
+    y_labels = plot_data$Study_label
     study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
     pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
-    pooled_diamonds = pooled_plot_data
+    diamond_data = make_forest_ci_diamonds(plot_data)
     null_value = if (measure %in% c("RR", "HR")) 1 else 0
 
     p = ggplot2::ggplot(
       plot_data,
-      ggplot2::aes(x = Estimate, y = Study_label, colour = Series, shape = Series)
+      ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series)
     ) +
       ggplot2::geom_vline(xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4) +
       ggplot2::geom_errorbar(
@@ -293,22 +295,26 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
         width = 0.18, orientation = "y", linewidth = 0.55
       ) +
       ggplot2::geom_point(data = study_plot_data, size = 2.5, shape = 15) +
-      ggplot2::geom_errorbar(
-        data = pooled_diamonds,
-        ggplot2::aes(xmin = CI_low, xmax = CI_high),
-        width = 0.18, orientation = "y", linewidth = 0.9
+      ggplot2::geom_polygon(
+        data = diamond_data,
+        ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
+        inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.7
       ) +
       ggplot2::geom_point(
-        data = pooled_diamonds,
-        size = 3.2, shape = 18
+        data = pooled_plot_data,
+        ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series),
+        size = 2.8, fill = col_pool
       ) +
-      ggplot2::scale_y_discrete(drop = TRUE, expand = ggplot2::expansion(add = 0.35)) +
+      ggplot2::scale_y_continuous(
+        breaks = y_breaks, labels = y_labels,
+        expand = ggplot2::expansion(add = 0.45)
+      ) +
       ggplot2::scale_colour_manual(
         values = c("Study" = col_eus, "Pooled" = col_pool),
         labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
       ) +
       ggplot2::scale_shape_manual(
-        values = c("Study" = 15, "Pooled" = 18),
+        values = c("Study" = 15, "Pooled" = 23),
         labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
       ) +
       ggplot2::facet_grid(
