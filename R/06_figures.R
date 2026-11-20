@@ -446,6 +446,9 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
       })
       y_levels = unique(unlist(panel_y_levels, use.names = FALSE))
       plot_data$Y_key = factor(plot_data$Y_key, levels = y_levels)
+      if (anyNA(plot_data$Y_key)) {
+        stop("A pooled or study row has no matching domain-panel key: ", domain, call. = FALSE)
+      }
       y_labels = setNames(plot_data$Study_label, plot_data$Y_key)
 
       study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
@@ -584,7 +587,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
   pooled_parts = list()
   strata = unique(x[, c(
     "Outcome", "Definition_signature", "Definition_label",
-    "Study_design", "Protocol_category", "Mortality_window"
+    "Study_design", "Protocol_category", "Mortality_window", "Endpoint_panel"
   ), drop = FALSE])
 
   for (j in seq_len(nrow(strata))) {
@@ -601,11 +604,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
     if (!nrow(pooled)) next
 
     pooled_parts[[length(pooled_parts) + 1L]] = data.frame(
-      Endpoint_panel = paste(
-        g$Outcome, g$Definition_label,
-        ifelse(g$Outcome == "Postoperative mortality", g$Mortality_window, ""),
-        sep = "\n"
-      ),
+      Endpoint_panel = g$Endpoint_panel,
       Study_label = "Pooled estimate",
       Estimate = pooled$Random_effect_estimate[1],
       CI_low = pooled$CI95_low[1],
@@ -652,6 +651,9 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
   })
   y_levels = unique(unlist(panel_y_levels, use.names = FALSE))
   plot_data$Y_key = factor(plot_data$Y_key, levels = y_levels)
+  if (anyNA(plot_data$Y_key)) {
+    stop("A primary pooled or study row has no matching endpoint-panel key.", call. = FALSE)
+  }
   y_labels = setNames(plot_data$Study_label, plot_data$Y_key)
 
   study_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
