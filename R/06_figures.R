@@ -162,10 +162,10 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
       ) +
       ggplot2::labs(
         title = outcome,
-        subtitle = lane,
+        subtitle = NULL,
         x = forest_axis_label(measure),
         y = NULL,
-        caption = paste(forest_direction_caption(measure, outcome), forest_ci_caption),
+        caption = forest_ci_caption,
         colour = NULL, shape = NULL
       ) +
       theme_pub(9) +
@@ -435,7 +435,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
 
   study_plot = data.frame(
     Endpoint_panel = x$Endpoint_panel,
-    Study_label = paste(x$Study, x$Dataset, sep = " — "),
+    Study_label = compact_study_label(x$Study, x$Dataset),
     Estimate = x$Estimate,
     CI_low = x$CI95_low_calc,
     CI_high = x$CI95_high_calc,
