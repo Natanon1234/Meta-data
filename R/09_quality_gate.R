@@ -647,14 +647,24 @@ if (file.exists(workbook_path)) {
   # Excel limits worksheet names to 31 characters; keep workbook tab labels
   # concise while retaining the longer CSV audit filenames on disk.
   workbook_updates = list(
-    "05_RoB_review" = risk_template,
-    "06_GRADE_profile" = grade_profile,
+    # Reuse the repository's existing 31-character sheet names rather than
+    # creating duplicate shortened copies of the reviewer templates.
+    "05_risk_of_bias_review_template" = risk_template,
+    "06_GRADE_evidence_profile_templ" = grade_profile,
     "98_pub_readiness" = assessment_status,
     "99_quality_gate" = qa_checks
   )
+  duplicate_template_sheets = c("05_RoB_review", "06_GRADE_profile")
+  for (sheet in intersect(duplicate_template_sheets, names(wb_qa))) {
+    openxlsx::removeWorksheet(wb_qa, sheet)
+  }
   for (sheet in names(workbook_updates)) {
-    if (sheet %in% names(wb_qa)) openxlsx::removeWorksheet(wb_qa, sheet)
-    openxlsx::addWorksheet(wb_qa, sheet)
+    if (!(sheet %in% names(wb_qa))) openxlsx::addWorksheet(wb_qa, sheet)
+    openxlsx::deleteData(
+      wb_qa, sheet, cols = seq_len(ncol(workbook_updates[[sheet]])),
+      rows = seq_len(max(openxlsx::getSheetDims(wb_qa, sheet)[1], 1L)),
+      gridExpand = TRUE
+    )
     openxlsx::writeData(
       wb_qa, sheet, workbook_updates[[sheet]],
       headerStyle = openxlsx::createStyle(textDecoration = "bold"),
