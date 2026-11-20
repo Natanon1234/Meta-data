@@ -8,14 +8,22 @@ run-name: Validate meta-analysis (${{ github.ref_name }})
       - main
     paths:
       - "Tai_Analyze.R"
+      - "R/**"
       - "maindata.csv"
+      - "docs/**"
+      - "ANALYSIS_CODE_GUIDE.md"
+      - "README.md"
       - ".github/workflows/run-analysis.yml"
   pull_request:
     branches:
       - main
     paths:
       - "Tai_Analyze.R"
+      - "R/**"
       - "maindata.csv"
+      - "docs/**"
+      - "ANALYSIS_CODE_GUIDE.md"
+      - "README.md"
       - ".github/workflows/run-analysis.yml"
 
 permissions:
@@ -30,9 +38,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      OUTPUT_DIR: "analyze_NK V1.3.0"
+      OUTPUT_DIR: "analyze_NK V1.4.0"
     steps:
-      - name: Checkout main
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
           persist-credentials: true
@@ -72,7 +80,7 @@ jobs:
           out <- Sys.getenv("OUTPUT_DIR")
           stopifnot(dir.exists(out))
           xlsx <- file.path(out, "all_tables.xlsx")
-          stopifnot(file.exists(xlsx), file.info(xlsx)$size > 1000)
+          stopifnot(file.exists(xlsx), file.info(xlsx)$size > 10000)
 
           sheets <- openxlsx::getSheetNames(xlsx)
           required_sheets <- substr(c(
@@ -149,9 +157,10 @@ jobs:
               stop("Legacy analysis archive is empty: ", source)
             }
           }
-          if (!file.exists(file.path(legacy_dir, "Claude", "Claude.R")) ||
-              !file.exists(file.path(legacy_dir, "Gemini", "gemini.R"))) {
-            stop("A Claude/Gemini source R script was not preserved.")
+          legacy_scripts <- list.files(legacy_dir, pattern = "\\.(R|Rmd)$", recursive = TRUE,
+                                       full.names = TRUE, ignore.case = TRUE)
+          if (length(legacy_scripts)) {
+            stop("Legacy executable R source found in the archive; Tai_Analyze.R must be the sole analysis script.")
           }
           if (!file.exists(file.path(legacy_dir, "Claude", "tables", "all_tables.xlsx")) ||
               !file.exists(file.path(legacy_dir, "Gemini", "01_tables", "Step4_Primary_Pooled_MetaAnalysis_21_Outcomes.csv"))) {
@@ -179,7 +188,7 @@ jobs:
           )
           if (!nrow(unified_results) ||
               !all(required_unified_fields %in% names(unified_results)) ||
-              !all(c("Current V1.3.0", "Claude", "Gemini") %in% unique(unified_results$Source_analysis))) {
+              !all(c("Current V1.4.0", "Claude", "Gemini") %in% unique(unified_results$Source_analysis))) {
             stop("Current, Claude and Gemini results were not standardized into one common reporting format.")
           }
 
@@ -351,9 +360,18 @@ jobs:
           if (!length(composite_png) || length(composite_png) != length(composite_pdf)) {
             stop("Domain-level composite PNG/PDF figures are missing or mismatched.")
           }
-          if (!any(grepl("POOL_RR_Postoperative_combined\\.png$", composite_png))) {
+          if (!any(grepl("POOL_RR_Postoperative_complications_and_safety_combined\\.png$", composite_png))) {
             stop("Combined postoperative RR figure is missing.")
           }
+          primary_figure_base <- file.path(composite_dir, "Fig2_primary_outcomes_combined")
+          primary_tiff <- paste0(primary_figure_base, ".tiff")
+          if (!file.exists(primary_tiff) || file.info(primary_tiff)$size < 10000 ||
+              !file.exists(paste0(primary_figure_base, ".pdf")) ||
+              !file.exists(paste0(primary_figure_base, ".png"))) {
+            stop("Combined primary-outcomes figure is missing its PNG, vector PDF or 600-dpi TIFF export.")
+          }
+          tiff_magic <- paste(sprintf("%02x", as.integer(readBin(primary_tiff, what = "raw", n = 4))), collapse = "")
+          if (!tiff_magic %in% c("49492a00", "4d4d002a")) stop("Primary figure TIFF is not a valid TIFF image.")
           plot_index <- read.csv(
             file.path(out, "006_Summary", "14_figure_index.csv"),
             stringsAsFactors = FALSE, check.names = FALSE
@@ -366,6 +384,12 @@ jobs:
           if (!nrow(pooled_composite)) {
             stop("Composite forest charts do not contain any pooled summaries/diamonds.")
           }
+          manuscript_figure <- plot_index[plot_index$Analysis_set == "POOL_PRIMARY_COMBINED", , drop = FALSE]
+          if (nrow(manuscript_figure) != 1L ||
+              manuscript_figure$Pooled_estimates[1] < 1L ||
+              !file.exists(file.path(out, manuscript_figure$Figure_TIFF[1]))) {
+            stop("The indexed primary-outcomes figure must include a pooled estimate and TIFF export.")
+          }
 
           for (f in png_files) {
             img <- png::readPNG(f, native = FALSE)
@@ -374,6 +398,11 @@ jobs:
           pdf_info <- lapply(pdf_files, pdftools::pdf_info)
           if (any(vapply(pdf_info, function(x) is.null(x$pages) || x$pages < 1L, logical(1)))) {
             stop("At least one PDF has no readable page.")
+          }
+
+          quality_gate <- read.csv(file.path(out, "008_Protocol Audit", "99_quality_gate.csv"), stringsAsFactors = FALSE)
+          if (!nrow(quality_gate) || any(quality_gate$Status == "FAIL")) {
+            stop("Final quality gate contains a hard failure.")
           }
 
           report <- c(
@@ -386,7 +415,7 @@ jobs:
             paste0("Broad reported POPF denominators/events: ", broad_popf$events_EUS_CDS[1], "/", broad_popf$n_EUS_CDS[1],
                    " vs ", broad_popf$events_ERCP[1], "/", broad_popf$n_ERCP[1]),
             paste0("Domain composite figures validated: ", length(composite_png)),
-            paste0("Claude/Gemini legacy files archived: ", sum(legacy_manifest$Files_archived_including_script)),
+            paste0("Historical Claude/Gemini result files archived (R source excluded): ", sum(legacy_manifest$Files_archived)),
             paste0("Claude/Gemini CSV tables copied into workbook: ", nrow(legacy_table_map)),
             paste0("Legacy pooled result rows standardized: ", nrow(legacy_results)),
             paste0("Current/legacy results in common schema: ", nrow(unified_results)),
@@ -402,6 +431,7 @@ jobs:
             paste0("Median audit rows not converted: ", sum(not_converted, na.rm = TRUE), "/", nrow(median_audit)),
             paste0("PNG figures validated: ", length(png_files)),
             paste0("PDF figures validated: ", length(pdf_files)),
+            paste0("600-dpi primary-outcomes TIFF validated: ", basename(primary_tiff)),
             paste0("Workbook worksheets: ", length(sheets)),
             "",
             "Package versions:",
@@ -418,7 +448,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: meta-analysis-V1.3.0
+          name: meta-analysis-V1.4.0
           path: ${{ env.OUTPUT_DIR }}/
           if-no-files-found: warn
           retention-days: 30
@@ -432,6 +462,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No output changes to commit."
           else
-            git commit -m "Add validated V1.3.0 analysis outputs"
+            git commit -m "Add validated V1.4.0 analysis outputs"
             git push origin HEAD:main
           fi

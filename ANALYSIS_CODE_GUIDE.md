@@ -1,69 +1,93 @@
 # Analysis code guide
 
-## Purpose
+## Canonical entry point
 
-`Tai_Analyze.R` runs the reproducible EUS-CDS versus ERCP meta-analysis from the source-level extraction in `maindata.csv`. It is organized as a linear analysis pipeline: validate inputs, map endpoint definitions, calculate study effects, assign analysis lanes, pool compatible cohorts, and export auditable tables and figures.
+Tai_Analyze.R is the **single supported executable analysis script** for the EUS-CDS versus ERCP systematic review and meta-analysis. It is an orchestration layer: it fixes the project root, verifies the numbered R modules, and sources them in a documented order.
 
-## Execution flow
+The substantive analysis is now organized under R/ so that a reviewer can inspect one scientific responsibility at a time without searching through a monolithic script. The refactor preserves the original analysis depth and execution order.
 
-| Section in `Tai_Analyze.R` | Responsibility |
-|---|---|
-| 01–04 | Dependencies, configuration, paths, output helpers |
-| 05 | Input contract, raw CSV ingestion, parsing helpers |
-| 06 | Clinical endpoint aliases and definition labels |
-| 07–08 | Eligibility rules, source provenance, descriptive and input audits |
-| 09 | Study-level RR, MD, SMD and HR calculation |
-| 10 | Random-effects model engine, model plans and exclusion tracing |
-| 11 | Protocol-primary, sensitivity, exploratory and broadened POPF lanes |
-| 12–13 | Outcome-specific and combined clinical-domain forest plots |
-| 14–15 | Additional analyses, protocol templates and narrative evidence |
-| 16–19 | Historical Claude/Gemini import, descriptive integration, provenance crosswalks and standardized legacy comparisons |
-| 20 | Master workbook assembly and final export |
+Historical Claude and Gemini result tables/figures are retained as optional, audit-only inputs when present. Their aggregate estimates are never used as observations in the current models. Executable legacy R source is deliberately excluded.
 
-## Pooling design
+## Run
 
-Each extracted record retains its source study, dataset/cohort label, endpoint definition, role and provenance. Models are stratified by endpoint definition, study design and protocol category. A cohort cannot contribute twice to the same exact pooled group.
+From the repository root:
 
-The strict clinically significant POPF endpoint is ISGPS/ISGPF grade B/C. The separate `BROAD_POPF` sensitivity pools all reported postoperative pancreatic-fistula events in the comparative resected-pancreatoduodenectomy cohorts. In that broad sensitivity, two cohorts explicitly report grade B/C and Janet 2023 cites ISGPS but does not state the grade. The broad result is therefore a mixed-grading sensitivity analysis, **not** a replacement for the strict grade B/C primary result.
-
-Other explicit grade-B/C labels can be grouped when the source endpoint and event definition agree. A matching phrase alone is not enough: differing grades, time windows, surgical populations, cohort definitions or clinical constructs remain separated or are shown only as a labelled sensitivity.
-
-Claude/Gemini aggregate meta-analysis estimates are standardized for side-by-side comparison only. They are never re-entered as study rows, because doing so would double-count the original cohorts. Their underlying source tables, workbooks, figures and scripts are archived verbatim.
-
-## Descriptive data integration
-
-The release provides:
-- The current extraction's study- and dataset-level descriptive tables.
-- Claude's study overview and clinical modifiers (including rescue EUS-CDS, complication/mortality windows and fistula-grade reporting).
-- Gemini's study inventory (including study design, stent type, protocol status and extraction-role counts) and study-level outcome-metric profile.
-- A source-prefixed integrated study-characteristics table. Values remain separately attributed to Current, Claude or Gemini so disagreements are visible rather than silently reconciled.
-
-Arm denominators shown in descriptive summaries are outcome-level values or maximum observed values. They are not summed across outcomes or overlapping matched, unmatched, ITT and as-treated cohorts.
-
-## Output layout
-
-`analyze_NK V1.3.0/` contains numbered folders:
-- `001_Input Analyze`: input dictionary, missingness, validation and endpoint inventory.
-- `002_Study Level Output`: individual effects, study overview, dataset descriptives and integrated Claude/Gemini profiles.
-- `003_Forrest Plot` and `004_Pooled Plot`: outcome-specific and clinical-domain composite figures (PNG and PDF).
-- `005_Publication Bias`: eligible small-study/publication-bias diagnostics.
-- `006_Summary`: pooled model tables, all-lane harmonized results and figure index.
-- `007_Additional`: sensitivity, cross-check and supplementary analyses.
-- `008_Protocol Audit`: record-level eligibility, pooling trace, harmonization crosswalk and protocol templates.
-- `009_Previous AI Analyses`: verbatim Claude/Gemini archives and standardized legacy/current comparisons.
-
-The master workbook `all_tables.xlsx` contains current tables plus separately named Claude/Gemini source tables. Forest plots use shorter titles, compact lane labels and concise axes. Definition/design strata appear once as panel headers rather than being repeated beside every study. Individual studies use squares; pooled estimates use filled diamonds spanning the pooled 95% CI. Shared captions retain the no-effect reference and the direction-of-effect guidance for RR, HR and continuous outcomes; the coverage plot also states that POOL and SENS records are not combined.
-
-## Code simplification and figure conventions
-
-The legacy CSV loader caches each file so descriptive summaries and workbook sheets reuse the same import. Blank-cell normalisation happens on a copy, preserving the imported table used in the workbook. Legacy outcome names and definition scopes are canonicalized once per result row and reused in output fields and comparability notes. A shared forest-diamond helper, axis-label function and caption helpers keep individual and composite forest plots consistent. The code changes remove repeated reads and repeated calculations without changing input records, model strata or pooled model settings.
-
-## Reproducibility and checks
-
-Run the script from the repository root:
-
-```bash
+```sh
 Rscript --vanilla Tai_Analyze.R
 ```
 
-The GitHub Actions workflow parses the script, executes the full analysis, checks source-record counts and primary pooling definitions, validates the broadened POPF sensitivity and integrated descriptive tables, verifies that legacy source tables are in the master workbook, and checks every PNG/PDF and workbook sheet before output commit.
+The workflow installs/checks the R packages it needs (meta, metafor, dplyr, ggplot2, and openxlsx). CI uses the same entry point.
+
+## Module map
+
+| Module | Responsibility |
+|---|---|
+| R/01_setup.R | Dependencies, version, paths, plotting/report helpers |
+| R/02_input_and_harmonization.R | Input contract, parsing, median/IQR conversion and endpoint ontology |
+| R/03_eligibility_and_audit.R | Eligibility, mortality windows, comparability and source-level pooling audit |
+| R/04_effects_and_models.R | RR/MD/SMD/HR effect sizes, REML random-effects models and cross-checks |
+| R/05_protocol_and_sensitivity.R | POOL/SENS, strict, no-derived, no-median, exploratory and broadened POPF lanes |
+| R/06_figures.R | Detailed forests, combined domain figures and primary manuscript figure |
+| R/07_reporting_and_historical_archive.R | Descriptive outputs, narrative evidence and historical result archive |
+| R/08_legacy_comparison_and_export.R | Audit-only legacy standardisation and master workbook assembly |
+| R/09_quality_gate.R | Final scientific/reproducibility checks; does not change estimates |
+
+The modules are intentionally sequential: later modules consume objects created by earlier modules. They should not be executed independently.
+
+## Prespecified synthesis safeguards
+
+- The primary postoperative endpoints remain separate: clinically significant POPF (ISGPS/ISGPF grade B/C), major morbidity (Clavien-Dindo grade III or higher), and postoperative mortality.
+- 30-day and 90-day mortality are not combined with each other or with in-hospital mortality.
+- Randomized and observational study designs, exact endpoint definitions, protocol categories and POOL/SENS roles remain separate.
+- A study contributes at most once to an exact pooled outcome-definition-design stratum. Duplicate study rows are logged and not treated as independent observations.
+- Broad POPF is a separately labelled sensitivity analysis and never substitutes for confirmed grade B/C CR-POPF.
+- Missing, not reported and zero values remain distinct.
+- Double-zero and double-all-event binary tables are excluded from informative RR synthesis.
+- Current estimates are recalculated from source-level extraction records only; historical aggregate estimates are comparison material.
+
+## Statistical model
+
+Binary outcomes use risk ratios; continuous outcomes use mean differences or Hedges' g as specified; time-to-event outcomes use hazard ratios.
+
+Primary pooled models use inverse-variance random effects with REML estimation of tau-squared and Hartung-Knapp confidence intervals. DerSimonian-Laird is retained as a secondary estimator/check. A metafor REML/Hartung-Knapp cross-check is exported for fitted pooled groups.
+
+Prediction intervals are withheld below three independent studies. Fewer than three studies is explicitly flagged as a very small evidence base; fewer than five is flagged as small evidence.
+
+## Quality-control outputs
+
+Before a run is considered publication-ready, the final quality gate checks:
+
+1. required analysis objects exist;
+2. primary CR-POPF and major-morbidity definitions remain strict;
+3. primary mortality windows are 30 or 90 days;
+4. primary pooled strata do not contain repeated study contributions;
+5. no primary pooled model has fewer than two independent studies;
+6. the meta-package REML/Hartung-Knapp result agrees with the metafor cross-check within the predefined numerical tolerance;
+7. the combined primary figure exists as PNG, vector PDF and 600-dpi TIFF;
+8. the master workbook exists;
+9. executable legacy R source is absent from the historical archive;
+10. the analysis version is the expected current version.
+
+The gate writes 008_Protocol Audit/99_quality_gate.csv and 99_quality_gate.txt and stops the run on a hard failure.
+
+## Figure outputs
+
+The combined manuscript figure, Fig2_primary_outcomes_combined, places the protocol-primary postoperative endpoints into one publication figure while keeping endpoint definitions, study-design strata and pooled estimates visually separate. It does not statistically combine different clinical outcomes.
+
+All figures are exported as vector PDF and 300-dpi PNG. The main combined figure additionally receives a 600-dpi LZW TIFF.
+
+Detailed endpoint-specific forests, domain composites, sensitivity analyses and indirect evidence remain available as supplementary figures.
+
+## Output directory
+
+The script writes to analyze_NK V1.4.0/, including:
+
+- 002_Study Level Output/ — descriptive characteristics and individual effect sizes.
+- 003_Forrest Plot/ — detailed outcome-specific forests and coverage figures.
+- 004_Pooled Plot/ — combined domain figures, broadened POPF sensitivity and the manuscript primary figure.
+- 006_Summary/ — pooled results, primary summary, run summary and figure index.
+- 008_Protocol Audit/ — source-level pooling audit, model plan, sensitivity checks, methods notes, cross-checks and quality gate.
+- 009_Previous AI Analyses/ — optional historical result artefacts and audit crosswalks; executable legacy R source is excluded.
+- all_tables.xlsx — consolidated workbook.
+
+The output directory is versioned so a new run does not overwrite the previous validated package.

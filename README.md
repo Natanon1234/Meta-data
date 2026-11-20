@@ -1,0 +1,139 @@
+# EUS-CDS versus ERCP meta-analysis
+
+Reproducible systematic review and meta-analysis of comparative outcomes for **EUS-guided choledochoduodenostomy (EUS-CDS) versus ERCP**.
+
+The repository is designed for two audiences:
+
+- **analysts/reviewers** who need to audit the statistical decisions and source-level pooling;
+- **manuscript authors** who need stable, publication-ready tables and figures.
+
+## Start here
+
+1. Read [ANALYSIS_CODE_GUIDE.md](ANALYSIS_CODE_GUIDE.md) for the complete execution map.
+2. Read [docs/STATISTICAL_METHODS.md](docs/STATISTICAL_METHODS.md) for the implemented statistical methods.
+3. Read [R/README.md](R/README.md) for the code architecture.
+4. Inspect [maindata.csv](maindata.csv), the source-level extraction table.
+5. Run the canonical program:
+
+```bash
+Rscript --vanilla Tai_Analyze.R
+```
+
+The program writes a versioned `analyze_NK V1.4.0/` output package.
+
+## The important design decision
+
+There is **one analysis program**.
+
+`Tai_Analyze.R` is the only supported executable entry point. The substantive code is split into numbered modules under `R/` so the program is easier to understand and review. The modularization does not remove analytical depth; it separates the existing workflow into logical scientific stages.
+
+Claude and Gemini analyses are retained only as historical audit material. Their aggregate estimates are never inserted into the current study-level models, and their executable R scripts are not part of the current pipeline.
+
+## Repository structure
+
+| Path | Purpose |
+|---|---|
+| `Tai_Analyze.R` | Canonical orchestration entry point. |
+| `R/01_setup.R` | Dependencies, configuration, paths and shared helpers. |
+| `R/02_input_and_harmonization.R` | Source-data validation, parsing and endpoint harmonization. |
+| `R/03_eligibility_and_audit.R` | Eligibility, comparability and pooling audit. |
+| `R/04_effects_and_models.R` | Study effects, random-effects models and independent cross-checks. |
+| `R/05_protocol_and_sensitivity.R` | Protocol, sensitivity, exploratory and broadened POPF lanes. |
+| `R/06_figures.R` | Detailed and publication figures. |
+| `R/07_reporting_and_historical_archive.R` | Descriptive reporting and historical result archive. |
+| `R/08_legacy_comparison_and_export.R` | Audit-only legacy comparison and workbook assembly. |
+| `R/09_quality_gate.R` | Final publication-readiness checks. |
+| `maindata.csv` | Source-level extraction data. |
+| `docs/STATISTICAL_METHODS.md` | Statistical methods and interpretation rules. |
+| `ANALYSIS_CODE_GUIDE.md` | Detailed code map and operating instructions. |
+| `analyze_NK V1.4.0/` | Current generated analysis package. |
+| `analyze_NK V1.3.0/` | Previous validated output package. |
+| `.github/workflows/` | Continuous validation of the canonical pipeline. |
+
+## What is pooled
+
+The pipeline does not pool outcomes merely because they have similar names. An informative pooled stratum requires compatible:
+
+- canonical outcome;
+- explicit endpoint definition;
+- effect measure/data type;
+- protocol category;
+- study design;
+- mortality window where applicable;
+- independent study contribution.
+
+Repeated extraction rows from the same study within an exact pooling stratum are not treated as independent observations.
+
+The primary postoperative outcomes remain separate:
+
+1. clinically significant POPF — ISGPS/ISGPF grade B/C;
+2. major morbidity — Clavien-Dindo grade III or higher;
+3. postoperative mortality, with 30-day and 90-day windows kept separate.
+
+Indirect randomized-cohort evidence is not substituted for the protocol-defined resected pancreatoduodenectomy population.
+
+## Statistical model
+
+Binary outcomes are synthesized as risk ratios. Continuous outcomes use mean differences or Hedges' g where specified. Time-to-event outcomes use hazard ratios.
+
+Primary pooled models use inverse-variance random effects with REML estimation of tau-squared and Hartung-Knapp confidence intervals. DerSimonian-Laird is retained as a secondary estimator/check, and a `metafor::rma.uni()` REML/Hartung-Knapp cross-check is exported.
+
+Prediction intervals are not reported for fewer than three independent studies. Primary pools with fewer than three studies receive an explicit sparse-evidence warning rather than being presented as robust comparative evidence.
+
+## Data and missingness
+
+Missing, not reported, zero, and inapplicable values remain distinct.
+
+Binary outcomes exclude double-zero and double-all-event tables from informative RR synthesis. A 0.5 continuity correction is used only where required for zero cells.
+
+Continuous median/IQR or median/range summaries are converted only when required inputs are present and the conversion is explicitly flagged. A no-median-conversion sensitivity lane is retained.
+
+## Scientific safeguards
+
+The pipeline fails closed when:
+
+- a grade-unspecified POPF enters the strict grade B/C primary pool;
+- an unconfirmed Clavien-Dindo threshold enters the primary major-morbidity pool;
+- a mortality outcome outside the prespecified 30- or 90-day windows enters primary pooling;
+- duplicate study rows would otherwise be treated as independent observations;
+- required source columns or unique extraction IDs are missing;
+- the combined publication figure is missing;
+- the final quality gate detects a hard publication-readiness failure.
+
+The generated `008_Protocol Audit/` directory contains the source-record pooling audit, model plan, sensitivity feasibility, cross-checks, methods notes, runtime invariants and final quality gate.
+
+## Publication figures
+
+The main combined figure is:
+
+`004_Pooled Plot/Fig2_primary_outcomes_combined`
+
+It visually combines the protocol-primary postoperative endpoints while keeping their clinical definitions, study-design strata and pooled estimates separate. Different clinical outcomes are **not** statistically combined.
+
+The main figure is exported as:
+
+- 300-dpi PNG;
+- vector PDF;
+- 600-dpi LZW-compressed TIFF.
+
+Detailed endpoint-specific forests, domain composites, sensitivity analyses and indirect evidence remain available as supplementary figures.
+
+## Quality gate
+
+The final module writes:
+
+`008_Protocol Audit/99_quality_gate.csv`
+
+and
+
+`008_Protocol Audit/99_quality_gate.txt`
+
+The gate checks the key scientific invariants, the independent REML/Hartung-Knapp cross-check, publication figure exports, workbook creation, legacy-source exclusion and analysis version.
+
+A hard failure stops the run rather than silently producing a manuscript package.
+
+## Reproducibility
+
+The analysis is deterministic given `maindata.csv` and the package environment. CI executes the same `Tai_Analyze.R` entry point.
+
+For manuscript preparation, use the current-version generated tables and figures rather than manually editing historical outputs.
