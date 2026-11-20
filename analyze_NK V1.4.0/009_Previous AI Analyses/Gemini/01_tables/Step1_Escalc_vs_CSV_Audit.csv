@@ -1,0 +1,87 @@
+ES_number,Study,Role,Outcome,metric_label,CSV_Estimate,Calc_Estimate,Abs_Diff_Est
+1,Fritzsche 2025,POOL,CR-POPF grade B/C,RR,0.625,0.625,0
+2,Fritzsche 2025,SENS,CR-POPF grade B/C,RR,0.658,0.6577,3e-4
+3,Fritzsche 2025,POOL,Clavien-Dindo >= IIIa,RR,0.6,0.6,0
+4,Fritzsche 2025,SENS,Clavien-Dindo >= IIIa,RR,0.584,0.5838,1.8e-4
+5,Fritzsche 2025,POOL,Overall postoperative complications,RR,0.953,0.9529,6e-5
+6,Fritzsche 2025,SENS,Overall postoperative complications,RR,0.982,0.9818,1.6e-4
+7,Fritzsche 2025,POOL,Bile leak grade B/C,RR,0.857,0.8571,1.4e-4
+8,Fritzsche 2025,SENS,Bile leak grade B/C,RR,1.254,1.2535,5e-4
+9,Fritzsche 2025,POOL,Delayed gastric emptying grade B/C,RR,0.9,0.9,0
+10,Fritzsche 2025,SENS,Delayed gastric emptying grade B/C,RR,0.775,0.7749,1.1e-4
+11,Fritzsche 2025,POOL,Post-pancreatectomy haemorrhage grade B/C,RR,0.429,0.4286,4.3e-4
+12,Fritzsche 2025,SENS,Post-pancreatectomy haemorrhage grade B/C,RR,0.328,0.3278,1.6e-4
+14,Fritzsche 2025,SINGLE,Surgical site infection,RR,1.058,1.0579,8e-5
+15,Fritzsche 2025,POOL,Reoperation,RR,0.75,0.75,0
+16,Fritzsche 2025,SENS,Reoperation,RR,0.735,0.7348,1.9e-4
+17,Fritzsche 2025,POOL,Perioperative mortality,RR,0.75,0.75,0
+18,Fritzsche 2025,SENS,Perioperative mortality,RR,1.065,1.0655,4.8e-4
+19,Fritzsche 2025,POOL,R0 resection,RR,0.913,0.9133,3.1e-4
+20,Fritzsche 2025,SENS,R0 resection,RR,0.711,0.7111,6e-5
+23,Fritzsche 2025,POOL,Chyle leak grade B/C,RR,1.091,1.0909,9e-5
+24,Fritzsche 2025,SENS,Chyle leak grade B/C,RR,1.55,1.5498,2.2e-4
+31,Fritzsche 2025,POOL,Operative time (min),MD,-62.056,-62.06,0.004
+32,Fritzsche 2025,SENS,Operative time (min),MD,-49.451,-49.45,0.001
+33,Fritzsche 2025,POOL,Blood loss (mL),MD,-143.742,-143.74,0.002
+34,Fritzsche 2025,SENS,Blood loss (mL),MD,-161.186,-161.18,0.006
+35,Fritzsche 2025,POOL,Days from drainage to surgery (no neoadjuvant),MD,-10.833,-10.83,0.003
+36,Fritzsche 2025,SENS,Days from drainage to surgery (no neoadjuvant),MD,-9.979,-9.98,0.001
+37,Fritzsche 2025,POOL,Postoperative length of stay (days),MD,-2.3,-2.3,0
+38,Fritzsche 2025,SENS,Postoperative length of stay (days),MD,-1.5,-1.5,0
+39,Fritzsche 2025,SENS,Postoperative length of stay (days),MD,-1.783,-1.78,0.003
+41,Chen 2023 (ELEMENT),SENS,Operative time (min),MD,-48.6,-48.6,0
+42,Chen 2023 (ELEMENT),SENS,Postoperative length of stay (days),MD,-3.9,-3.9,0
+58,Janet 2023,POOL,CR-POPF grade B/C,RR,0.898,0.8984,4e-4
+59,Janet 2023,SENS,CR-POPF grade B/C,RR,0.962,0.9624,4.1e-4
+60,Janet 2023,POOL,Overall postoperative complications,RR,0.824,0.8242,2.4e-4
+61,Janet 2023,SENS,Overall postoperative complications,RR,0.814,0.8136,4.4e-4
+62,Janet 2023,POOL,Bile leak grade B/C,RR,1.018,1.0182,1.8e-4
+63,Janet 2023,SENS,Bile leak grade B/C,RR,1.829,1.8286,4.3e-4
+64,Janet 2023,POOL,Delayed gastric emptying grade B/C,RR,1.012,1.0123,3.1e-4
+65,Janet 2023,SENS,Delayed gastric emptying grade B/C,RR,1.155,1.1553,3e-4
+66,Janet 2023,POOL,Post-pancreatectomy haemorrhage grade B/C,RR,1.636,1.6364,3.6e-4
+67,Janet 2023,SENS,Post-pancreatectomy haemorrhage grade B/C,RR,2,2,0
+68,Janet 2023,POOL,Reoperation,RR,2.545,2.5455,4.5e-4
+69,Janet 2023,SENS,Reoperation,RR,2.286,2.2857,2.9e-4
+70,Janet 2023,POOL,Perioperative mortality,RR,3.473,3.4729,1.3e-4
+71,Janet 2023,SENS,Perioperative mortality,RR,1.896,1.8963,3e-4
+72,Janet 2023,POOL,Recurrent biliary obstruction / stent dysfunction before surgery,RR,0.147,0.1471,6e-5
+73,Janet 2023,SENS,Recurrent biliary obstruction / stent dysfunction before surgery,RR,0.265,0.2647,2.9e-4
+74,Janet 2023,POOL,Post-drainage pancreatitis,RR,0.75,0.75,0
+75,Janet 2023,SENS,Post-drainage pancreatitis,RR,0.375,0.375,0
+76,Janet 2023,POOL,Preoperative (drainage-related) adverse events,RR,0.735,0.7353,2.9e-4
+77,Janet 2023,SENS,Preoperative (drainage-related) adverse events,RR,0.586,0.5861,8e-5
+78,Janet 2023,SENS,Technical success,RR,1.04,1.04,4e-5
+79,Janet 2023,POOL,Technical success,RR,1.181,1.1812,1.6e-4
+80,Janet 2023,SENS,Clinical success,RR,1.371,1.3706,3.7e-4
+81,Janet 2023,POOL,Clinical success,RR,1.272,1.2723,3.2e-4
+82,Janet 2023,POOL,Postoperative length of stay (days),MD,-3.946,-3.95,0.004
+83,Janet 2023,SENS,Postoperative length of stay (days),MD,-3.516,-3.52,0.004
+84,Janet 2023,POOL,Days from drainage to surgery (no neoadjuvant),MD,-16.835,-16.84,0.005
+85,Janet 2023,SENS,Days from drainage to surgery (no neoadjuvant),MD,-20.899,-20.9,0.001
+89,Belfil 2026,POOL,CR-POPF grade B/C,RR,0.997,0.9972,1.6e-4
+90,Belfil 2026,POOL,Clavien-Dindo >= IIIa,RR,1.378,1.3777,2.8e-4
+91,Belfil 2026,SENS,Clavien-Dindo >= IIIa,RR,1.428,1.4281,7e-5
+92,Belfil 2026,POOL,Bile leak grade B/C,RR,1.045,1.0446,3.6e-4
+93,Belfil 2026,POOL,Delayed gastric emptying grade B/C,RR,1.125,1.125,0
+94,Belfil 2026,POOL,Post-pancreatectomy haemorrhage grade B/C,RR,0.975,0.975,0
+95,Belfil 2026,POOL,Perioperative mortality,RR,1.219,1.2188,2.5e-4
+96,Belfil 2026,POOL,R0 resection,RR,1.028,1.0283,2.9e-4
+97,Belfil 2026,SINGLE,RBC transfusion,RR,1.219,1.2188,2.5e-4
+98,Belfil 2026,POOL,Recurrent biliary obstruction / stent dysfunction before surgery,RR,0.218,0.2176,3.7e-4
+99,Belfil 2026,POOL,Post-drainage pancreatitis,RR,0.184,0.1841,1.5e-4
+100,Belfil 2026,POOL,Preoperative (drainage-related) adverse events,RR,0.305,0.3047,3.1e-4
+101,Belfil 2026,POOL,Cholangitis before surgery,RR,1.219,1.2187,2.5e-4
+102,Belfil 2026,POOL,Clinical success,RR,1.03,1.0299,7e-5
+103,Belfil 2026,POOL,Technical success,RR,1.117,1.1169,1.4e-4
+104,Belfil 2026,POOL,Postoperative length of stay (days),MD,3.954,3.96,0.006
+105,Belfil 2026,POOL,Operative time (min),MD,27.775,27.78,0.005
+106,Belfil 2026,POOL,Blood loss (mL),MD,48.198,48.2,0.002
+107,Belfil 2026,SENS,Days from drainage to surgery (all patients),MD,16.46,16.46,0
+110,Janet 2023,POOL,Cholangitis before surgery,RR,1.667,1.6667,3.3e-4
+111,Janet 2023,SENS,Cholangitis before surgery,RR,1.125,1.125,0
+112,Janet 2023,POOL,Chyle leak grade B/C,RR,0.364,0.3636,3.6e-4
+113,Janet 2023,SENS,Chyle leak grade B/C,RR,0.653,0.6531,6e-5
+114,Janet 2023,POOL,Intra-abdominal infection or collection,RR,0.636,0.6364,3.6e-4
+115,Janet 2023,SENS,Intra-abdominal infection or collection,RR,0.807,0.8067,2.8e-4
+116,Belfil 2026,POOL,Intra-abdominal infection or collection,RR,0.656,0.6562,2.5e-4

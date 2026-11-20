@@ -1,0 +1,15 @@
+"Outcome","k_Studies","Measure","Original_Est","Egger_z","Egger_p","Peters_p","Begg_Kendall_tau","Begg_p","LFK_Index","LFK_Interpretation","TrimFill_Imputed_k","TrimFill_Adj_Est"
+"CR-POPF grade B/C",3,"RR",0.871,-1.306,0.4161,0.5159,-0.333,1,-0.29,"No asymmetry (|LFK| <= 1)",0,0.871
+"Perioperative mortality",3,"RR",1.765,-1.851,0.3153,0.8064,-1,0.3333,0.67,"No asymmetry (|LFK| <= 1)",2,3.473
+"Bile leak grade B/C",3,"RR",0.977,-0.583,0.6639,0.4658,-0.333,1,-0.11,"No asymmetry (|LFK| <= 1)",0,0.977
+"Post-pancreatectomy haemorrhage grade B/C",3,"RR",1.203,-1.514,0.3717,0.7443,-1,0.3333,0.36,"No asymmetry (|LFK| <= 1)",2,1.636
+"Delayed gastric emptying grade B/C",3,"RR",1.029,-0.322,0.8017,0.2808,-0.333,1,0.06,"No asymmetry (|LFK| <= 1)",1,1.048
+"Postoperative length of stay (days)",3,"MD",-0.91,0.865,0.5459,,0.333,1,0.73,"No asymmetry (|LFK| <= 1)",0,-0.91
+"Harmonized: Days from drainage to surgery (Combined PD Cohorts)",3,"MD",-5.523,1.578,0.3596,,0.333,1,0.99,"No asymmetry (|LFK| <= 1)",0,-5.523
+"Harmonized: Operative time incl. ELEMENT PD subgroup (min)",3,"MD",-26.527,0.512,0.6987,,0.333,1,1.56,"Minor asymmetry (1 < |LFK| <= 2)",0,-26.527
+"Harmonized: Postoperative LOS incl. ELEMENT PD subgroup (days)",4,"MD",-1.329,0.354,0.7574,,0,1,2.32,"Major asymmetry (|LFK| > 2)",1,-0.045
+"Harmonized: Recurrent biliary obstruction / stent dysfunction (PD + Indirect RCT)",4,"RR",0.531,-1.079,0.3935,0.8485,-0.333,0.75,-1.06,"Minor asymmetry (1 < |LFK| <= 2)",1,0.772
+"Harmonized: Technical success (PD + Indirect RCT)",4,"RR",1.096,-2.5,0.1296,0.0705,-1,0.0833,-0.61,"No asymmetry (|LFK| <= 1)",0,1.096
+"Harmonized: Clinical success (PD + Indirect RCT)",3,"RR",1.077,1.401,0.3946,0.837,0.333,1,1.09,"Minor asymmetry (1 < |LFK| <= 2)",0,1.077
+"Harmonized: Post-drainage pancreatitis (PD + Indirect RCT)",4,"RR",0.453,-2.839,0.1049,0.6597,-0.333,0.75,-1.55,"Minor asymmetry (1 < |LFK| <= 2)",2,0.676
+"Harmonized: Preoperative drainage-related AEs (PD + Indirect RCT)",4,"RR",0.814,-0.288,0.8002,0.5103,0,1,0.26,"No asymmetry (|LFK| <= 1)",0,0.814

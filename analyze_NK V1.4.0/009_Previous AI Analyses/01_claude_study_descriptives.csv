@@ -1,0 +1,8 @@
+"Study","Claude_year","Claude_dataset_descriptions","Claude_max_EUS_CDS_n","Claude_max_ERCP_n","Claude_primary_outcomes","Claude_outcomes_with_any_data","Claude_rows_not_reported","Claude_analysis_contribution"
+"Bang 2018",2018,"",,,0,0,2,"No usable data"
+"Chen 2023 (ELEMENT)",2023,"RCT, resected subgroup",6,4,0,2,2,"Sensitivity only"
+"Janet 2023",2023,"As-treated; Intention-to-treat",44,128,17,21,3,"Primary analysis"
+"Tyberg 2023",2023,"",,,0,0,1,"No usable data"
+"Fritzsche 2025",2025,"Matched (PSM); Unmatched",42,895,14,17,2,"Primary analysis"
+"Anderloni 2026",2026,"",,,0,0,1,"No usable data"
+"Belfil 2026",2026,"As-treated, unmatched; Per attempt",34,89,17,19,2,"Primary analysis"

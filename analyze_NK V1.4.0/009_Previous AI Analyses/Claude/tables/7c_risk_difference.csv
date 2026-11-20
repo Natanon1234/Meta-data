@@ -1,0 +1,9 @@
+outcome,k,"RD (%), EUS-CDS minus ERCP",HK 95% CI (%),I2_pct,interpretation_HK
+Postoperative mortality,2,-0.3,"-0.3 [-31.5, 30.8]",0,No clear difference (CI includes no effect)
+R0 resection,2,-0.2,"-0.2 [-66.2, 65.9]",0,No clear difference (CI includes no effect)
+Post-pancreatectomy haemorrhage (grade B/C),2,-2.8,"-2.8 [-39.8, 34.2]",0,No clear difference (CI includes no effect)
+Intra-abdominal infection or collection,2,-10.8,"-10.8 [-82.5, 60.9]",0,No clear difference (CI includes no effect)
+Delayed gastric emptying (grade B/C),2,0,"0.0 [-67.9, 68.0]",0,No clear difference (CI includes no effect)
+Cholangitis before surgery,2,1.9,"1.9 [-36.5, 40.4]",0,No clear difference (CI includes no effect)
+Technical success,2,13.6,"13.6 [-28.5, 55.8]",0,No clear difference (CI includes no effect)
+Clinical success,2,14.3,"14.3 [-138.5, 167.0]",86,No clear difference (CI includes no effect)

@@ -1,0 +1,6 @@
+"Protocol_subgroup","Data_availability","Status"
+"Study design","Study design mapped for named studies","Implemented through separate design-stratified models; no interaction test due sparse data"
+"EUS-CDS device type","Not present in extraction","Not estimable; requires device/stent extraction"
+"Preoperative treatment: upfront surgery versus neoadjuvant","Not present in extraction","Not estimable; requires treatment-stratified extraction"
+"Initial EUS-CDS indication","Not present in extraction","Not estimable; requires indication extraction"
+"Geographic region","Not present in extraction","Not estimable; requires country/region extraction"

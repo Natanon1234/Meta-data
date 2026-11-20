@@ -1,0 +1,19 @@
+"Outcome","Measure","Omitted_Study","Estimate","CI_Low","CI_High","pval","I2_Remaining"
+"CR-POPF grade B/C","RR","Fritzsche 2025",0.939,0.613,1.436,0.77,0
+"CR-POPF grade B/C","RR","Janet 2023",0.847,0.498,1.44,0.54,0
+"CR-POPF grade B/C","RR","Belfil 2026",0.812,0.505,1.304,0.3892,0
+"Perioperative mortality","RR","Fritzsche 2025",2.194,0.737,6.529,0.1578,0
+"Perioperative mortality","RR","Janet 2023",1.02,0.275,3.781,0.9765,0
+"Perioperative mortality","RR","Belfil 2026",2.006,0.475,8.469,0.3433,24.7
+"Bile leak grade B/C","RR","Fritzsche 2025",1.034,0.379,2.823,0.9477,0
+"Bile leak grade B/C","RR","Janet 2023",0.962,0.359,2.58,0.9394,0
+"Bile leak grade B/C","RR","Belfil 2026",0.931,0.307,2.816,0.8987,0
+"Post-pancreatectomy haemorrhage grade B/C","RR","Fritzsche 2025",1.301,0.737,2.295,0.3644,0
+"Post-pancreatectomy haemorrhage grade B/C","RR","Janet 2023",0.865,0.393,1.903,0.7185,0
+"Post-pancreatectomy haemorrhage grade B/C","RR","Belfil 2026",1.198,0.395,3.634,0.7492,29.7
+"Delayed gastric emptying grade B/C","RR","Fritzsche 2025",1.048,0.767,1.43,0.7697,0
+"Delayed gastric emptying grade B/C","RR","Janet 2023",1.053,0.666,1.666,0.8249,0
+"Delayed gastric emptying grade B/C","RR","Belfil 2026",0.993,0.703,1.402,0.966,0
+"Postoperative length of stay (days)","MD","Fritzsche 2025",-0.164,-7.908,7.581,0.9669,89.5
+"Postoperative length of stay (days)","MD","Janet 2023",0.913,-5.22,7.045,0.7705,73.8
+"Postoperative length of stay (days)","MD","Belfil 2026",-3.527,-5.889,-1.165,0.0034,0

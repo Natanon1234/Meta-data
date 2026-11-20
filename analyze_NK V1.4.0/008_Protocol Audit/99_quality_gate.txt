@@ -1,0 +1,20 @@
+Publication-readiness quality gate: PASS
+Review flags: 1
+
+Required object: dat | PASS | Object is available.
+Required object: effect_rows | PASS | Object is available.
+Required object: pool_data | PASS | Object is available.
+Required object: model_results_df | PASS | Object is available.
+Required object: primary_summary | PASS | Object is available.
+Required object: plot_index | PASS | Object is available.
+Required object: TABLES | PASS | Object is available.
+Primary CR-POPF definition | PASS | Only explicit ISGPS/ISGPF grade B/C records enter the primary CR-POPF lane.
+Primary major-morbidity definition | PASS | Only the prespecified Clavien-Dindo III+ definition enters the primary lane.
+Primary mortality windows | PASS | Only 30-day and 90-day mortality are eligible for primary pooling.
+Independent-study contribution rule | PASS | No primary pooled stratum contains repeated study rows treated as independent.
+Minimum pooled evidence base | PASS | Every reported primary pooled model has at least two independent studies.
+Independent REML/Hartung-Knapp cross-check | REVIEW | Maximum absolute difference between meta and metafor estimates/limits = 571.74625.
+Primary publication figure exports | PASS | PNG, vector PDF and 600-dpi TIFF are present. TIFF size = 674.8 KiB.
+Master workbook | PASS | Master workbook exists and is non-trivial in size.
+Legacy executable source exclusion | PASS | Historical result artefacts are retained without executable legacy R source.
+Analysis version | PASS | Current analysis version = V1.4.0.

@@ -1,0 +1,20 @@
+"Metric","Value"
+"Input rows",122
+"Studies",7
+"Outcome labels after conservative harmonisation",51
+"Valid binary rows",88
+"Valid continuous rows",17
+"Valid time-to-event rows",1
+"POOL protocol-eligible rows",31
+"SENS protocol-eligible rows",21
+"Primary pooled models",8
+"Exploratory pooled models",3
+"Broad reported POPF sensitivity models",1
+"Metafor cross-checks",30
+"Figure files (individual + composite)",104
+"Domain composite figure files",28
+"Claude/Gemini legacy files archived",192
+"Claude/Gemini CSV tables imported",23
+"Studies with integrated current/Claude/Gemini descriptives",7
+"Standardized current and legacy effect rows",100
+"Excluded mortality rows",4
