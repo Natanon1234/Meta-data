@@ -1268,20 +1268,6 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
       )
     }
     null_value = if (measure %in% c("RR", "HR")) 1 else 0
-    direction_text = if (measure == "RR") {
-      if (outcome %in% c("R0 resection", "Technical success", "Clinical success")) {
-        "For success outcomes, RR > 1 favours EUS-CDS."
-      } else {
-        "For adverse events, RR < 1 favours EUS-CDS."
-      }
-    } else if (measure == "HR") {
-      "HR < 1 favours EUS-CDS."
-    } else if (outcome == "Days from drainage to surgery") {
-      "Negative values indicate shorter time to surgery; this endpoint is descriptive."
-    } else {
-      "Negative values indicate a lower mean with EUS-CDS."
-    }
-
     p = ggplot2::ggplot(
       plot_data,
       ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series)
@@ -1303,22 +1289,25 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
         labels = levels(plot_data$Study_label),
         expand = ggplot2::expansion(add = 0.45)
       ) +
-      ggplot2::scale_colour_manual(values = c("Study" = col_eus, "Pooled" = col_pool), drop = FALSE) +
-      ggplot2::scale_shape_manual(values = c("Study" = 15, "Pooled" = 18), drop = FALSE) +
+      ggplot2::scale_colour_manual(
+        values = c("Study" = col_eus, "Pooled" = col_pool),
+        labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
+      ) +
+      ggplot2::scale_shape_manual(
+        values = c("Study" = 15, "Pooled" = 18),
+        labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
+      ) +
       ggplot2::facet_wrap(~Panel_label, scales = "free_y", ncol = 1) +
       ggplot2::labs(
         title = outcome,
-        subtitle = paste(lane, "| study design and definition kept in separate panels"),
-        x = if (measure == "RR") "Risk ratio, EUS-CDS versus ERCP (log scale)" else
-          if (measure == "HR") "Hazard ratio, EUS-CDS versus ERCP (log scale)" else
-            if (measure == "SMD") "Hedges' g, EUS-CDS versus ERCP" else
-              "Mean difference, EUS-CDS minus ERCP",
+        subtitle = lane,
+        x = if (measure == "RR") "Risk ratio (log scale)" else
+          if (measure == "HR") "Hazard ratio (log scale)" else
+            if (measure == "SMD") "Hedges' g" else
+              "Mean difference (EUS-CDS − ERCP)",
         y = NULL,
-        caption = paste(
-          direction_text,
-          "Squares show individual studies; filled diamonds span pooled estimate and its 95% CI.",
-          "Only compatible endpoint definitions and study-design strata are pooled."
-        )
+        caption = "Dashed line = no effect; pooled diamonds span the 95% CI.",
+        colour = NULL, shape = NULL
       ) +
       theme_pub(9) +
       ggplot2::theme(
@@ -1379,11 +1368,11 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
       if (!nrow(x)) next
 
       study_plot = data.frame(
-        Outcome_section = x$Outcome,
-        Study_label = paste0(
-          x$Study, " — ", x$Dataset, " [", x$Definition_label,
-          "; ", x$Study_design, "; ", x$Protocol_category, "]"
+        Outcome_section = paste(
+          x$Outcome, x$Definition_label, x$Study_design, x$Protocol_category,
+          sep = "\n"
         ),
+        Study_label = paste(x$Study, x$Dataset, sep = " — "),
         Estimate = x$Estimate,
         CI_low = x$CI95_low_calc,
         CI_high = x$CI95_high_calc,
@@ -1409,11 +1398,11 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
           ]
           if (!nrow(pooled)) next
           pooled_parts[[length(pooled_parts) + 1L]] = data.frame(
-            Outcome_section = g$Outcome,
-            Study_label = paste(
-              "Random-effects summary", g$Definition_label,
-              g$Study_design, g$Protocol_category, sep = " — "
+            Outcome_section = paste(
+              g$Outcome, g$Definition_label, g$Study_design, g$Protocol_category,
+              sep = "\n"
             ),
+            Study_label = "Pooled estimate",
             Estimate = pooled$Random_effect_estimate[1],
             CI_low = pooled$CI95_low[1],
             CI_high = pooled$CI95_high[1],
@@ -1468,25 +1457,6 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
       } else {
         "Mean difference (EUS-CDS minus ERCP; outcome-specific units and scale)"
       }
-      caption_text = if (measure == "RR") {
-        paste(
-          "Reference line = 1. For adverse events, RR < 1 favours EUS-CDS;",
-          "for success outcomes, RR > 1 favours EUS-CDS.",
-          "Filled diamonds span the pooled estimate and 95% CI; squares show individual studies."
-        )
-      } else if (measure == "HR") {
-        paste(
-          "Reference line = 1; HR < 1 favours EUS-CDS.",
-          "Filled diamonds span the pooled estimate and 95% CI; squares show individual studies."
-        )
-      } else {
-        paste(
-          "Reference line = 0. Each outcome is a separate section with its own x-axis scale;",
-          "continuous outcomes with different units are not placed on a common scale.",
-          "Filled diamonds span the pooled estimate and 95% CI; squares show individual studies."
-        )
-      }
-
       scale_mode = if (measure %in% c("RR", "HR")) "free_y" else "free"
       p = ggplot2::ggplot(
         plot_data,
@@ -1512,21 +1482,21 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
           expand = ggplot2::expansion(add = 0.45)
         ) +
         ggplot2::scale_colour_manual(
-          values = c("Study" = col_eus, "Pooled" = col_pool), drop = FALSE
+          values = c("Study" = col_eus, "Pooled" = col_pool),
+          labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
         ) +
         ggplot2::scale_shape_manual(
-          values = c("Study" = 15, "Pooled" = 18), drop = FALSE
+          values = c("Study" = 15, "Pooled" = 18),
+          labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
         ) +
         ggplot2::facet_wrap(
           ~Outcome_section, scales = scale_mode, ncol = 1, strip.position = "top"
         ) +
         ggplot2::labs(
-          title = paste(domain, "outcomes —", measure),
-          subtitle = paste(
-            lane, "| one effect measure per figure | outcome-specific sections"
-          ),
+          title = paste(domain, "outcomes"),
+          subtitle = lane,
           x = x_label, y = NULL, colour = NULL, shape = NULL,
-          caption = caption_text
+          caption = "Dashed line = no effect; pooled diamonds span the 95% CI."
         ) +
         theme_pub(8.5) +
         ggplot2::theme(
@@ -1537,15 +1507,15 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
         )
       if (measure %in% c("RR", "HR")) p = p + ggplot2::scale_x_log10()
 
-      n_outcomes = dplyr::n_distinct(plot_data$Outcome_section)
-      height = min(32, max(6, 2.4 + 0.34 * nrow(plot_data) + 0.75 * n_outcomes))
+      n_sections = dplyr::n_distinct(plot_data$Outcome_section)
+      height = min(32, max(6, 2.4 + 0.34 * nrow(plot_data) + 0.75 * n_sections))
       filename = paste(lane, measure, safe_name(domain), "combined", sep = "_")
       save_plot(p, filename, "004_Pooled Plot", width = 12.5, height = height)
       plot_index[[length(plot_index) + 1L]] <<- data.frame(
         Analysis_set = lane,
         Outcome = paste(domain, "combined outcomes"),
         Effect_measure = measure,
-        Definition_panels = n_outcomes,
+        Definition_panels = n_sections,
         Study_effects = sum(plot_data$Series == "Study"),
         Pooled_estimates = sum(plot_data$Series == "Pooled"),
         Figure_PNG = file.path("004_Pooled Plot", paste0(filename, ".png")),
@@ -1653,9 +1623,8 @@ p_coverage = ggplot2::ggplot(coverage, ggplot2::aes(x = Study, y = Outcome_panel
   ) +
   ggplot2::scale_x_discrete(position = "top") +
   ggplot2::labs(
-    title = "Outcome data available from each study",
-    x = NULL, y = NULL,
-    caption = "Rows retain distinct endpoint definitions. POOL and SENS records are not combined."
+    title = "Outcome coverage by study",
+    x = NULL, y = NULL
   ) +
   theme_pub(8.5) +
   ggplot2::theme(
@@ -1792,8 +1761,7 @@ if (nrow(primary_summary)) {
           ggplot2::geom_vline(xintercept = as.numeric(fit$TE.random), linetype = 2, colour = col_pool) +
           ggplot2::scale_y_reverse() +
           ggplot2::labs(title = summary_row$Outcome,
-                        x = "Study effect on log / natural scale", y = "Standard error",
-                        caption = "Funnel plot shown only when at least 10 independent studies contribute.") +
+                        x = "Study effect", y = "Standard error") +
           theme_pub(9)
         save_plot(p_funnel, paste0("Funnel_", safe_name(summary_row$Outcome),
                                    "_", safe_name(summary_row$Definition_label)),
