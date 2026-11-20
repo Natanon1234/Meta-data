@@ -732,7 +732,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
       drop = FALSE
     ) +
     ggplot2::scale_shape_manual(
-      values = c("Study" = 15, "Pooled" = 18),
+      values = c("Study" = 15, "Pooled" = 23),
       labels = c(
         "Study" = "Individual study",
         "Pooled" = "Random-effects estimate"
