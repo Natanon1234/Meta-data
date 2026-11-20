@@ -272,7 +272,7 @@ jobs:
           ]
           focused_pph <- model_all[
             model_all$Analysis_set == "FOCUSED_SECONDARY" &
-              model_all$Outcome == "Post-pancreatectomy haemorrhage (mixed grading sensitivity)",
+              model_all$Outcome == "Postoperative bleeding / PPH (broad sensitivity)",
             , drop = FALSE
           ]
           focused_bile_leak <- model_all[
@@ -285,11 +285,31 @@ jobs:
               model_all$Outcome == "Reoperation / revision surgery",
             , drop = FALSE
           ]
+          focused_los <- model_all[
+            model_all$Analysis_set == "FOCUSED_SECONDARY" &
+              model_all$Outcome == "Hospital length of stay (days; mixed reporting)",
+            , drop = FALSE
+          ]
           if (nrow(focused_dge) != 1L || focused_dge$k_studies[1] != 3L ||
-              nrow(focused_pph) != 1L || focused_pph$k_studies[1] != 2L ||
+              nrow(focused_pph) != 1L || focused_pph$k_studies[1] != 3L ||
               nrow(focused_bile_leak) != 1L || focused_bile_leak$k_studies[1] != 3L ||
-              nrow(focused_reoperation) != 1L || focused_reoperation$k_studies[1] != 2L) {
-            stop("Protocol-focused delayed gastric emptying, haemorrhage, biliary leak/fistula or reoperation analysis is missing or has an unexpected study count.")
+              nrow(focused_reoperation) != 1L || focused_reoperation$k_studies[1] != 2L ||
+              nrow(focused_los) != 1L || focused_los$k_studies[1] != 3L) {
+            stop("Protocol-focused DGE, postoperative bleeding/PPH, bile leak/fistula, reoperation or length-of-stay pooling is missing or has an unexpected study count.")
+          }
+          focused_preoperative <- model_all[
+            model_all$Analysis_set == "FOCUSED_PREOPERATIVE",
+            , drop = FALSE
+          ]
+          preoperative_expected <- c(
+            "Preoperative drainage-related adverse events (broad composite)",
+            "Preoperative cholangitis / sepsis",
+            "Post-drainage pancreatitis"
+          )
+          if (nrow(focused_preoperative) != 3L ||
+              !all(preoperative_expected %in% focused_preoperative$Outcome) ||
+              any(focused_preoperative$k_studies != 2L)) {
+            stop("Three separate preoperative sensitivity pools must each contain two independent cohorts.")
           }
           focused_mortality <- model_all[
             model_all$Analysis_set == "BROAD_MORTALITY" &
@@ -347,7 +367,8 @@ jobs:
             "01_Data/03_protocol_focused_pooled_results.csv",
             "02_Figures/01_Primary/Protocol_Primary_Outcomes_RR.png",
             "02_Figures/02_Secondary/Protocol_Secondary_Binary_Outcomes_RR.png",
-            "02_Figures/02_Secondary/Protocol_Secondary_Continuous_Outcomes_MD.png"
+            "02_Figures/02_Secondary/Protocol_Secondary_Continuous_Outcomes_MD.png",
+            "02_Figures/03_Preoperative/Protocol_Preoperative_Outcomes_RR.png"
           )
           missing_protocol_files <- expected_protocol_files[
             !file.exists(file.path(protocol_folder, expected_protocol_files))
@@ -534,9 +555,14 @@ jobs:
             paste0("Source records reconciled in pooling audit: ", nrow(pool_audit)),
             paste0("Outcome compatibility groups documented: ", nrow(harmonization_audit)),
             paste0("Protocol-focused delayed gastric emptying sensitivity studies pooled: ", focused_dge$k_studies[1]),
-            paste0("Protocol-focused post-pancreatectomy haemorrhage sensitivity studies pooled: ", focused_pph$k_studies[1]),
+            paste0("Protocol-focused postoperative bleeding/PPH sensitivity studies pooled: ", focused_pph$k_studies[1]),
             paste0("Protocol-focused biliary leak/fistula sensitivity studies pooled: ", focused_bile_leak$k_studies[1]),
             paste0("Protocol-focused reoperation studies pooled: ", focused_reoperation$k_studies[1]),
+            paste0("Protocol-focused hospital length-of-stay studies pooled: ", focused_los$k_studies[1]),
+            paste0("Separate preoperative sensitivity models: ", nrow(focused_preoperative)),
+            paste0("Preoperative drainage-related adverse-event studies pooled: ", focused_preoperative$k_studies[focused_preoperative$Outcome == "Preoperative drainage-related adverse events (broad composite)"][1]),
+            paste0("Preoperative cholangitis/sepsis studies pooled: ", focused_preoperative$k_studies[focused_preoperative$Outcome == "Preoperative cholangitis / sepsis"][1]),
+            paste0("Post-drainage pancreatitis studies pooled: ", focused_preoperative$k_studies[focused_preoperative$Outcome == "Post-drainage pancreatitis"][1]),
             paste0("All-reported mixed-follow-up mortality sensitivity studies pooled: ", focused_mortality$k_studies[1]),
             paste0("Primary pooled models: ", nrow(primary)),
             paste0("Strict clinically significant POPF studies: ", popf$k_studies[1]),
