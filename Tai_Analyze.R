@@ -419,6 +419,71 @@ dat$Outcome_direction = ifelse(
                 ifelse(dat$Data_type == "time-to-event", "lower hazard is better", "lower risk is better")))
 )
 
+# Explicit endpoint aliases and strict compatibility keys. Similar-sounding
+# outcomes are NOT merged unless the event definition, grade threshold, unit,
+# population, follow-up and protocol lane can be defended from the source.
+source_key = tolower(clean_text(dat$Outcome_source))
+dat$Outcome_harmonization_rule = dplyr::case_when(
+  dat$Outcome == "CR-POPF (ISGPS grade B/C)" &
+    grepl("postoperative pancreatic fistula|cr-popf", source_key) ~
+      "Explicit CR-POPF alias; retain only confirmed ISGPS/ISGPF grade B/C",
+  dat$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)" &
+    grepl("major postoperative complication|clavien-dindo", source_key) ~
+      "Equivalent label mapped to Clavien-Dindo grade III or higher; require grade confirmation",
+  dat$Outcome == "Postoperative mortality" &
+    grepl("perioperative mortality|postoperative death", source_key) ~
+      "Mortality alias mapped; 30-day and 90-day windows remain separate",
+  TRUE ~ "Source outcome retained; no broader clinical synonym inferred"
+)
+dat$Outcome_definition_scope = dplyr::case_when(
+  dat$Outcome == "CR-POPF (ISGPS grade B/C)" &
+    dat$Definition_label == "ISGPS grade B/C" ~ "Confirmed ISGPS/ISGPF grade B/C",
+  dat$Outcome == "CR-POPF (ISGPS grade B/C)" ~ "Grade not confirmed — exclude from grade B/C pool",
+  dat$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)" &
+    dat$Definition_label == "Clavien-Dindo grade III or higher" ~ "Clavien-Dindo grade III or higher",
+  dat$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)" ~ "Threshold not confirmed",
+  dat$Outcome == "Postoperative mortality" ~ dat$Mortality_window,
+  grepl("grade not stated|not confirmed", dat$Definition_label, ignore.case = TRUE) ~ dat$Definition_label,
+  TRUE ~ dat$Definition_label
+)
+dat$Pool_compatibility_key = paste(
+  dat$Outcome, dat$Definition_signature, dat$Study_design, sep = " || "
+)
+
+outcome_harmonization_audit = dat %>%
+  dplyr::group_by(
+    Outcome_source, Outcome, Outcome_harmonization_rule, Outcome_definition_scope,
+    Definition_label, Protocol_category, Study_design, Data_type, Analysis_measure,
+    Pool_compatibility_key
+  ) %>%
+  dplyr::summarise(
+    Extraction_records = dplyr::n(),
+    Studies = dplyr::n_distinct(Study),
+    POOL_studies = dplyr::n_distinct(Study[Role == "POOL" & Protocol_meta_eligible]),
+    SENS_studies = dplyr::n_distinct(Study[Role == "SENS" & Protocol_meta_eligible]),
+    INDIRECT_studies = dplyr::n_distinct(Study[Role == "INDIRECT" & Numeric_meta_eligible]),
+    DESCRIPTIVE_records = sum(Role %in% c("DESC", "SINGLE")),
+    Derived_records = sum(Derived_flag),
+    Caution_records = sum(Comparability_caution),
+    Pooling_rule = dplyr::case_when(
+      Outcome == "CR-POPF (ISGPS grade B/C)" &
+        Outcome_definition_scope != "Confirmed ISGPS/ISGPF grade B/C" ~
+          "Do not pool with confirmed grade B/C; retain as grade-unspecified fistula",
+      Outcome == "Major morbidity (Clavien-Dindo >= IIIa)" &
+        Outcome_definition_scope != "Clavien-Dindo grade III or higher" ~
+          "Do not pool unless Clavien-Dindo III or higher is confirmed",
+      Outcome == "Postoperative mortality" ~
+          "Pool only within the same explicitly reported 30-day or 90-day window",
+      Data_type == "continuous" ~
+          "Pool only with same endpoint, compatible units, usable mean/SD and same population/design lane",
+      TRUE ~
+          "Pool only within the same canonical outcome, exact definition, study design and protocol category"
+    ),
+    .groups = "drop"
+  ) %>%
+  dplyr::arrange(Outcome, Protocol_category, Study_design, Outcome_definition_scope)
+save_tab(outcome_harmonization_audit, "07_outcome_harmonization_crosswalk", "002_Study Level Output")
+
 # ---- Input audit outputs -----------------------------------------------------
 column_dictionary = data.frame(
   Column = expected_columns,
@@ -969,10 +1034,28 @@ pooling_record_audit = dat %>%
     Definition_label, Definition_signature, Protocol_category, Domain,
     Data_type, Analysis_measure, Dataset, Dataset_class, Statistic, Role,
     Numeric_meta_eligible, Protocol_meta_eligible, Meta_exclusion_reason,
+    Outcome_harmonization_rule, Outcome_definition_scope, Pool_compatibility_key,
     Pooling_lane, Pooling_reason, Exp_value, Exp_n, Ctrl_value, Ctrl_n,
     Derived, Comparability_caution, Source_URL, Source_location
   )
 save_tab(pooling_record_audit, "02_source_record_pooling_audit", "008_Protocol Audit")
+
+# Confirm primary co-primary endpoints use the exact pre-specified definitions.
+popf_pool_inputs = pool_data[pool_data$Outcome == "CR-POPF (ISGPS grade B/C)", , drop = FALSE]
+if (nrow(popf_pool_inputs) &&
+    any(popf_pool_inputs$Definition_label != "ISGPS grade B/C")) {
+  stop("Grade-unspecified pancreatic fistula has entered the CR-POPF B/C primary pool.", call. = FALSE)
+}
+major_pool_inputs = pool_data[pool_data$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)", , drop = FALSE]
+if (nrow(major_pool_inputs) &&
+    any(major_pool_inputs$Definition_label != "Clavien-Dindo grade III or higher")) {
+  stop("An unconfirmed Clavien-Dindo definition has entered the major morbidity primary pool.", call. = FALSE)
+}
+mortality_pool_inputs = pool_data[pool_data$Outcome == "Postoperative mortality", , drop = FALSE]
+if (nrow(mortality_pool_inputs) &&
+    any(!mortality_pool_inputs$Mortality_window %in% c("30-day", "90-day"))) {
+  stop("A mortality window outside 30/90 days has entered the primary mortality pool.", call. = FALSE)
+}
 
 run_lane("POOL", pool_data)
 run_lane("SENS", sens_data)
@@ -1033,6 +1116,27 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
     plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
     plot_data$Panel_label = factor(plot_data$Panel_label, levels = unique(plot_data$Panel_label))
     plot_data$Study_label = factor(plot_data$Study_label, levels = rev(unique(plot_data$Study_label)))
+    plot_data$Y_position = as.numeric(plot_data$Study_label)
+    study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
+    pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
+    pooled_diamonds = if (nrow(pooled_plot_data)) {
+      do.call(rbind, lapply(seq_len(nrow(pooled_plot_data)), function(j) {
+        z = pooled_plot_data[j, , drop = FALSE]
+        data.frame(
+          Panel_label = z$Panel_label,
+          Diamond_group = paste0("pooled_", j),
+          Diamond_x = c(z$CI_low, z$Estimate, z$CI_high, z$Estimate),
+          Diamond_y = c(z$Y_position, z$Y_position + 0.30,
+                        z$Y_position, z$Y_position - 0.30),
+          stringsAsFactors = FALSE
+        )
+      }))
+    } else {
+      data.frame(
+        Panel_label = factor(character(), levels = levels(plot_data$Panel_label)),
+        Diamond_group = character(), Diamond_x = numeric(), Diamond_y = numeric()
+      )
+    }
     null_value = if (measure %in% c("RR", "HR")) 1 else 0
     direction_text = if (measure == "RR") {
       if (outcome %in% c("R0 resection", "Technical success", "Clinical success")) {
@@ -1048,13 +1152,27 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
       "Negative values indicate a lower mean with EUS-CDS."
     }
 
-    p = ggplot2::ggplot(plot_data, ggplot2::aes(x = Estimate, y = Study_label, colour = Series, shape = Series)) +
+    p = ggplot2::ggplot(
+      plot_data,
+      ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series)
+    ) +
       ggplot2::geom_vline(xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4) +
       ggplot2::geom_errorbar(
+        data = study_plot_data,
         ggplot2::aes(xmin = CI_low, xmax = CI_high),
         width = 0.18, orientation = "y", linewidth = 0.55
       ) +
-      ggplot2::geom_point(size = 2.5) +
+      ggplot2::geom_point(data = study_plot_data, size = 2.5, shape = 15) +
+      ggplot2::geom_polygon(
+        data = pooled_diamonds,
+        ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
+        inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.3
+      ) +
+      ggplot2::scale_y_continuous(
+        breaks = seq_along(levels(plot_data$Study_label)),
+        labels = levels(plot_data$Study_label),
+        expand = ggplot2::expansion(add = 0.45)
+      ) +
       ggplot2::scale_colour_manual(values = c("Study" = col_eus, "Pooled" = col_pool), drop = FALSE) +
       ggplot2::scale_shape_manual(values = c("Study" = 15, "Pooled" = 18), drop = FALSE) +
       ggplot2::facet_wrap(~Panel_label, scales = "free_y", ncol = 1) +
@@ -1066,7 +1184,11 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
             if (measure == "SMD") "Hedges' g, EUS-CDS versus ERCP" else
               "Mean difference, EUS-CDS minus ERCP",
         y = NULL,
-        caption = paste(direction_text, "Only compatible endpoint definitions and study-design strata are pooled.")
+        caption = paste(
+          direction_text,
+          "Squares show individual studies; filled diamonds span pooled estimate and its 95% CI.",
+          "Only compatible endpoint definitions and study-design strata are pooled."
+        )
       ) +
       theme_pub(9) +
       ggplot2::theme(
@@ -1440,6 +1562,9 @@ loo_df = if (length(leave_one_out)) {
 save_tab(loo_df, "01_leave_one_out", "007_Additional")
 
 if (nrow(model_results_df)) {
+  harmonized_current_results = model_results_df %>%
+    dplyr::arrange(Analysis_set, Protocol_category, Outcome, Effect_measure, Study_design)
+  save_tab(harmonized_current_results, "15_harmonized_outcome_results_all_lanes", "006_Summary")
   save_tab(model_results_df, "02_model_results_all_lanes", "006_Summary")
   save_tab(primary_summary, "03_primary_POOL_results", "006_Summary")
   save_tab(sens_summary, "04_recorded_SENS_results", "007_Additional")
@@ -1872,7 +1997,8 @@ protocol_notes = c(
   paste0("Minimum arm size: ", min_arm_n, " participants in each arm."),
   "Roles POOL and SENS are kept in separate analysis lanes. SINGLE/DESC and INDIRECT evidence is retained and plotted without pooled estimates. NODATA is never recoded as zero.",
   "Models are stratified by study design, exact outcome, endpoint definition, protocol category, data type and, for mortality, follow-up window.",
-  "CR-POPF is harmonised only when the source explicitly identifies grade B/C. The grade-unspecified pancreatic fistula record remains a separate outcome.",
+  "Explicit aliases are mapped to common endpoint labels, then pooled only within matching outcome definition, grading threshold, study design, protocol category, measure and population lane. CR-POPF includes only explicit ISGPS/ISGPF grade B/C; grade-unspecified pancreatic fistula remains a separate outcome.",
+  "Claude and Gemini legacy pooled-result tables are converted to one standardized reporting schema for comparison only. Their aggregate pooled estimates are never re-entered as observations; current models are recomputed only from independent source-level extraction records.",
   "Major morbidity is harmonised only as Clavien-Dindo grade III or higher when the extracted grades support that definition. Other definitions remain separate.",
   "Mortality is eligible for protocol synthesis only when the extraction identifies a 30-day or 90-day window. In-hospital-only and unclear-window mortality remain descriptive and are not pooled with 30-/90-day mortality.",
   "Binary outcomes are pooled as risk ratios using inverse-variance random effects, REML tau-squared, Hartung-Knapp confidence intervals and the ad hoc SE safeguard. A 0.5 continuity correction is applied only to zero cells; double-zero and double-all-event tables are not used to estimate RR.",
@@ -1993,6 +2119,191 @@ legacy_table_sheet_map = data.frame(
 )
 save_tab(legacy_table_sheet_map, "02_legacy_table_sheet_map", "009_Previous AI Analyses")
 
+parse_ci_bounds = function(x) {
+  z = as.character(x)
+  hit = regmatches(z, regexec("\\[\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)\\s*,\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)\\s*\\]", z, perl = TRUE))
+  lo = vapply(hit, function(a) if (length(a) >= 3L) as.numeric(a[2]) else NA_real_, numeric(1))
+  hi = vapply(hit, function(a) if (length(a) >= 3L) as.numeric(a[3]) else NA_real_, numeric(1))
+  data.frame(CI95_low = lo, CI95_high = hi, stringsAsFactors = FALSE)
+}
+canonical_legacy_outcome = function(x) {
+  z = tolower(clean_text(x))
+  z = sub("^harmonized:[[:space:]]*", "", z)
+  if (grepl("cr[- ]?popf|postoperative pancreatic fistula.*grade b/c|postoperative pancreatic fistula grade b/c", z)) {
+    return("CR-POPF (ISGPS grade B/C)")
+  }
+  if (grepl("clavien[- ]?dindo.*iii|major morbidity|major postoperative complication", z)) {
+    return("Major morbidity (Clavien-Dindo >= IIIa)")
+  }
+  if (grepl("perioperative mortality|postoperative mortality|postoperative death|perioperative death", z)) {
+    return("Postoperative mortality")
+  }
+  if (grepl("operative time", z)) return("Operative time (min)")
+  if (grepl("blood loss", z)) return("Blood loss (mL)")
+  if (grepl("recurrent biliary obstruction|stent dysfunction", z)) {
+    return("Recurrent biliary obstruction / stent dysfunction")
+  }
+  if (grepl("overall postoperative complications|overall surgical complications|any postoperative complication", z)) {
+    return("Any postoperative complication")
+  }
+  if (grepl("intra-abdominal infection|intra abdominal infection|collection", z)) {
+    return("Intra-abdominal infection or collection")
+  }
+  if (grepl("r0 resection", z)) return("R0 resection")
+  if (grepl("technical success", z)) return("Technical success")
+  if (grepl("clinical success", z)) return("Clinical success")
+  if (grepl("preoperative.*drainage-related|drainage-related adverse events", z)) {
+    return("Preoperative drainage-related adverse events")
+  }
+  if (grepl("post-drainage pancreatitis", z)) return("Post-drainage pancreatitis")
+  if (grepl("post-pancreatectomy haemorrhage|postpancreatectomy haemorrhage", z)) {
+    return("Post-pancreatectomy haemorrhage")
+  }
+  if (grepl("bile leak", z)) return("Bile leak")
+  if (grepl("chyle leak", z)) return("Chyle leak")
+  if (grepl("delayed gastric emptying", z)) return("Delayed gastric emptying")
+  if (grepl("reoperation|revision surgery", z)) return("Reoperation / revision surgery")
+  if (grepl("postoperative.*length of stay|postoperative los", z)) {
+    return("Postoperative length of stay (days)")
+  }
+  if (grepl("days from drainage to surgery|time to surgery", z)) {
+    return("Days from drainage to surgery")
+  }
+  if (grepl("cholangitis", z)) return("Cholangitis before surgery")
+  if (grepl("readmission", z)) return("Readmission")
+  if (grepl("pancreatic fistula", z)) return("Pancreatic fistula (grade not stated)")
+  clean_text(x)
+}
+legacy_definition_scope = function(x) {
+  z = tolower(clean_text(x))
+  if (grepl("cr[- ]?popf|pancreatic fistula.*grade b/c", z)) return("Explicit grade B/C")
+  if (grepl("pancreatic fistula", z)) return("Grade not stated")
+  if (grepl("clavien[- ]?dindo.*iii|major morbidity|major postoperative complication", z)) {
+    return("Clavien-Dindo III+ threshold reported in legacy label; verify source record")
+  }
+  if (grepl("postoperative mortality|perioperative mortality|postoperative death", z)) {
+    return("Mortality follow-up window not safely inferred from legacy summary label")
+  }
+  if (grepl("b/c|grade b/c", z)) return("Explicit grade B/C")
+  if (grepl("postoperative los|length of stay", z)) return("LOS endpoint; confirm identical postoperative measurement window")
+  "Definition retained as labelled in legacy result"
+}
+standardize_legacy_result = function(source_table, source_name, x) {
+  if (!nrow(x)) return(data.frame())
+  table_base = basename(source_table)
+  is_claude = identical(source_name, "Claude")
+  if (is_claude) {
+    outcome = if ("outcome" %in% names(x)) x$outcome else x$Outcome
+    measure = x$measure
+    est = suppressWarnings(as.numeric(x$estimate))
+    ci = parse_ci_bounds(x$modHK_CI)
+    lo = ci$CI95_low; hi = ci$CI95_high
+    k = suppressWarnings(as.integer(x$k))
+    studies = if ("model" %in% names(x)) as.character(x$model) else rep("", nrow(x))
+    n_e = suppressWarnings(as.numeric(x$n_EUS_CDS))
+    n_c = suppressWarnings(as.numeric(x$n_ERCP))
+    events_e = suppressWarnings(as.numeric(x$events_EUS_CDS))
+    events_c = suppressWarnings(as.numeric(x$events_ERCP))
+    protocol = if ("category" %in% names(x)) as.character(x$category) else rep("", nrow(x))
+    ci_method = rep("Claude legacy modified Hartung-Knapp CI (source table)", nrow(x))
+    population_scope = rep("Claude legacy primary analysis; see archived methods and source table", nrow(x))
+  } else {
+    outcome = x$Outcome
+    measure = x$Measure
+    est = suppressWarnings(as.numeric(x$REML_Estimate))
+    if (all(c("Mod_HKSJ_95CI_Low", "Mod_HKSJ_95CI_High") %in% names(x))) {
+      lo = suppressWarnings(as.numeric(x$Mod_HKSJ_95CI_Low))
+      hi = suppressWarnings(as.numeric(x$Mod_HKSJ_95CI_High))
+      ci_method = rep("Gemini legacy modified Hartung-Knapp CI", nrow(x))
+    } else {
+      lo = suppressWarnings(as.numeric(x$HKSJ_95CI_Low))
+      hi = suppressWarnings(as.numeric(x$HKSJ_95CI_High))
+      ci_method = rep("Gemini legacy Hartung-Knapp CI", nrow(x))
+    }
+    k = suppressWarnings(as.integer(x$k_Studies))
+    studies = if ("Studies" %in% names(x)) as.character(x$Studies) else rep("", nrow(x))
+    parse_arm = function(z, which = c("n", "events")) {
+      which = match.arg(which)
+      z = as.character(z)
+      if (which == "events") {
+        hit = regmatches(z, regexec("^\\s*([0-9,]+)\\s*/", z, perl = TRUE))
+      } else {
+        hit = regmatches(z, regexec("/\\s*([0-9,]+)", z, perl = TRUE))
+      }
+      vapply(hit, function(a) if (length(a) >= 2L) as.numeric(gsub(",", "", a[2])) else NA_real_, numeric(1))
+    }
+    n_e = parse_arm(x$EUS_CDS_Pooled, "n")
+    n_c = parse_arm(x$ERCP_Pooled, "n")
+    events_e = parse_arm(x$EUS_CDS_Pooled, "events")
+    events_c = parse_arm(x$ERCP_Pooled, "events")
+    protocol = if ("Protocol_Category" %in% names(x)) as.character(x$Protocol_Category) else rep("", nrow(x))
+    clinical_group = if ("Clinical_Group" %in% names(x)) as.character(x$Clinical_Group) else rep("", nrow(x))
+    ci_method[grepl("Harmonized_Combined", table_base, fixed = TRUE)] =
+      "Gemini legacy modified Hartung-Knapp CI; combined PD/indirect cohort analysis"
+    population_scope = ifelse(
+      grepl("Harmonized_Combined", table_base, fixed = TRUE) |
+        grepl("Indirect RCT|Combined PD Cohorts", clinical_group, ignore.case = TRUE),
+      "Mixed or indirect cohort pool; separate from primary resected-PD population",
+      "Gemini legacy primary resected-PD table; validate against record-level extraction"
+    )
+  }
+  if (is_claude) clinical_group = rep("", nrow(x))
+  data.frame(
+    Source_analysis = source_name,
+    Source_table = table_base,
+    Legacy_outcome = as.character(outcome),
+    Harmonized_outcome = vapply(as.character(outcome), canonical_legacy_outcome, character(1)),
+    Definition_scope = vapply(as.character(outcome), legacy_definition_scope, character(1)),
+    Protocol_category = as.character(protocol),
+    Clinical_group = as.character(clinical_group),
+    Effect_measure = toupper(as.character(measure)),
+    k_studies = k,
+    Studies = as.character(studies),
+    n_EUS_CDS = n_e, events_EUS_CDS = events_e,
+    n_ERCP = n_c, events_ERCP = events_c,
+    Effect_estimate = est, CI95_low = lo, CI95_high = hi,
+    CI_method = ci_method,
+    Population_scope = population_scope,
+    Reanalysis_note = ifelse(
+      grepl("CR-POPF", vapply(as.character(outcome), canonical_legacy_outcome, character(1))) &
+        grepl("grade not stated", vapply(as.character(outcome), legacy_definition_scope, character(1)), ignore.case = TRUE),
+      "Not compatible with explicit grade B/C CR-POPF pool.",
+      ifelse(
+        grepl("Harmonized_Combined", table_base, fixed = TRUE) |
+          grepl("Indirect RCT|Combined PD Cohorts", population_scope, ignore.case = TRUE),
+        "Do not add this legacy pooled estimate to current PD-only pools; it uses a different/mixed population.",
+        "Legacy aggregate estimate retained for side-by-side audit only; current pooling is recalculated from source-level records."
+      )
+    ),
+    stringsAsFactors = FALSE
+  )
+}
+legacy_result_parts = list()
+for (i in seq_along(legacy_csv_paths)) {
+  base = basename(legacy_csv_paths[i])
+  source_name = legacy_table_sheet_map$Source_analysis[i]
+  selected = (
+    source_name == "Claude" && base == "4a_pooled_results_primary.csv"
+  ) || (
+    source_name == "Gemini" && base %in% c(
+      "Step4_Primary_Pooled_MetaAnalysis_21_Outcomes.csv",
+      "Step4_Harmonized_Combined_Outcomes.csv"
+    )
+  )
+  if (selected) {
+    legacy_result_parts[[length(legacy_result_parts) + 1L]] =
+      standardize_legacy_result(
+        legacy_csv_paths[i], source_name, LEGACY_TABLES[[legacy_sheet_names[i]]]
+      )
+  }
+}
+legacy_results_standardized = if (length(legacy_result_parts)) {
+  do.call(rbind, legacy_result_parts)
+} else {
+  data.frame()
+}
+if (!nrow(legacy_results_standardized)) stop("No Claude/Gemini legacy pooled result tables were standardized.")
+save_tab(legacy_results_standardized, "03_legacy_results_standardized", "009_Previous AI Analyses")
 
 run_summary = data.frame(
   Metric = c(
