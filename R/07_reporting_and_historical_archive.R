@@ -163,13 +163,20 @@ if (nrow(primary_summary)) {
         "Funnel", safe_name(summary_row$Outcome),
         safe_name(summary_row$Definition_label),
         safe_name(summary_row$Study_design),
-        safe_name(summary_row$Protocol_category), sep = "_"
+        safe_name(summary_row$Protocol_category),
+        safe_name(summary_row$Mortality_window), sep = "_"
       )
       visual_note = if (k < 10L) {
         paste0("Visual only (k = ", k, "); publication-bias assessment is not reliable.")
       } else {
         paste0("k = ", k, "; formal asymmetry tests are reported where estimable.")
       }
+      funnel_title = if (summary_row$Outcome == "Postoperative mortality") {
+        paste(summary_row$Outcome, summary_row$Mortality_window, "funnel plot")
+      } else {
+        paste(summary_row$Outcome, "funnel plot")
+      }
+      funnel_title = paste(strwrap(funnel_title, width = 52), collapse = "\n")
       p_funnel = ggplot2::ggplot(z, ggplot2::aes(x = TE, y = seTE)) +
         ggplot2::geom_line(
           data = funnel_band,
@@ -180,7 +187,7 @@ if (nrow(primary_summary)) {
         ggplot2::geom_vline(xintercept = pooled_te, linetype = 2, colour = col_pool) +
         ggplot2::scale_y_reverse() +
         ggplot2::labs(
-          title = paste(strwrap(paste(summary_row$Outcome, "funnel plot"), width = 52), collapse = "\\n"),
+          title = funnel_title,
           subtitle = visual_note,
           x = effect_label, y = "Standard error"
         ) +
