@@ -1,0 +1,152 @@
+name: Validate and publish meta-analysis
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "Tai_Analyze.R"
+      - "maindata.csv"
+      - ".github/workflows/run-analysis.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: meta-analysis-main
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OUTPUT_DIR: "analyze_NK V1.2.0"
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+
+      - name: Set up R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "release"
+          use-public-rspm: true
+
+      - name: Install analysis and validation packages
+        shell: Rscript {0}
+        run: |
+          required <- c("meta", "metafor", "dplyr", "ggplot2", "openxlsx", "png", "pdftools")
+          missing <- required[!vapply(required, requireNamespace, logical(1), quietly = TRUE)]
+          if (length(missing)) install.packages(missing, repos = "https://cloud.r-project.org")
+          unavailable <- required[!vapply(required, requireNamespace, logical(1), quietly = TRUE)]
+          if (length(unavailable)) stop("Could not install required packages: ", paste(unavailable, collapse = ", "))
+          for (pkg in required) message(pkg, " ", as.character(packageVersion(pkg)))
+
+      - name: Parse R source
+        run: Rscript -e 'invisible(parse(file = "Tai_Analyze.R")); message("R syntax: PASS")'
+
+      - name: Run full analysis
+        run: Rscript Tai_Analyze.R
+
+      - name: Validate tables, protocol strata and figures
+        shell: Rscript {0}
+        run: |
+          out <- Sys.getenv("OUTPUT_DIR")
+          stopifnot(dir.exists(out))
+          xlsx <- file.path(out, "all_tables.xlsx")
+          stopifnot(file.exists(xlsx), file.info(xlsx)$size > 1000)
+
+          sheets <- openxlsx::getSheetNames(xlsx)
+          required_sheets <- c(
+            "03_primary_POOL_results",
+            "04_recorded_SENS_results",
+            "05_risk_of_bias_review_template",
+            "06_GRADE_evidence_profile_template",
+            "04_PRISMA_2020_flow_template",
+            "12_data_validation_checks",
+            "13_run_summary"
+          )
+          missing_sheets <- setdiff(required_sheets, sheets)
+          if (length(missing_sheets)) stop("Workbook sheets missing: ", paste(missing_sheets, collapse = ", "))
+
+          summary <- openxlsx::read.xlsx(xlsx, sheet = "13_run_summary")
+          metric <- setNames(summary$Value, summary$Metric)
+          stopifnot(as.numeric(metric[["Input rows"]]) == 122)
+          stopifnot(as.numeric(metric[["Studies"]]) == 7)
+
+          primary <- openxlsx::read.xlsx(xlsx, sheet = "03_primary_POOL_results")
+          if (!nrow(primary)) stop("No primary pooled models were produced.")
+          if (any(grepl("Exploratory", primary$Protocol_category, ignore.case = TRUE))) {
+            stop("Exploratory outcomes leaked into the protocol primary model table.")
+          }
+          popf <- primary[primary$Outcome == "CR-POPF (ISGPS grade B/C)", , drop = FALSE]
+          morbidity <- primary[primary$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)", , drop = FALSE]
+          if (nrow(popf) != 1L || popf$k_studies[1] != 2L) stop("CR-POPF primary pool did not contain exactly two studies.")
+          if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 2L) stop("Major morbidity primary pool did not contain exactly two studies.")
+          if (any(primary$Outcome == "Postoperative mortality")) stop("Single-study 90-day mortality was incorrectly pooled.")
+
+          median_audit <- openxlsx::read.xlsx(xlsx, sheet = "03_median_conversion_review")
+          if (!nrow(median_audit)) stop("Median conversion audit is empty.")
+          converted <- grepl("Converted using Wan", median_audit$Median_conversion_status, fixed = TRUE)
+          if (sum(converted, na.rm = TRUE) < 10L) stop("Too few median summaries were successfully converted.")
+
+          files <- list.files(out, recursive = TRUE, full.names = TRUE)
+          png_files <- files[grepl("\\.png$", files, ignore.case = TRUE)]
+          pdf_files <- files[grepl("\\.pdf$", files, ignore.case = TRUE)]
+          if (!length(png_files) || !length(pdf_files)) stop("Expected PNG and PDF figure outputs.")
+          if (any(file.info(c(png_files, pdf_files))$size <= 0)) stop("At least one figure file is empty.")
+          for (f in png_files) {
+            img <- png::readPNG(f, native = FALSE)
+            if (length(dim(img)) < 2L || any(dim(img)[1:2] < 10L)) stop("Invalid PNG: ", f)
+          }
+          pdf_info <- lapply(pdf_files, pdftools::pdf_info)
+          if (any(vapply(pdf_info, function(x) is.null(x$pages) || x$pages < 1L, logical(1)))) {
+            stop("At least one PDF has no readable page.")
+          }
+
+          report <- c(
+            "Meta-analysis runtime validation: PASS",
+            paste0("Input rows: ", metric[["Input rows"]]),
+            paste0("Studies: ", metric[["Studies"]]),
+            paste0("Primary pooled models: ", nrow(primary)),
+            paste0("CR-POPF studies: ", popf$k_studies[1]),
+            paste0("Major morbidity studies: ", morbidity$k_studies[1]),
+            paste0("Successful Wan conversions: ", sum(converted, na.rm = TRUE), "/", nrow(median_audit)),
+            paste0("PNG figures validated: ", length(png_files)),
+            paste0("PDF figures validated: ", length(pdf_files)),
+            paste0("Workbook worksheets: ", length(sheets)),
+            "",
+            "Package versions:",
+            vapply(c("meta", "metafor", "dplyr", "ggplot2", "openxlsx", "png", "pdftools"),
+                   function(p) paste0(p, " ", as.character(packageVersion(p))), character(1)),
+            "",
+            capture.output(sessionInfo())
+          )
+          writeLines(report, file.path(out, "008_Protocol Audit", "runtime_validation.txt"))
+          cat(paste(report, collapse = "\n"), "\n")
+
+      - name: Upload analysis output artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: meta-analysis-V1.2.0
+          path: ${{ env.OUTPUT_DIR }}/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Commit verified analysis outputs to main
+        if: success() && github.ref == "refs/heads/main"
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "$OUTPUT_DIR"
+          if git diff --cached --quiet; then
+            echo "No output changes to commit."
+          else
+            git commit -m "Add validated V1.2.0 analysis outputs"
+            git push origin HEAD:main
+          fi
