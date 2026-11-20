@@ -58,6 +58,71 @@ wrap_forest_strip = function(x, width = 34) {
   }, character(1))
 }
 
+compact_definition_label = function(outcome, definition) {
+  outcome = tolower(as.character(outcome))
+  definition = trimws(as.character(definition))
+  z = tolower(definition)
+  out = definition
+
+  out[is.na(z) | !nzchar(z) | grepl("^definition not stated$", z)] = ""
+  out[grepl("grade definition not confirmed|grades? not stated", z)] = "Grade unspecified"
+  out[grepl("clavien-dindo.*grades? 1-5|grades? 1-5.*any", z)] = "All grades"
+  out[grepl("grade b/c", z) & grepl("grade b/c", outcome)] = ""
+  out[grepl("clavien-dindo grade iii or higher", z) &
+        grepl("clavien-dindo", outcome)] = ""
+  out[grepl("^(30-day|90-day|in-hospital|unclear / not stated) mortality$", z)] = ""
+  out[grepl("^not applicable$", z)] = ""
+  out[is.na(out)] = ""
+  out
+}
+
+# Add study-design/protocol text only when it distinguishes otherwise
+# identical outcome-definition panels.
+compact_outcome_panel = function(x) {
+  outcome = as.character(x$Outcome)
+  definition = compact_definition_label(outcome, x$Definition_label)
+  window = as.character(x$Mortality_window)
+  window[is.na(window) | !nzchar(window) | window == "not applicable"] = ""
+  window[outcome != "Postoperative mortality"] = ""
+
+  panel_text = vapply(seq_len(nrow(x)), function(i) {
+    bits = c(outcome[i], definition[i], window[i])
+    paste(bits[nzchar(bits)], collapse = "\n")
+  }, character(1))
+  base_key = paste(outcome, definition, window, sep = " ||| ")
+  design = as.character(x$Study_design)
+  protocol = as.character(x$Protocol_category)
+  signature = as.character(x$Definition_signature)
+  design[is.na(design)] = ""
+  protocol[is.na(protocol)] = ""
+  signature[is.na(signature)] = ""
+
+  for (key in unique(base_key)) {
+    idx = which(base_key == key)
+    designs = unique(design[idx][nzchar(design[idx])])
+    protocols = unique(protocol[idx][nzchar(protocol[idx])])
+    if (length(designs) > 1L) {
+      panel_text[idx] = paste(panel_text[idx], design[idx], sep = "\n")
+    }
+    if (length(protocols) > 1L) {
+      panel_text[idx] = paste(panel_text[idx], protocol[idx], sep = "\n")
+    }
+
+    stratum_key = paste(base_key, design, protocol, sep = " ||| ")
+    for (subkey in unique(stratum_key[idx])) {
+      j = idx[stratum_key[idx] == subkey]
+      signatures = unique(signature[j][nzchar(signature[j])])
+      if (length(signatures) > 1L) {
+        for (m in seq_along(signatures)) {
+          k = j[signature[j] == signatures[m]]
+          panel_text[k] = paste(panel_text[k], paste0("Definition ", m), sep = "\n")
+        }
+      }
+    }
+  }
+  panel_text
+}
+
 # Match extraction rows to actual fitted models. Only these strata can carry
 # pooled diamonds or appear in pooled composite figures.
 pooled_stratum_key = function(x, effect_field) {
@@ -296,12 +361,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
       if (!nrow(x)) next
 
       study_plot = data.frame(
-        Outcome_section = paste(
-          x$Outcome, x$Definition_label, x$Study_design,
-          ifelse(x$Outcome == "Postoperative mortality", x$Mortality_window, ""),
-          ifelse(x$Protocol_category == "Main", "", x$Protocol_category),
-          sep = "\n"
-        ),
+        Outcome_section = compact_outcome_panel(x),
         Study_label = compact_study_label(x$Study, x$Dataset_class),
         Estimate = x$Estimate,
         CI_low = x$CI95_low_calc,
@@ -314,7 +374,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
       if (nrow(lane_summary)) {
         strata = unique(x[, c(
           "Outcome", "Definition_signature", "Definition_label",
-          "Study_design", "Protocol_category", "Mortality_window"
+          "Study_design", "Protocol_category", "Mortality_window", "Outcome_section"
         ), drop = FALSE])
         for (j in seq_len(nrow(strata))) {
           g = strata[j, , drop = FALSE]
@@ -329,12 +389,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
           ]
           if (!nrow(pooled)) next
           pooled_parts[[length(pooled_parts) + 1L]] = data.frame(
-            Outcome_section = paste(
-              g$Outcome, g$Definition_label, g$Study_design,
-              ifelse(g$Outcome == "Postoperative mortality", g$Mortality_window, ""),
-              ifelse(g$Protocol_category == "Main", "", g$Protocol_category),
-              sep = "\n"
-            ),
+            Outcome_section = g$Outcome_section,
             Study_label = "Pooled estimate",
             Estimate = pooled$Random_effect_estimate[1],
             CI_low = pooled$CI95_low[1],
@@ -491,12 +546,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
   ]
   if (!nrow(x)) return(invisible(NULL))
 
-  x$Endpoint_panel = paste(
-    x$Outcome,
-    x$Definition_label,
-    ifelse(x$Outcome == "Postoperative mortality", x$Mortality_window, ""),
-    sep = "\n"
-  )
+  x$Endpoint_panel = compact_outcome_panel(x)
 
   study_plot = data.frame(
     Endpoint_panel = x$Endpoint_panel,
@@ -832,12 +882,16 @@ write_domain_composite_figures(
 role_levels = c("POOL", "SENS", "SINGLE", "DESC", "INDIRECT", "NODATA")
 coverage = dat %>%
   dplyr::mutate(Role_rank = match(Role, role_levels)) %>%
-  dplyr::group_by(Outcome, Definition_label, Study) %>%
+  dplyr::mutate(Outcome_panel = compact_outcome_panel(.)) %>%
+  dplyr::group_by(Outcome_panel, Study) %>%
   dplyr::slice_min(order_by = Role_rank, n = 1, with_ties = FALSE) %>%
   dplyr::ungroup() %>%
   dplyr::mutate(Role = factor(Role, levels = role_levels),
-                Outcome_panel = paste0(Outcome, "\n", Definition_label))
-coverage$Outcome_panel = factor(coverage$Outcome_panel, levels = rev(unique(coverage$Outcome_panel)))
+                Outcome_panel = Outcome_panel)
+coverage$Outcome_panel = factor(
+  wrap_forest_strip(coverage$Outcome_panel, 40),
+  levels = rev(wrap_forest_strip(unique(coverage$Outcome_panel), 40))
+)
 p_coverage = ggplot2::ggplot(coverage, ggplot2::aes(x = Study, y = Outcome_panel, fill = Role)) +
   ggplot2::geom_tile(colour = "white", linewidth = 0.7) +
   ggplot2::scale_fill_manual(
