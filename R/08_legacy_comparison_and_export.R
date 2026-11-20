@@ -176,6 +176,15 @@ if (nrow(gemini_metric_summary)) {
 integrated_study_descriptives = integrated_study_descriptives %>%
   dplyr::arrange(Current_year, Study)
 
+# Stable source-profile sheets are retained in the master workbook for the
+# current/legacy comparison audit and are also used by CI to verify that all
+# source packages are represented.
+save_tab(claude_overview, "01_claude_study_descriptives", "009_Previous AI Analyses")
+save_tab(claude_modifiers, "02_claude_clinical_modifiers", "009_Previous AI Analyses")
+save_tab(gemini_inventory, "03_gemini_study_inventory", "009_Previous AI Analyses")
+save_tab(gemini_metrics, "04_gemini_outcome_metrics_p", "009_Previous AI Analyses")
+save_tab(integrated_study_descriptives, "05_integrated_study_descriptives", "009_Previous AI Analyses")
+
 # Long-form provenance view makes every integrated descriptive value traceable.
 descriptor_columns = grep("^(Current|Claude|Gemini)_", names(integrated_study_descriptives), value = TRUE)
 source_value_rows = list()
