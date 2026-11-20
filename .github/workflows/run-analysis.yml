@@ -106,7 +106,9 @@ jobs:
           median_audit <- openxlsx::read.xlsx(xlsx, sheet = "03_median_conversion_review")
           if (!nrow(median_audit)) stop("Median conversion audit is empty.")
           converted <- grepl("Converted using Wan", median_audit$Median_conversion_status, fixed = TRUE)
-          if (nrow(median_audit) < 10L) stop("Median conversion/source-retention audit is unexpectedly incomplete.")
+          source_retained <- grepl("Existing extracted analysis mean/SD retained", median_audit$Median_conversion_status, fixed = TRUE)
+          not_converted <- grepl("Not converted", median_audit$Median_conversion_status, fixed = TRUE)
+          if (nrow(median_audit) < 10L) stop("Median summary provenance audit is unexpectedly incomplete.")
           if (any(!nzchar(median_audit$Median_conversion_status))) stop("A median summary has no documented analysis-value provenance.")
 
           files <- list.files(out, recursive = TRUE, full.names = TRUE)
@@ -130,7 +132,9 @@ jobs:
             paste0("Primary pooled models: ", nrow(primary)),
             paste0("CR-POPF studies: ", popf$k_studies[1]),
             paste0("Major morbidity studies: ", morbidity$k_studies[1]),
-            paste0("Successful Wan conversions: ", sum(converted, na.rm = TRUE), "/", nrow(median_audit)),
+            paste0("Median audit rows with Wan-derived estimates: ", sum(converted, na.rm = TRUE), "/", nrow(median_audit)),
+            paste0("Median audit rows retaining extracted analysis mean/SDs: ", sum(source_retained, na.rm = TRUE), "/", nrow(median_audit)),
+            paste0("Median audit rows not converted: ", sum(not_converted, na.rm = TRUE), "/", nrow(median_audit)),
             paste0("PNG figures validated: ", length(png_files)),
             paste0("PDF figures validated: ", length(pdf_files)),
             paste0("Workbook worksheets: ", length(sheets)),
