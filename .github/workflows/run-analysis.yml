@@ -360,7 +360,7 @@ jobs:
           if (!length(composite_png) || length(composite_png) != length(composite_pdf)) {
             stop("Domain-level composite PNG/PDF figures are missing or mismatched.")
           }
-          if (!any(grepl("POOL_RR_Postoperative_combined\\.png$", composite_png))) {
+          if (!any(grepl("POOL_RR_Postoperative_complications_and_safety_combined\\.png$", composite_png))) {
             stop("Combined postoperative RR figure is missing.")
           }
           primary_figure_base <- file.path(composite_dir, "Fig2_primary_outcomes_combined")
