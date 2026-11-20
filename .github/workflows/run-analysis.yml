@@ -1,6 +1,7 @@
 name: Validate and publish meta-analysis
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -62,7 +63,7 @@ jobs:
           stopifnot(file.exists(xlsx), file.info(xlsx)$size > 1000)
 
           sheets <- openxlsx::getSheetNames(xlsx)
-          required_sheets <- c(
+          required_sheets <- substr(c(
             "03_primary_POOL_results",
             "04_recorded_SENS_results",
             "05_risk_of_bias_review_template",
@@ -70,7 +71,7 @@ jobs:
             "04_PRISMA_2020_flow_template",
             "12_data_validation_checks",
             "13_run_summary"
-          )
+          ), 1, 31)
           missing_sheets <- setdiff(required_sheets, sheets)
           if (length(missing_sheets)) stop("Workbook sheets missing: ", paste(missing_sheets, collapse = ", "))
 
