@@ -745,8 +745,8 @@ run_lane = function(lane, lane_data) {
     estimate = to_natural(extract_value(fit, "TE.random"), measure)
     ci_low = to_natural(extract_value(fit, "lower.random"), measure)
     ci_high = to_natural(extract_value(fit, "upper.random"), measure)
-    prediction_low = extract_value(fit, "lower.predict")
-    prediction_high = extract_value(fit, "upper.predict")
+    prediction_low = if (k >= 3L) extract_value(fit, "lower.predict") else NA_real_
+    prediction_high = if (k >= 3L) extract_value(fit, "upper.predict") else NA_real_
     if (measure %in% c("RR", "HR")) {
       prediction_low = ifelse(is.na(prediction_low), NA_real_, exp(prediction_low))
       prediction_high = ifelse(is.na(prediction_high), NA_real_, exp(prediction_high))
