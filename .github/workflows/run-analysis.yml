@@ -8,14 +8,22 @@ run-name: Validate meta-analysis (${{ github.ref_name }})
       - main
     paths:
       - "Tai_Analyze.R"
+      - "R/**"
       - "maindata.csv"
+      - "docs/**"
+      - "ANALYSIS_CODE_GUIDE.md"
+      - "README.md"
       - ".github/workflows/run-analysis.yml"
   pull_request:
     branches:
       - main
     paths:
       - "Tai_Analyze.R"
+      - "R/**"
       - "maindata.csv"
+      - "docs/**"
+      - "ANALYSIS_CODE_GUIDE.md"
+      - "README.md"
       - ".github/workflows/run-analysis.yml"
 
 permissions:
@@ -390,6 +398,11 @@ jobs:
           pdf_info <- lapply(pdf_files, pdftools::pdf_info)
           if (any(vapply(pdf_info, function(x) is.null(x$pages) || x$pages < 1L, logical(1)))) {
             stop("At least one PDF has no readable page.")
+          }
+
+          quality_gate <- read.csv(file.path(out, "008_Protocol Audit", "99_quality_gate.csv"), stringsAsFactors = FALSE)
+          if (!nrow(quality_gate) || any(quality_gate$Status == "FAIL")) {
+            stop("Final quality gate contains a hard failure.")
           }
 
           report <- c(
