@@ -72,13 +72,19 @@ The gate writes 008_Protocol Audit/99_quality_gate.csv and 99_quality_gate.txt. 
 
 ## Protocol-focused outputs
 
-The `010_Protocol Outcomes/` folder separates protocol-primary and secondary outcomes from exploratory analyses. Binary endpoints are exported as events and no-events for both arms (a 2 × 2 table), then pooled as risk ratios only within the declared endpoint group. Continuous outcomes retain means, SDs and arm denominators and are pooled as mean differences only when units match. The status table records why outcomes with overlapping event components, missing counts, or incompatible definitions remain unpooled.
+The `010_Protocol Outcomes/` folder separates protocol-primary, secondary postoperative and exploratory preoperative outcomes. Binary endpoints are exported as events and no-events for both arms (a 2 × 2 table), then pooled as risk ratios only within the declared outcome construct. Continuous outcomes retain means, SDs and arm denominators and are pooled as mean differences only when units match. The status table records why outcomes with overlapping event components, missing counts, or incompatible definitions remain unpooled.
 
-The primary package contains strict CR-POPF, major morbidity, qualifying 30/90-day mortality where available, a broad mixed-grade POPF sensitivity, and an all-reported mortality sensitivity with mixed follow-up clearly labelled. The secondary package includes available R0 resection, overall postoperative complications, biliary/chyle leak, post-pancreatectomy haemorrhage, intra-abdominal infection/collection, reoperation, operation time and blood loss. Grade-uncertain secondary endpoints are labelled broad sensitivities, not treated as confirmed grade B/C endpoints.
+The primary package contains strict CR-POPF (confirmed grade B/C), Clavien-Dindo III+ major morbidity, qualifying 30/90-day mortality where available, a broad mixed-grade POPF sensitivity, and an all-reported mortality sensitivity with mixed follow-up clearly labelled. CR-POPF and Clavien-Dindo III+ are not added into one composite: the same patient may contribute to both, and the extraction does not provide de-duplicated patient-level counts.
+
+The secondary postoperative package includes overall complications, biliary leak/fistula, delayed gastric emptying, postoperative bleeding/PPH, chyle leak/ascites, intra-abdominal abscess/collection, reoperation/revision, R0 resection, operation time, blood loss and hospital length of stay. Broadly labelled pools retain grade, definition, follow-up or summary-statistic differences as cautions rather than treating them as strict ISGPS/ISGLS grade B/C outcomes. Hospital length of stay is exploratory because of mean/CI versus median/IQR conversions and assumed outcome-specific Ns where these are not reported.
+
+A separate exploratory preoperative package pools drainage-related adverse events, cholangitis/sepsis and post-drainage pancreatitis, each as its own endpoint. These are not combined with postoperative morbidity.
 
 ## Figure outputs
 
 The primary figure includes protocol-primary postoperative endpoints with fitted multi-study estimates only. Single-study endpoints are moved to the individual-study evidence output.
+
+Focused protocol forest figures place source data in a compact table on the left (study, EUS-CDS events/total and ERCP events/total, or continuous mean/SD with n), with study estimates, the pooled estimate and 95% CI to the right. Each panel labels which treatment is favoured on each side of the RR/MD axis below the scale. Squares mark individual studies, filled diamonds span pooled 95% CIs, and dashed lines mark no effect. Titles and footnotes are kept short.
 
 Pooled domain figures retain separate endpoint facets and show filled diamonds spanning each fitted pooled 95% CI. RR panels explicitly label the LEFT and RIGHT of RR = 1 for each outcome (including the reversal for success/R0 outcomes); continuous panels label negative/positive MD directions and the clinical meaning of lower values. Single-study and otherwise unpooled estimates are consolidated into domain-level figures in the individual-study folder, avoiding one-outcome forest duplication.
 
