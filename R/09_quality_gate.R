@@ -37,7 +37,7 @@ required_objects = c(
   "broad_popf_summary", "broad_mortality_summary",
   "focused_secondary_data", "focused_secondary_summary",
   "protocol_focused_binary_2x2", "protocol_focused_continuous_data",
-  "protocol_focused_results", "protocol_outcome_status"
+  "focused_primary_results", "protocol_outcome_status"
 )
 object_ok = all(vapply(required_objects, require_object, logical(1)))
 
