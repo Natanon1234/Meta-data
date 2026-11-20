@@ -440,7 +440,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
       panel_y_levels = lapply(split(plot_data, plot_data$Outcome_section), function(g) {
         study_keys = unique(g$Y_key[g$Series == "Study"])
         pooled_keys = unique(g$Y_key[g$Series == "Pooled"])
-        rev(c(study_keys, pooled_keys))
+        c(study_keys, pooled_keys)
       })
       y_levels = unique(unlist(panel_y_levels, use.names = FALSE))
       plot_data$Y_key = factor(plot_data$Y_key, levels = y_levels)
@@ -646,7 +646,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
   panel_y_levels = lapply(split(plot_data, plot_data$Endpoint_panel), function(g) {
     study_keys = unique(g$Y_key[g$Series == "Study"])
     pooled_keys = unique(g$Y_key[g$Series == "Pooled"])
-    rev(c(study_keys, pooled_keys))
+    c(study_keys, pooled_keys)
   })
   y_levels = unique(unlist(panel_y_levels, use.names = FALSE))
   plot_data$Y_key = factor(plot_data$Y_key, levels = y_levels)
