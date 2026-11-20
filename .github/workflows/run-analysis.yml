@@ -43,6 +43,11 @@ jobs:
           r-version: "4.5.2"
           use-public-rspm: true
 
+      - name: Install PDF system library
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpoppler-cpp-dev
+
       - name: Install analysis and validation packages
         run: |
           Rscript - <<'RS'
