@@ -485,7 +485,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
   pooled_levels = unique(pooled_parts[[1]]$Study_label)
   plot_data$Study_label = factor(
     plot_data$Study_label,
-    levels = unique(c(study_levels, pooled_levels))
+    levels = rev(unique(c(study_levels, pooled_levels)))
   )
   plot_data$Endpoint_panel = factor(
     wrap_forest_strip(plot_data$Endpoint_panel, 52),
