@@ -32,7 +32,16 @@ forest_direction_caption = function(measure, outcome = NULL, composite = FALSE) 
   }
   "Negative values indicate a lower mean with EUS-CDS."
 }
-forest_ci_caption = "Squares show individual studies; diamonds mark pooled estimates with thicker 95% CIs. The dashed line marks no effect."
+forest_ci_caption = "Squares = studies; diamonds = pooled estimates; dashed line = no effect."
+
+compact_study_label = function(study, dataset = NULL) {
+  study = as.character(study)
+  dataset = as.character(dataset)
+  out = study
+  dup = duplicated(study) | duplicated(study, fromLast = TRUE)
+  out[dup & nzchar(dataset)] = paste0(study[dup & nzchar(dataset)], " (", dataset[dup & nzchar(dataset)], ")")
+  out
+}
 
 wrap_forest_strip = function(x, width = 34) {
   vapply(strsplit(as.character(x), "\n", fixed = TRUE), function(parts) {
@@ -75,8 +84,8 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
     measure = unique(x$Analysis_measure)[1]
     if (length(measure) != 1L || is.na(measure)) next
     plot_data = data.frame(
-      Panel_label = paste(x$Definition_label, x$Study_design, x$Protocol_category, sep = "\n"),
-      Study_label = paste(x$Study, x$Dataset, sep = " — "),
+      Panel_label = paste(x$Definition_label, x$Study_design, sep = "\n"),
+      Study_label = compact_study_label(x$Study, x$Dataset),
       Estimate = x$Estimate, CI_low = x$CI95_low_calc, CI_high = x$CI95_high_calc,
       Series = "Study", stringsAsFactors = FALSE
     )
@@ -96,8 +105,8 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
       ]
       if (!nrow(pooled)) return(NULL)
       data.frame(
-        Panel_label = paste(g$Definition_label, g$Study_design, g$Protocol_category, sep = "\n"),
-        Study_label = "Random-effects summary",
+        Panel_label = paste(g$Definition_label, g$Study_design, sep = "\n"),
+        Study_label = "Pooled estimate",
         Estimate = pooled$Random_effect_estimate[1],
         CI_low = pooled$CI95_low[1], CI_high = pooled$CI95_high[1],
         Series = "Pooled", stringsAsFactors = FALSE
@@ -248,7 +257,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
           x$Outcome, x$Definition_label, x$Study_design, x$Protocol_category,
           sep = "\n"
         ),
-        Study_label = paste(x$Study, x$Dataset, sep = " — "),
+        Study_label = compact_study_label(x$Study, x$Dataset),
         Estimate = x$Estimate,
         CI_low = x$CI95_low_calc,
         CI_high = x$CI95_high_calc,
@@ -275,7 +284,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
           if (!nrow(pooled)) next
           pooled_parts[[length(pooled_parts) + 1L]] = data.frame(
             Outcome_section = paste(
-              g$Outcome, g$Definition_label, g$Study_design, g$Protocol_category,
+              g$Outcome, g$Definition_label, g$Study_design,
               sep = "\n"
             ),
             Study_label = "Pooled estimate",
@@ -358,10 +367,9 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
           strip.position = "top"
         ) +
         ggplot2::labs(
-          title = paste(domain, "outcomes"),
-          subtitle = lane,
+          title = paste(domain, "outcomes", ifelse(lane == "POOL", "", paste0("— ", tolower(lane), " analysis"))),
           x = forest_axis_label(measure), y = NULL, colour = NULL, shape = NULL,
-          caption = paste(forest_direction_caption(measure, composite = TRUE), forest_ci_caption)
+          caption = forest_ci_caption
         ) +
         theme_pub(8.5) +
         ggplot2::theme(
@@ -421,7 +429,6 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
   x$Endpoint_panel = paste(
     x$Outcome,
     x$Definition_label,
-    x$Study_design,
     ifelse(x$Outcome == "Postoperative mortality", x$Mortality_window, ""),
     sep = "\n"
   )
@@ -457,7 +464,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
 
     pooled_parts[[length(pooled_parts) + 1L]] = data.frame(
       Endpoint_panel = paste(
-        g$Outcome, g$Definition_label, g$Study_design,
+        g$Outcome, g$Definition_label,
         ifelse(g$Outcome == "Postoperative mortality", g$Mortality_window, ""),
         sep = "\n"
       ),
@@ -577,20 +584,12 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
     ) +
     ggplot2::labs(
       title = "Primary postoperative outcomes",
-      subtitle = paste(
-        "EUS-CDS versus ERCP; protocol-defined main analysis",
-        "· pooled estimates shown only where eligible evidence permits pooling"
-      ),
+      subtitle = NULL,
       x = "Risk ratio (EUS-CDS versus ERCP)",
       y = NULL,
       colour = NULL,
       shape = NULL,
-      caption = paste(
-        "The horizontal axis is logarithmic but labelled on the original RR scale.",
-        "RR < 1 favours EUS-CDS for adverse events.",
-        "Squares = individual studies; diamonds = random-effects pooled estimates.",
-        "Dashed line = no effect (RR = 1)."
-      )
+      caption = "Squares = studies; diamonds = pooled estimates; dashed line = no effect."
     ) +
     theme_pub(9) +
     ggplot2::theme(
@@ -604,8 +603,8 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
       panel.spacing = grid::unit(0.75, "lines"),
       legend.position = "bottom",
       plot.title = ggplot2::element_text(face = "bold", size = 12),
-      plot.subtitle = ggplot2::element_text(size = 8.5),
-      plot.caption = ggplot2::element_text(size = 7.5, hjust = 0)
+      plot.subtitle = ggplot2::element_blank(),
+      plot.caption = ggplot2::element_text(size = 7.0, hjust = 0)
     )
 
   filename = "Fig2_primary_outcomes_combined"
