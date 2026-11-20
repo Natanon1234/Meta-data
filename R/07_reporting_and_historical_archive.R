@@ -61,6 +61,12 @@ if (nrow(model_results_df)) {
 if (nrow(study_results_df)) save_tab(study_results_df, "08_study_level_model_inputs", "002_Study Level Output")
 if (nrow(crosscheck_df)) save_tab(crosscheck_df, "09_meta_metafor_crosscheck", "007_Additional")
 
+old_funnel_files = list.files(
+  file.path(output_path, "005_Publication Bias"),
+  pattern = "^Funnel_.*\\.(png|pdf)$", full.names = TRUE, ignore.case = TRUE
+)
+if (length(old_funnel_files)) unlink(old_funnel_files)
+
 publication_bias_rows = list()
 if (nrow(primary_summary)) {
   for (i in seq_len(nrow(primary_summary))) {
@@ -70,7 +76,11 @@ if (nrow(primary_summary)) {
         pool_data$Definition_signature == summary_row$Definition_signature &
         pool_data$Study_design == summary_row$Study_design &
         pool_data$Protocol_category == summary_row$Protocol_category &
-        pool_data$Mortality_window == summary_row$Mortality_window,
+        if (is.na(summary_row$Mortality_window[1])) {
+          is.na(pool_data$Mortality_window)
+        } else {
+          pool_data$Mortality_window == summary_row$Mortality_window
+        },
       , drop = FALSE
     ]
     k = dplyr::n_distinct(z$Study)
@@ -155,7 +165,7 @@ if (nrow(primary_summary)) {
         safe_name(summary_row$Protocol_category), sep = "_"
       )
       visual_note = if (k < 10L) {
-        paste0("Visual only (k = ", k, "); publication bias cannot be assessed reliably.")
+        paste0("Visual only (k = ", k, "); publication-bias assessment is not reliable.")
       } else {
         paste0("k = ", k, "; formal asymmetry tests are reported where estimable.")
       }
@@ -169,14 +179,14 @@ if (nrow(primary_summary)) {
         ggplot2::geom_vline(xintercept = pooled_te, linetype = 2, colour = col_pool) +
         ggplot2::scale_y_reverse() +
         ggplot2::labs(
-          title = paste(summary_row$Outcome, "funnel plot"),
+          title = paste(strwrap(paste(summary_row$Outcome, "funnel plot"), width = 52), collapse = "\\n"),
           subtitle = visual_note,
           x = effect_label, y = "Standard error"
         ) +
         theme_pub(9) +
         ggplot2::theme(
           plot.title = ggplot2::element_text(size = 10),
-          plot.subtitle = ggplot2::element_text(size = 8, colour = col_grey)
+          plot.subtitle = ggplot2::element_text(size = 7.5, colour = col_grey)
         )
       save_plot(p_funnel, funnel_filename, "005_Publication Bias", 7.5, 6)
       result_row$Funnel_plot = if (k < 10L) {
