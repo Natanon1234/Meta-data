@@ -1,0 +1,14 @@
+"Metric","Value"
+"Input rows",122
+"Studies",7
+"Outcome labels after conservative harmonisation",55
+"Valid binary rows",88
+"Valid continuous rows",17
+"Valid time-to-event rows",1
+"POOL protocol-eligible rows",31
+"SENS protocol-eligible rows",21
+"Primary pooled models",4
+"Exploratory pooled models",3
+"Metafor cross-checks",15
+"Outcome-specific figure files",79
+"Excluded mortality rows",4

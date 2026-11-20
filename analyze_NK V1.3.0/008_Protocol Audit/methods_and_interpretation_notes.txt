@@ -1,0 +1,19 @@
+EUS-CDS versus ERCP: protocol-led systematic review and meta-analysis.
+Source: /home/runner/work/Meta-data/Meta-data/maindata.csv
+Source records loaded: 122; studies: 7.
+Minimum arm size: 5 participants in each arm.
+Roles POOL and SENS are kept in separate analysis lanes. SINGLE/DESC and INDIRECT evidence is retained and plotted without pooled estimates. NODATA is never recoded as zero.
+Models are stratified by study design, exact outcome, endpoint definition, protocol category, data type and, for mortality, follow-up window.
+CR-POPF is harmonised only when the source explicitly identifies grade B/C. The grade-unspecified pancreatic fistula record remains a separate outcome.
+Major morbidity is harmonised only as Clavien-Dindo grade III or higher when the extracted grades support that definition. Other definitions remain separate.
+Mortality is eligible for protocol synthesis only when the extraction identifies a 30-day or 90-day window. In-hospital-only and unclear-window mortality remain descriptive and are not pooled with 30-/90-day mortality.
+Binary outcomes are pooled as risk ratios using inverse-variance random effects, REML tau-squared, Hartung-Knapp confidence intervals and the ad hoc SE safeguard. A 0.5 continuity correction is applied only to zero cells; double-zero and double-all-event tables are not used to estimate RR.
+Continuous outcomes use mean differences when units are directly comparable and Hedges' g when SMD is explicitly specified. Median/IQR values are recalculated using the protocol-cited Wan et al. (2014) method; original extraction values are preserved. Unparseable unit-bearing ranges remain descriptive.
+Hazard ratios are reconstructed from the supplied HR confidence limits where available. The current extraction contains single-study survival evidence and does not support pooled time-to-event synthesis.
+DerSimonian-Laird is reported as a secondary estimator. A metafor REML/Hartung-Knapp cross-check is exported for pooled groups. Harbord and Peters tests accompany Egger for binary outcomes only when at least 10 studies contribute; trim-and-fill is applied only after a flagged asymmetry test.
+Prediction intervals are reported only when at least three independent studies contribute. Funnel plots and Egger tests are performed only when at least 10 independent studies contribute.
+Each outcome has its own forest figure. Panels separate endpoint definitions, study-design strata and protocol categories; protocol POOL/SENS and exploratory figures are kept in separate lanes.
+Exploratory outcomes outside the amended protocol are analyzed in separate EXPLORATORY_POOL and EXPLORATORY_SENS lanes and never enter the protocol primary summary. The extraction lacks device subtype, initial EUS indication, neoadjuvant-treatment, and geographic fields; these subgroup analyses are not inferred.
+The dataset contains overlapping cohort structures and derived/caveated values. Review dataset comparability, eligibility, mortality-window, and strict-sensitivity tables before interpreting pooled estimates.
+Risk-of-bias, study-eligibility, PRISMA, GRADE, and missing-data author-contact templates are exported for independent reviewer completion; no reviewer judgements or certainty ratings are inferred from the outcome CSV.
+The current extraction does not contain adjusted ORs/effect estimates or the clinical covariates needed for the planned device, neoadjuvant, indication, and region subgroup analyses.
