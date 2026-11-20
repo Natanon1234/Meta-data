@@ -46,7 +46,8 @@ jobs:
           for (pkg in required) message(pkg, " ", as.character(packageVersion(pkg)))
 
       - name: Parse R source
-        run: Rscript -e 'invisible(parse(file = "Tai_Analyze.R")); message("R syntax: PASS")'
+        run: |
+          Rscript -e 'invisible(parse(file = "Tai_Analyze.R")); message("R syntax: PASS")'
 
       - name: Run full analysis
         run: Rscript Tai_Analyze.R
