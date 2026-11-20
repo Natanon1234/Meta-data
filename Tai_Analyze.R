@@ -466,15 +466,15 @@ outcome_harmonization_audit = dat %>%
     Derived_records = sum(Derived_flag),
     Caution_records = sum(Comparability_caution),
     Pooling_rule = dplyr::case_when(
-      Outcome == "CR-POPF (ISGPS grade B/C)" &
-        Outcome_definition_scope != "Confirmed ISGPS/ISGPF grade B/C" ~
+      dplyr::first(Outcome) == "CR-POPF (ISGPS grade B/C)" &
+        dplyr::first(Outcome_definition_scope) != "Confirmed ISGPS/ISGPF grade B/C" ~
           "Do not pool with confirmed grade B/C; retain as grade-unspecified fistula",
-      Outcome == "Major morbidity (Clavien-Dindo >= IIIa)" &
-        Outcome_definition_scope != "Clavien-Dindo grade III or higher" ~
+      dplyr::first(Outcome) == "Major morbidity (Clavien-Dindo >= IIIa)" &
+        dplyr::first(Outcome_definition_scope) != "Clavien-Dindo grade III or higher" ~
           "Do not pool unless Clavien-Dindo III or higher is confirmed",
-      Outcome == "Postoperative mortality" ~
+      dplyr::first(Outcome) == "Postoperative mortality" ~
           "Pool only within the same explicitly reported 30-day or 90-day window",
-      Data_type == "continuous" ~
+      dplyr::first(Data_type) == "continuous" ~
           "Pool only with same endpoint, compatible units, usable mean/SD and same population/design lane",
       TRUE ~
           "Pool only within the same canonical outcome, exact definition, study design and protocol category"
