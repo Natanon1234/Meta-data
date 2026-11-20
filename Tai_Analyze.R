@@ -19,7 +19,7 @@ suppressPackageStartupMessages(invisible(lapply(packages, library, character.onl
 
 # ---- Run Variables ----------------------------------------------------------
 in_file = "maindata.csv"
-analyze_version = "V1.2.0"
+analyze_version = "V1.3.0"
 out_dir = paste0("analyze_NK ", analyze_version)
 min_arm_n = 5L
 arm_experimental = "EUS-CDS"
@@ -199,13 +199,21 @@ for (i in which(dat$Median_conversion_flag)) {
   converted_c = wan_convert_summary(
     dat$Ctrl_value_num[i], dat$Ctrl_disp[i], dat$Ctrl_n_num[i], dat$Statistic[i]
   )
-  dat$Exp_analysis_value_num[i] = converted_e$mean
-  dat$Exp_analysis_SD_num[i] = converted_e$sd
-  dat$Ctrl_analysis_value_num[i] = converted_c$mean
-  dat$Ctrl_analysis_SD_num[i] = converted_c$sd
-  dat$Median_conversion_status[i] = paste(
-    "EUS-CDS:", converted_e$status, "ERCP:", converted_c$status
-  )
+  use_source_e = is.finite(dat$Exp_analysis_value_source_num[i]) &&
+    is.finite(dat$Exp_analysis_SD_source_num[i]) && dat$Exp_analysis_SD_source_num[i] > 0
+  use_source_c = is.finite(dat$Ctrl_analysis_value_source_num[i]) &&
+    is.finite(dat$Ctrl_analysis_SD_source_num[i]) && dat$Ctrl_analysis_SD_source_num[i] > 0
+  if (!use_source_e) {
+    dat$Exp_analysis_value_num[i] = converted_e$mean
+    dat$Exp_analysis_SD_num[i] = converted_e$sd
+  }
+  if (!use_source_c) {
+    dat$Ctrl_analysis_value_num[i] = converted_c$mean
+    dat$Ctrl_analysis_SD_num[i] = converted_c$sd
+  }
+  status_e = if (use_source_e) "Existing extracted analysis mean/SD retained." else converted_e$status
+  status_c = if (use_source_c) "Existing extracted analysis mean/SD retained." else converted_c$status
+  dat$Median_conversion_status[i] = paste("EUS-CDS:", status_e, "ERCP:", status_c)
 }
 dat$Outcome_source = dat$Outcome
 dat$Outcome_clean = clean_text(dat$Outcome_source)
@@ -874,7 +882,7 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
       ]
       if (!nrow(pooled)) return(NULL)
       data.frame(
-        Panel_label = paste(g$Definition_label, g$Study_design, g$Protocol_category, sep = "\\n"),
+        Panel_label = paste(g$Definition_label, g$Study_design, g$Protocol_category, sep = "\n"),
         Study_label = "Random-effects summary",
         Estimate = pooled$Random_effect_estimate[1],
         CI_low = pooled$CI95_low[1], CI_high = pooled$CI95_high[1],
