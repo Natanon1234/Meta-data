@@ -68,7 +68,7 @@ Before a run is considered publication-ready, the final quality gate checks:
 9. executable legacy R source is absent from the historical archive;
 10. the analysis version is the expected current version.
 
-The gate writes 008_Protocol Audit/99_quality_gate.csv and 99_quality_gate.txt. A technical validation PASS is reported separately from publication submission readiness. Incomplete two-reviewer RoB/GRADE judgements and assumed outcome-specific sample sizes are REVIEW items, not imputed judgements.
+The gate writes 008_Protocol Audit/99_quality_gate.csv and 99_quality_gate.txt. A technical validation PASS is reported separately from publication submission readiness. Incomplete two-reviewer RoB/GRADE judgements, assumed outcome-specific sample sizes and denominators inferred from rounded percentages are REVIEW items, not imputed or reported as confirmed.
 
 ## Protocol-focused outputs
 
