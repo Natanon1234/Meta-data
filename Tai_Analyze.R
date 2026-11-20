@@ -1116,14 +1116,18 @@ if (nrow(model_plan)) {
 # One-row-per-extraction-record pooling trace. This shows why each item is,
 # or is not, allowed into a primary, sensitivity, exploratory, indirect,
 # descriptive, or unpooled lane.
-pooling_record_audit = dat %>%
+# Compute this cross-reference outside dplyr's data mask: source-record IDs
+# are a separate data-provenance key, not an expression to resolve in select().
+broad_popf_record_match = dat$ES_number %in% broad_popf_data$ES_number
+pooling_audit_data = dat
+pooling_audit_data$Broad_POPF_sensitivity_candidate = broad_popf_record_match
+pooling_audit_data$Broad_POPF_sensitivity_definition = ifelse(
+  broad_popf_record_match,
+  "Reported POPF; mixed grading certainty (not strict B/C)",
+  ""
+)
+pooling_record_audit = pooling_audit_data %>%
   dplyr::mutate(
-    Broad_POPF_sensitivity_candidate = ES_number %in% broad_popf_data$ES_number,
-    Broad_POPF_sensitivity_definition = ifelse(
-      ES_number %in% broad_popf_data$ES_number,
-      "Reported POPF; mixed grading certainty (not strict B/C)",
-      ""
-    ),
     Pooling_lane = dplyr::case_when(
       !Numeric_meta_eligible ~ "Not meta-analysis eligible",
       !Protocol_meta_eligible ~ "Protocol-ineligible",
