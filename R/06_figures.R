@@ -536,6 +536,11 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
       scales = "free_y",
       strip.position = "top"
     ) +
+    ggplot2::scale_y_discrete(
+      limits = levels(plot_data$Study_label),
+      drop = TRUE,
+      expand = ggplot2::expansion(add = 0.35)
+    ) +
     ggplot2::scale_x_log10(
       breaks = c(0.25, 0.5, 1, 2, 4, 8),
       labels = c("0.25", "0.5", "1", "2", "4", "8"),
