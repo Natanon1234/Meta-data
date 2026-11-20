@@ -2093,7 +2093,7 @@ sensitivity_feasibility = data.frame(
 save_tab(sensitivity_feasibility, "09_sensitivity_analysis_feasibility", "008_Protocol Audit")
 
 # ---- 16 | Reporting, historical-source integration and export --------------
-section("STEP 7  Export and run summary")
+section("STEP 7  Build final audit, methods notes and source archive")
 
 if (length(exclusion_log)) {
   exclusion_df = do.call(rbind, exclusion_log)
@@ -2223,16 +2223,32 @@ legacy_readme = c(
 )
 writeLines(legacy_readme, file.path(legacy_archive_root, "README.txt"), useBytes = TRUE)
 
-# ---- Historical study-characteristics sources ------------------------------
+# ---- 17 | Historical study-characteristics sources ------------------------
+section("STEP 8  Integrate current, Claude and Gemini study descriptives")
 # Read the original descriptive tables from both historical analysis packages.
 # Preserve source-specific values in separate columns; do not overwrite
 # discrepancies with a falsely reconciled single value.
-read_archive_csv = function(path) {
-  if (!file.exists(path)) stop("Expected archived descriptive source is missing: ", path)
-  x = utils::read.csv(
-    path, stringsAsFactors = FALSE, check.names = FALSE,
-    na.strings = c("", "NA"), fileEncoding = "UTF-8"
-  )
+# Read each archived CSV once. Descriptive summaries can optionally
+# normalise blank character cells to NA on a copy, while workbook sheets keep
+# the original imported blank strings.
+legacy_csv_cache = list()
+read_legacy_csv = function(path, blank_as_na = FALSE) {
+  path_key = normalizePath(path, winslash = "/", mustWork = TRUE)
+  if (is.null(legacy_csv_cache[[path_key]])) {
+    legacy_csv_cache[[path_key]] <<- utils::read.csv(
+      path_key, stringsAsFactors = FALSE, check.names = FALSE,
+      fileEncoding = "UTF-8"
+    )
+  }
+  x = legacy_csv_cache[[path_key]]
+  if (blank_as_na) {
+    for (column in names(x)) {
+      if (is.character(x[[column]])) {
+        blank = !is.na(x[[column]]) & !nzchar(trimws(x[[column]]))
+        x[[column]][blank] = NA_character_
+      }
+    }
+  }
   x
 }
 source_column = function(x, name, default = "") {
@@ -2240,18 +2256,18 @@ source_column = function(x, name, default = "") {
 }
 study_key = function(x) trimws(as.character(x))
 
-claude_study_source = read_archive_csv(file.path(
+claude_study_source = read_legacy_csv(file.path(
   legacy_archive_root, "Claude", "tables", "1a_study_overview.csv"
-))
-claude_modifier_source = read_archive_csv(file.path(
+), blank_as_na = TRUE)
+claude_modifier_source = read_legacy_csv(file.path(
   legacy_archive_root, "Claude", "tables", "7e_study_level_modifiers.csv"
-))
-gemini_study_source = read_archive_csv(file.path(
+), blank_as_na = TRUE)
+gemini_study_source = read_legacy_csv(file.path(
   legacy_archive_root, "Gemini", "01_tables", "Step1_Study_Paper_Inventory.csv"
-))
-gemini_metric_source = read_archive_csv(file.path(
+), blank_as_na = TRUE)
+gemini_metric_source = read_legacy_csv(file.path(
   legacy_archive_root, "Gemini", "01_tables", "Step2_All_Study_Level_Metrics.csv"
-))
+), blank_as_na = TRUE)
 
 claude_study_source = claude_study_source[
   !is.na(claude_study_source$Study) & nzchar(study_key(claude_study_source$Study)),
@@ -2412,10 +2428,7 @@ for (i in seq_along(legacy_csv_paths)) {
   }
   legacy_sheet_names[i] = candidate
   used_legacy_sheets = c(used_legacy_sheets, candidate)
-  LEGACY_TABLES[[candidate]] = utils::read.csv(
-    legacy_csv_paths[i], stringsAsFactors = FALSE, check.names = FALSE,
-    fileEncoding = "UTF-8"
-  )
+  LEGACY_TABLES[[candidate]] = read_legacy_csv(legacy_csv_paths[i])
 }
 legacy_table_sheet_map = data.frame(
   Source_analysis = ifelse(
@@ -2428,7 +2441,7 @@ legacy_table_sheet_map = data.frame(
 )
 save_tab(legacy_table_sheet_map, "02_legacy_table_sheet_map", "009_Previous AI Analyses")
 
-# ---- 11 | Integrate study-level descriptive evidence across all sources ----
+# ---- 18 | Merge source-prefixed study profiles and provenance ------------
 # Original CSVs remain archived and separate. This consolidated view keeps
 # source attribution in the column names and retains differences between tools.
 legacy_table = function(source, file_name) {
@@ -2644,7 +2657,7 @@ descriptive_data_availability = data.frame(
 )
 save_tab(descriptive_data_availability, "11_integrated_descriptive_data_availability", "002_Study Level Output")
 
-# ---- 12 | Standardise legacy pooled estimates for side-by-side comparison ----
+# ---- 19 | Standardise legacy pooled estimates for side-by-side comparison -
 parse_ci_bounds = function(x) {
   z = as.character(x)
   hit = regmatches(z, regexec("\\[\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)\\s*,\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)\\s*\\]", z, perl = TRUE))
@@ -2950,6 +2963,9 @@ run_summary = data.frame(
 save_tab(run_summary, "13_run_summary", "006_Summary")
 if (length(plot_index)) save_tab(do.call(rbind, plot_index), "14_figure_index", "006_Summary")
 
+
+# ---- 20 | Assemble the final master workbook -------------------------------
+section("STEP 9  Assemble the master workbook and finish")
 
 wb = openxlsx::createWorkbook()
 header_style = openxlsx::createStyle(
