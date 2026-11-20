@@ -90,6 +90,12 @@ jobs:
             "04_current_vs_legacy_standardized",
             "07_outcome_harmonization_crosswalk",
             "15_harmonized_outcome_results_all_lanes",
+            "16_popf_strict_vs_broad_sensitivity",
+            "01_claude_study_descriptives",
+            "02_claude_clinical_modifiers",
+            "03_gemini_study_inventory",
+            "04_gemini_outcome_metrics_p",
+            "05_integrated_study_descriptives",
             "12_data_validation_checks",
             "13_run_summary"
           ), 1, 31)
@@ -109,6 +115,25 @@ jobs:
           )
           if (!nrow(descriptive) || !all(required_descriptive_fields %in% names(descriptive))) {
             stop("Dataset descriptive-characteristics table is missing or incomplete.")
+          }
+          integrated_profile_path <- file.path(out, "002_Study Level Output", "05_integrated_study_descriptives.csv")
+          integrated_profile <- read.csv(
+            integrated_profile_path, stringsAsFactors = FALSE, check.names = FALSE
+          )
+          required_profile_fields <- c(
+            "Study", "Current_study_design", "Claude_year",
+            "Claude_dataset_descriptions", "Claude_fistula_grade_stated",
+            "Gemini_study_design", "Gemini_stent_type", "Gemini_protocol_status",
+            "Gemini_total_extracted_rows", "Descriptive_source_coverage"
+          )
+          if (nrow(integrated_profile) != 7L ||
+              anyDuplicated(integrated_profile$Study) ||
+              !all(required_profile_fields %in% names(integrated_profile))) {
+            stop("Integrated current/Claude/Gemini study-descriptive profile is incomplete.")
+          }
+          if (!all(c("Current maindata", "Claude", "Gemini") %in%
+                   unique(unlist(strsplit(integrated_profile$Descriptive_source_coverage, "; "))))) {
+            stop("Integrated study descriptives do not represent all three source packages.")
           }
 
           legacy_dir <- file.path(out, "009_Previous AI Analyses")
@@ -243,6 +268,16 @@ jobs:
           if (!any(harmonization_audit$Outcome_definition_scope == "ISGPS grade B/C")) {
             stop("Explicit ISGPS grade-B/C endpoint definition is absent from harmonization crosswalk.")
           }
+          broad_popf_audit <- pool_audit[
+            pool_audit$Broad_POPF_sensitivity_candidate %in% TRUE,
+            , drop = FALSE
+          ]
+          if (nrow(broad_popf_audit) != 3L ||
+              length(unique(broad_popf_audit$Study)) != 3L ||
+              !any(broad_popf_audit$Study == "Janet 2023" &
+                   grepl("grade not stated", broad_popf_audit$Definition_label, ignore.case = TRUE))) {
+            stop("Broad POPF sensitivity must transparently include the three source cohorts, with Janet grade uncertainty retained.")
+          }
 
           primary <- openxlsx::read.xlsx(xlsx, sheet = "03_primary_POOL_results")
           if (!nrow(primary)) stop("No primary pooled models were produced.")
@@ -258,6 +293,20 @@ jobs:
           }
           if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 2L) stop("Major morbidity primary pool did not contain exactly two studies.")
           if (any(primary$Outcome == "Postoperative mortality")) stop("Single-study 90-day mortality was incorrectly pooled.")
+          broad_popf <- model_all[
+            model_all$Analysis_set == "BROAD_POPF" &
+              model_all$Outcome == "Reported POPF (mixed grading certainty)",
+            , drop = FALSE
+          ]
+          if (nrow(broad_popf) != 1L || broad_popf$k_studies[1] != 3L ||
+              broad_popf$n_EUS_CDS[1] != 118 || broad_popf$n_ERCP[1] != 316 ||
+              broad_popf$events_EUS_CDS[1] != 26 || broad_popf$events_ERCP[1] != 80) {
+            stop("Broad reported-POPF sensitivity model does not reconcile to the three extracted source cohorts.")
+          }
+          if (broad_popf$Outcome[1] == popf$Outcome[1] ||
+              broad_popf$Analysis_set[1] == "POOL") {
+            stop("Broad POPF sensitivity has been incorrectly represented as the strict primary B/C endpoint.")
+          }
 
           median_audit <- openxlsx::read.xlsx(xlsx, sheet = "03_median_conversion_review")
           if (!nrow(median_audit)) stop("Median conversion audit is empty.")
@@ -309,6 +358,10 @@ jobs:
             paste0("Input rows: ", metric[["Input rows"]]),
             paste0("Studies: ", metric[["Studies"]]),
             paste0("Dataset descriptive-characteristic rows: ", nrow(descriptive)),
+            paste0("Integrated Claude/Gemini/current study profiles: ", nrow(integrated_profile)),
+            paste0("Broad reported POPF sensitivity studies: ", broad_popf$k_studies[1]),
+            paste0("Broad reported POPF denominators/events: ", broad_popf$events_EUS_CDS[1], "/", broad_popf$n_EUS_CDS[1],
+                   " vs ", broad_popf$events_ERCP[1], "/", broad_popf$n_ERCP[1]),
             paste0("Domain composite figures validated: ", length(composite_png)),
             paste0("Claude/Gemini legacy files archived: ", sum(legacy_manifest$Files_archived_including_script)),
             paste0("Claude/Gemini CSV tables copied into workbook: ", nrow(legacy_table_map)),
