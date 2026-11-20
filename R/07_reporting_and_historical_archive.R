@@ -67,25 +67,41 @@ old_funnel_files = list.files(
 )
 if (length(old_funnel_files)) unlink(old_funnel_files)
 
+# Include the primary, recorded sensitivity, exploratory and broad-POPF
+# synthesis lanes. Robustness-only model variants are not separate bias plots.
+publication_bias_lanes = list(
+  POOL = pool_data,
+  SENS = sens_data,
+  EXPLORATORY_POOL = exploratory_pool_data,
+  EXPLORATORY_SENS = exploratory_sens_data,
+  BROAD_POPF = broad_popf_data
+)
+publication_bias_summaries = model_results_df[
+  model_results_df$Analysis_set %in% names(publication_bias_lanes),
+  , drop = FALSE
+]
+
 publication_bias_rows = list()
-if (nrow(primary_summary)) {
-  for (i in seq_len(nrow(primary_summary))) {
-    summary_row = primary_summary[i, , drop = FALSE]
+if (nrow(publication_bias_summaries)) {
+  for (i in seq_len(nrow(publication_bias_summaries))) {
+    summary_row = publication_bias_summaries[i, , drop = FALSE]
+    lane_rows_for_bias = publication_bias_lanes[[summary_row$Analysis_set]]
     same_mortality_window = if (is.na(summary_row$Mortality_window[1])) {
-      is.na(pool_data$Mortality_window)
+      is.na(lane_rows_for_bias$Mortality_window)
     } else {
-      pool_data$Mortality_window == summary_row$Mortality_window[1]
+      lane_rows_for_bias$Mortality_window == summary_row$Mortality_window[1]
     }
-    z = pool_data[
-      pool_data$Outcome == summary_row$Outcome &
-        pool_data$Definition_signature == summary_row$Definition_signature &
-        pool_data$Study_design == summary_row$Study_design &
-        pool_data$Protocol_category == summary_row$Protocol_category &
+    z = lane_rows_for_bias[
+      lane_rows_for_bias$Outcome == summary_row$Outcome &
+        lane_rows_for_bias$Definition_signature == summary_row$Definition_signature &
+        lane_rows_for_bias$Study_design == summary_row$Study_design &
+        lane_rows_for_bias$Protocol_category == summary_row$Protocol_category &
         same_mortality_window,
       , drop = FALSE
     ]
     k = dplyr::n_distinct(z$Study)
     result_row = data.frame(
+      Analysis_set = summary_row$Analysis_set,
       Outcome = summary_row$Outcome,
       Definition_label = summary_row$Definition_label,
       Protocol_category = summary_row$Protocol_category,
@@ -108,8 +124,8 @@ if (nrow(primary_summary)) {
     )
 
     # Funnel plots are generated for inspection at k >= 2. Below ten studies,
-    # they are explicitly labelled visual-only and are not used to test or
-    # claim publication bias. Formal asymmetry tests retain the k >= 10 gate.
+    # they are visual-only and must not be interpreted as tests for publication
+    # bias. Formal asymmetry tests retain the k >= 10 gate.
     fit = if (k >= 2L) {
       tryCatch(fit_model(z, summary_row$Effect_measure, "REML"), error = function(e) NULL)
     } else {
@@ -160,10 +176,9 @@ if (nrow(primary_summary)) {
         "Mean difference"
       )
       funnel_filename = paste(
-        "Funnel", safe_name(summary_row$Outcome),
-        safe_name(summary_row$Definition_label),
-        safe_name(summary_row$Study_design),
-        safe_name(summary_row$Protocol_category),
+        "Funnel", safe_name(summary_row$Analysis_set),
+        safe_name(summary_row$Outcome), safe_name(summary_row$Definition_label),
+        safe_name(summary_row$Study_design), safe_name(summary_row$Protocol_category),
         safe_name(summary_row$Mortality_window), sep = "_"
       )
       visual_note = if (k < 10L) {
@@ -176,7 +191,7 @@ if (nrow(primary_summary)) {
       } else {
         paste(summary_row$Outcome, "funnel plot")
       }
-      funnel_title = paste(strwrap(funnel_title, width = 52), collapse = "\n")
+      funnel_title = paste(strwrap(funnel_title, width = 52), collapse = "\\n")
       p_funnel = ggplot2::ggplot(z, ggplot2::aes(x = TE, y = seTE)) +
         ggplot2::geom_line(
           data = funnel_band,
@@ -204,7 +219,7 @@ if (nrow(primary_summary)) {
       }
       plot_index[[length(plot_index) + 1L]] = data.frame(
         Analysis_set = "PUBLICATION_BIAS",
-        Outcome = summary_row$Outcome,
+        Outcome = paste(summary_row$Analysis_set, summary_row$Outcome, sep = " — "),
         Effect_measure = summary_row$Effect_measure,
         Definition_panels = 1L,
         Study_effects = k,
