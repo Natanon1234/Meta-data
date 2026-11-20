@@ -50,7 +50,7 @@ The repository contains structured risk-of-bias and GRADE templates. These are n
 
 ## 12. Protocol-focused outcome harmonisation
 
-The focused package in `003_Protocol Outcomes/` converts binary study results to events and non-events in both arms and pools them as risk ratios only when the endpoint, population and event construct are sufficiently comparable. Clinical outcomes are never combined with each other to create a larger sample. For secondary outcomes with incompletely reported grading or mixed follow-up, an explicitly named broad sensitivity analysis is used; it does not replace the stricter protocol-defined outcome. Continuous outcomes are kept in their original units and pooled as mean differences only when units match. A pooled confidence interval is drawn as a filled diamond spanning its lower and upper limits.
+The focused package in `010_Protocol Outcomes/` converts binary study results to events and non-events in both arms and pools them as risk ratios only when the endpoint, population and event construct are sufficiently comparable. Clinical outcomes are never combined with each other to create a larger sample. For secondary outcomes with incompletely reported grading or mixed follow-up, an explicitly named broad sensitivity analysis is used; it does not replace the stricter protocol-defined outcome. Continuous outcomes are kept in their original units and pooled as mean differences only when units match. A pooled confidence interval is drawn as a filled diamond spanning its lower and upper limits.
 
 ## 13. Reproducibility
 
