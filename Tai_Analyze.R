@@ -2351,11 +2351,13 @@ save_tab(legacy_results_standardized, "03_legacy_results_standardized", "009_Pre
 # never added back into the source-level meta-analysis.
 current_studies_by_model = if (nrow(model_results_df)) {
   vapply(seq_len(nrow(model_results_df)), function(i) {
+    expected_role = if (grepl("SENS", model_results_df$Analysis_set[i], fixed = TRUE)) "SENS" else "POOL"
     z = study_results_df[
       study_results_df$Outcome == model_results_df$Outcome[i] &
         study_results_df$Definition_signature == model_results_df$Definition_signature[i] &
         study_results_df$Study_design == model_results_df$Study_design[i] &
-        study_results_df$Protocol_category == model_results_df$Protocol_category[i],
+        study_results_df$Protocol_category == model_results_df$Protocol_category[i] &
+        toupper(study_results_df$Role) == expected_role,
       , drop = FALSE
     ]
     paste(sort(unique(z$Study)), collapse = "; ")
