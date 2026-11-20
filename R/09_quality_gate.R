@@ -82,10 +82,16 @@ if (object_ok) {
     else paste0("Unexpected window(s): ", paste(unique(mortality_bad$Mortality_window), collapse = "; "))
   )
 
-  duplicate_pool = primary_pool %>%
+  primary_source_rows = pool_data[
+    pool_data$Outcome %in% primary_outcomes &
+      pool_data$Protocol_category == "Main" &
+      pool_data$Role == "POOL",
+    , drop = FALSE
+  ]
+  duplicate_pool = primary_source_rows %>%
     dplyr::group_by(
       Outcome, Definition_signature, Study_design, Protocol_category,
-      Mortality_window, Effect_measure
+      Mortality_window, Analysis_measure
     ) %>%
     dplyr::summarise(
       k_records = dplyr::n(),
