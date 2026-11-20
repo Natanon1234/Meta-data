@@ -32,7 +32,7 @@ forest_direction_caption = function(measure, outcome = NULL, composite = FALSE) 
   }
   "Negative values indicate a lower mean with EUS-CDS."
 }
-forest_ci_caption = "Squares show individual studies; filled diamonds span pooled estimates and their 95% CIs. The dashed line marks no effect."
+forest_ci_caption = "Squares show individual studies; diamonds mark pooled estimates with thicker 95% CIs. The dashed line marks no effect."
 
 make_summary_diamonds = function(x, panel_field, half_height = 0.30) {
   if (!nrow(x)) {
@@ -181,19 +181,37 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
 # ratio scale; MD/SMD figures use outcome-specific x scales to avoid comparing
 # different clinical units or constructs on one common axis.
 classify_composite_domain = function(outcome) {
+  # Group supplementary outcomes by clinical question rather than by the
+  # arbitrary order in the extraction sheet. The grouping is only for display:
+  # it never changes the statistical pooling key or eligibility rules.
   z = tolower(as.character(outcome))
+
   if (grepl(
-    "preoperative|pre-operative|before surgery|before operation|drainage|cholangitis|stent dysfunction|biliary obstruction|days from drainage|technical success|clinical success",
+    "technical success|clinical success|r0 resection|successful drainage|drainage success",
     z, perl = TRUE
-  )) return("Preoperative")
-  if (grepl("operative time|operation time|blood loss|transfusion|intraoperative", z, perl = TRUE)) {
-    return("Intraoperative")
-  }
+  )) return("Efficacy and technical success")
+
   if (grepl(
-    "postoperative|post-operative|pancreatic fistula|cr-popf|popf|reported popf|major morbidity|mortality|bile leak|biliary leak|biliary fistula|chyle leak|chylous ascites|delayed gastric emptying|haemorrhage|hemorrhage|infection|collection|reoperation|revision surgery|r0 resection|surgical site|complication|pneumonia|readmission|icu admission|length of hospital stay|post-pancreatectomy",
+    "operative time|operation time|blood loss|transfusion|intraoperative",
     z, perl = TRUE
-  )) return("Postoperative")
-  "Other / unclassified"
+  )) return("Operative outcomes")
+
+  if (grepl(
+    "length of hospital stay|hospital stay|icu admission|readmission|days from drainage|time to surgery|time from drainage",
+    z, perl = TRUE
+  )) return("Recovery and healthcare utilisation")
+
+  if (grepl(
+    "pancreatic fistula|cr-popf|popf|major morbidity|mortality|bile leak|biliary leak|biliary fistula|chyle leak|chylous ascites|delayed gastric emptying|haemorrhage|hemorrhage|infection|collection|reoperation|revision surgery|surgical site|pneumonia|post-pancreatectomy|complication",
+    z, perl = TRUE
+  )) return("Postoperative complications and safety")
+
+  if (grepl(
+    "cholangitis|stent dysfunction|biliary obstruction|preoperative|pre-operative|before surgery|before operation|drainage",
+    z, perl = TRUE
+  )) return("Preoperative biliary outcomes")
+
+  "Other outcomes"
 }
 
 write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
@@ -201,7 +219,14 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
   lane_rows$Composite_domain = vapply(
     lane_rows$Outcome, classify_composite_domain, character(1)
   )
-  domain_levels = c("Postoperative", "Preoperative", "Intraoperative", "Other / unclassified")
+  domain_levels = c(
+    "Efficacy and technical success",
+    "Preoperative biliary outcomes",
+    "Operative outcomes",
+    "Postoperative complications and safety",
+    "Recovery and healthcare utilisation",
+    "Other outcomes"
+  )
   for (domain in domain_levels) {
     domain_rows = lane_rows[lane_rows$Composite_domain == domain, , drop = FALSE]
     if (!nrow(domain_rows)) next
