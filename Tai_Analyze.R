@@ -10,7 +10,12 @@ packages = c("meta", "metafor", "dplyr", "ggplot2", "openxlsx")
 missing_packages = packages[!vapply(packages, requireNamespace, logical(1), quietly = TRUE)]
 if (length(missing_packages)) {
   if (!auto_install_packages) stop("Install these packages first: ", paste(missing_packages, collapse = ", "))
-  install.packages(missing_packages, repos = "https://cloud.r-project.org")
+  package_repos = getOption("repos")
+  cran_repo = unname(package_repos["CRAN"])
+  if (!length(cran_repo) || is.na(cran_repo) || cran_repo == "@CRAN@") {
+    package_repos = c(CRAN = "https://cloud.r-project.org")
+  }
+  install.packages(missing_packages, repos = package_repos)
 }
 if (!all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
   stop("Required packages are unavailable: ", paste(missing_packages, collapse = ", "))
@@ -19,7 +24,7 @@ suppressPackageStartupMessages(invisible(lapply(packages, library, character.onl
 
 # ---- Run Variables ----------------------------------------------------------
 in_file = "maindata.csv"
-analyze_version = "V1.2.0"
+analyze_version = "V1.3.0"
 out_dir = paste0("analyze_NK ", analyze_version)
 min_arm_n = 5L
 arm_experimental = "EUS-CDS"
@@ -199,13 +204,21 @@ for (i in which(dat$Median_conversion_flag)) {
   converted_c = wan_convert_summary(
     dat$Ctrl_value_num[i], dat$Ctrl_disp[i], dat$Ctrl_n_num[i], dat$Statistic[i]
   )
-  dat$Exp_analysis_value_num[i] = converted_e$mean
-  dat$Exp_analysis_SD_num[i] = converted_e$sd
-  dat$Ctrl_analysis_value_num[i] = converted_c$mean
-  dat$Ctrl_analysis_SD_num[i] = converted_c$sd
-  dat$Median_conversion_status[i] = paste(
-    "EUS-CDS:", converted_e$status, "ERCP:", converted_c$status
-  )
+  use_source_e = is.finite(dat$Exp_analysis_value_source_num[i]) &&
+    is.finite(dat$Exp_analysis_SD_source_num[i]) && dat$Exp_analysis_SD_source_num[i] > 0
+  use_source_c = is.finite(dat$Ctrl_analysis_value_source_num[i]) &&
+    is.finite(dat$Ctrl_analysis_SD_source_num[i]) && dat$Ctrl_analysis_SD_source_num[i] > 0
+  if (!use_source_e) {
+    dat$Exp_analysis_value_num[i] = converted_e$mean
+    dat$Exp_analysis_SD_num[i] = converted_e$sd
+  }
+  if (!use_source_c) {
+    dat$Ctrl_analysis_value_num[i] = converted_c$mean
+    dat$Ctrl_analysis_SD_num[i] = converted_c$sd
+  }
+  status_e = if (use_source_e) "Existing extracted analysis mean/SD retained." else converted_e$status
+  status_c = if (use_source_c) "Existing extracted analysis mean/SD retained." else converted_c$status
+  dat$Median_conversion_status[i] = paste("EUS-CDS:", status_e, "ERCP:", status_c)
 }
 dat$Outcome_source = dat$Outcome
 dat$Outcome_clean = clean_text(dat$Outcome_source)
@@ -732,8 +745,8 @@ run_lane = function(lane, lane_data) {
     estimate = to_natural(extract_value(fit, "TE.random"), measure)
     ci_low = to_natural(extract_value(fit, "lower.random"), measure)
     ci_high = to_natural(extract_value(fit, "upper.random"), measure)
-    prediction_low = extract_value(fit, "lower.predict")
-    prediction_high = extract_value(fit, "upper.predict")
+    prediction_low = if (k >= 3L) extract_value(fit, "lower.predict") else NA_real_
+    prediction_high = if (k >= 3L) extract_value(fit, "upper.predict") else NA_real_
     if (measure %in% c("RR", "HR")) {
       prediction_low = ifelse(is.na(prediction_low), NA_real_, exp(prediction_low))
       prediction_high = ifelse(is.na(prediction_high), NA_real_, exp(prediction_high))
@@ -874,7 +887,7 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
       ]
       if (!nrow(pooled)) return(NULL)
       data.frame(
-        Panel_label = paste(g$Definition_label, g$Study_design, g$Protocol_category, sep = "\\n"),
+        Panel_label = paste(g$Definition_label, g$Study_design, g$Protocol_category, sep = "\n"),
         Study_label = "Random-effects summary",
         Estimate = pooled$Random_effect_estimate[1],
         CI_low = pooled$CI95_low[1], CI_high = pooled$CI95_high[1],
@@ -908,7 +921,10 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
 
     p = ggplot2::ggplot(plot_data, ggplot2::aes(x = Estimate, y = Study_label, colour = Series, shape = Series)) +
       ggplot2::geom_vline(xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4) +
-      ggplot2::geom_errorbarh(ggplot2::aes(xmin = CI_low, xmax = CI_high), height = 0.18, linewidth = 0.55) +
+      ggplot2::geom_errorbar(
+        ggplot2::aes(xmin = CI_low, xmax = CI_high),
+        width = 0.18, orientation = "y", linewidth = 0.55
+      ) +
       ggplot2::geom_point(size = 2.5) +
       ggplot2::scale_colour_manual(values = c("Study" = col_eus, "Pooled" = col_pool), drop = FALSE) +
       ggplot2::scale_shape_manual(values = c("Study" = 15, "Pooled" = 18), drop = FALSE) +
@@ -1234,11 +1250,14 @@ narrative_inventory = dat %>%
     DESC_records = sum(Role == "DESC"),
     INDIRECT_records = sum(Role == "INDIRECT"),
     Quantitative_records = sum(Protocol_meta_eligible & Role %in% c("POOL", "SENS")),
-    Narrative_status = ifelse(
-      Protocol_category == "Exploratory (not in amended list)",
+    Narrative_status = dplyr::if_else(
+      dplyr::first(Protocol_category) == "Exploratory (not in amended list)",
       "Exploratory evidence; not part of protocol synthesis",
-      ifelse(Independent_studies < 2, "Narrative only: fewer than two independent studies",
-             "Review definition compatibility and dataset overlap before pooling")
+      dplyr::if_else(
+        Independent_studies < 2,
+        "Narrative only: fewer than two independent studies",
+        "Review definition compatibility and dataset overlap before pooling"
+      )
     ),
     .groups = "drop"
   ) %>%

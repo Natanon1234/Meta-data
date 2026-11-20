@@ -1,0 +1,37 @@
+name: Actions runner smoke test
+
+"on":
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/actions-smoke-test.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/actions-smoke-test.yml"
+      - "Tai_Analyze.R"
+      - ".github/workflows/run-analysis.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  runner-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Confirm hosted runner and checkout
+        uses: actions/checkout@v4
+      - name: Install actionlint
+        run: go install github.com/rhysd/actionlint/cmd/actionlint@latest
+      - name: Lint repository workflows
+        run: |
+          "$(go env GOPATH)/bin/actionlint" -color .github/workflows/run-analysis.yml .github/workflows/actions-smoke-test.yml
+      - name: Report runner readiness
+        run: |
+          echo "GitHub-hosted runner and workflow lint completed successfully."
+          uname -a
+          git --version
