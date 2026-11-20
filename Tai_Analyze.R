@@ -119,6 +119,9 @@ for (nm in names(raw)) {
   raw[[nm]][is.na(raw[[nm]])] = ""
 }
 dat = raw
+if (any(!nzchar(dat$ES_number)) || anyDuplicated(dat$ES_number)) {
+  stop("ES_number must be present and unique for every source record.", call. = FALSE)
+}
 
 parse_num = function(x) {
   z = trimws(as.character(x))
@@ -956,6 +959,47 @@ primary_summary = if (nrow(model_results_df)) model_results_df[model_results_df$
 sens_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "SENS", , drop = FALSE] else data.frame()
 exploratory_pool_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "EXPLORATORY_POOL", , drop = FALSE] else data.frame()
 exploratory_sens_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "EXPLORATORY_SENS", , drop = FALSE] else data.frame()
+
+popf_primary = primary_summary[
+  primary_summary$Outcome == "CR-POPF (ISGPS grade B/C)" &
+    primary_summary$Protocol_category == "Main", , drop = FALSE
+]
+morbidity_primary = primary_summary[
+  primary_summary$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)" &
+    primary_summary$Protocol_category == "Main", , drop = FALSE
+]
+runtime_invariants = data.frame(
+  Check = c(
+    "Source record identifiers are present and unique",
+    "Exploratory outcomes are excluded from protocol POOL",
+    "Protocol mortality models use 30- or 90-day follow-up only",
+    "CR-POPF main outcome has two independent contributing studies",
+    "Major morbidity main outcome has two independent contributing studies",
+    "Single-study 90-day mortality is not pooled",
+    "Pooled model records are independent by study",
+    "All pooled estimates and confidence limits are finite"
+  ),
+  Status = c(
+    "PASS",
+    if (all(pool_data$Protocol_category != "Exploratory (not in amended list)")) "PASS" else "FAIL",
+    if (!any(pool_data$Outcome == "Postoperative mortality" & !pool_data$Mortality_window_eligible)) "PASS" else "FAIL",
+    if (nrow(popf_primary) == 1L && popf_primary$k_studies[1] == 2L) "PASS" else "FAIL",
+    if (nrow(morbidity_primary) == 1L && morbidity_primary$k_studies[1] == 2L) "PASS" else "FAIL",
+    if (!any(primary_summary$Outcome == "Postoperative mortality")) "PASS" else "FAIL",
+    if (!nrow(model_results_df) || all(model_results_df$k_records == model_results_df$k_studies)) "PASS" else "FAIL",
+    if (!nrow(model_results_df) || all(
+      is.finite(model_results_df$Random_effect_estimate) &
+        is.finite(model_results_df$CI95_low) &
+        is.finite(model_results_df$CI95_high)
+    )) "PASS" else "FAIL"
+  ),
+  stringsAsFactors = FALSE
+)
+if (any(runtime_invariants$Status != "PASS")) {
+  failed_checks = runtime_invariants$Check[runtime_invariants$Status != "PASS"]
+  stop("Runtime protocol validation failed: ", paste(failed_checks, collapse = "; "), call. = FALSE)
+}
+save_tab(runtime_invariants, "11_runtime_protocol_invariants", "008_Protocol Audit")
 
 write_outcome_figures("POOL", pool_plot_rows, primary_summary, "003_Forrest Plot")
 write_outcome_figures("SENS", sens_plot_rows, sens_summary, "007_Additional")
