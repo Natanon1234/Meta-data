@@ -236,6 +236,15 @@ dat$Outcome[outcome_key %in% c(
   "perioperative mortality", "postoperative death"
 )] = "Postoperative mortality"
 
+dat$Outcome[outcome_key %in% c(
+  "any postoperative complication", "overall postoperative complications",
+  "overall surgical complications"
+)] = "Any postoperative complication"
+dat$Outcome[outcome_key %in% c(
+  "post-pancreatectomy haemorrhage grade b/c",
+  "post-pancreatectomy hemorrhage grade b/c"
+)] = "Post-pancreatectomy haemorrhage grade B/C"
+
 rct_studies = c("Chen 2023 (ELEMENT)", "Bang 2018", "Anderloni 2026")
 observational_studies = c("Fritzsche 2025", "Janet 2023", "Belfil 2026")
 dat$Study_design = ifelse(
@@ -299,7 +308,16 @@ for (i in which(other_definition)) {
   else if (cl == "isgls") cl = "ISGLS"
   else if (cl == "clavien-dindo") cl = "Clavien-Dindo"
   else cl = class_clean[i]
-  if (gr == "" || is.na(gr) || grepl("not stated|not reported", gr)) {
+  explicit_grade_bc_label = grepl(
+    "grade[[:space:]]*b[[:space:]]*/[[:space:]]*c|grades[[:space:]]*b[[:space:]]*/[[:space:]]*c",
+    paste(dat$Outcome_source[i], dat$Outcome[i]), ignore.case = TRUE, perl = TRUE
+  )
+  # An explicit endpoint label of "grade B/C" defines a binary grade B/C
+  # event even when the paper's extraction table does not separately list
+  # the B and C counts. This permits like-for-like grade B/C pooling.
+  if (explicit_grade_bc_label && cl %in% c("isgps", "isgls")) {
+    dat$Definition_label[i] = paste0(toupper(cl), " grade B/C")
+  } else if (gr == "" || is.na(gr) || grepl("not stated|not reported", gr)) {
     dat$Definition_label[i] = if (cl == "definition not stated") "Definition not stated" else paste0(cl, "; grade not stated")
   } else {
     dat$Definition_label[i] = paste0(cl, "; grades ", grade_clean[i])
@@ -1997,7 +2015,7 @@ protocol_notes = c(
   paste0("Minimum arm size: ", min_arm_n, " participants in each arm."),
   "Roles POOL and SENS are kept in separate analysis lanes. SINGLE/DESC and INDIRECT evidence is retained and plotted without pooled estimates. NODATA is never recoded as zero.",
   "Models are stratified by study design, exact outcome, endpoint definition, protocol category, data type and, for mortality, follow-up window.",
-  "Explicit aliases are mapped to common endpoint labels, then pooled only within matching outcome definition, grading threshold, study design, protocol category, measure and population lane. CR-POPF includes only explicit ISGPS/ISGPF grade B/C; grade-unspecified pancreatic fistula remains a separate outcome.",
+  "Explicit aliases are mapped to common endpoint labels, then pooled only within matching outcome definition, grading threshold, study design, protocol category, measure and population lane. CR-POPF includes only explicit ISGPS/ISGPF grade B/C; grade-unspecified pancreatic fistula remains a separate outcome. Explicit grade-B/C labels are accepted as grade-defined binary endpoints even if the source table does not separately tabulate B and C.",
   "Claude and Gemini legacy pooled-result tables are converted to one standardized reporting schema for comparison only. Their aggregate pooled estimates are never re-entered as observations; current models are recomputed only from independent source-level extraction records.",
   "Major morbidity is harmonised only as Clavien-Dindo grade III or higher when the extracted grades support that definition. Other definitions remain separate.",
   "Mortality is eligible for protocol synthesis only when the extraction identifies a 30-day or 90-day window. In-hospital-only and unclear-window mortality remain descriptive and are not pooled with 30-/90-day mortality.",
