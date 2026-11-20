@@ -94,7 +94,7 @@ jobs:
             "01_claude_study_descriptives",
             "02_claude_clinical_modifiers",
             "03_gemini_study_inventory",
-            "04_gemini_outcome_metrics_profile",
+            "04_gemini_outcome_metrics_p",
             "05_integrated_study_descriptives",
             "09_study_descriptive_source_values",
             "12_data_validation_checks",
