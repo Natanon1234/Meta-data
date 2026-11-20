@@ -39,7 +39,7 @@ Claude and Gemini analyses are retained only as historical audit material. Their
 | `R/03_eligibility_and_audit.R` | Eligibility, comparability and pooling audit. |
 | `R/04_effects_and_models.R` | Study effects, random-effects models and independent cross-checks. |
 | `R/05_protocol_and_sensitivity.R` | Protocol, sensitivity, exploratory and broadened POPF lanes. |
-| `R/06_figures.R` | Detailed and publication figures. |
+| `R/06_figures.R` | Input summaries, grouped pooled forests, individual-evidence forests and publication figures. |
 | `R/07_reporting_and_historical_archive.R` | Descriptive reporting and historical result archive. |
 | `R/08_legacy_comparison_and_export.R` | Audit-only legacy comparison and workbook assembly. |
 | `R/09_quality_gate.R` | Final publication-readiness checks. |
@@ -108,7 +108,13 @@ The main combined figure is:
 
 `004_Pooled Plot/Fig2_primary_outcomes_combined`
 
-It visually combines the protocol-primary postoperative endpoints while keeping their clinical definitions, study-design strata and pooled estimates separate. Different clinical outcomes are **not** statistically combined.
+It combines protocol-primary postoperative endpoints with fitted multi-study estimates while keeping their clinical definitions and study-design strata separate. Different clinical outcomes are **not** statistically combined. Single-study endpoints are moved to individual-study evidence figures.
+
+Pooled domain forests retain separate endpoint facets and exact pooling strata. Diamonds appear only when a compatible random-effects model was fitted. Captions state which direction favours EUS-CDS or ERCP.
+
+Single-study and otherwise unpooled estimates are consolidated into domain-level figures in the individual-study output rather than shown as one-outcome forests. Input-summary graphs show study design/year, maximum reported arm denominators by dataset, and extraction-record roles. The outcome-coverage figure summarises study-by-outcome availability. Denominators are not summed across overlapping cohorts.
+
+Funnel plots are generated for fitted pooled strata with at least two studies. When k < 10, each plot is labelled visual-only: funnel shape cannot reliably assess publication bias at this study count. Formal asymmetry tests remain restricted to k >= 10.
 
 The main figure is exported as:
 
