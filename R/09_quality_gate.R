@@ -204,6 +204,19 @@ qa_text = c(
 )
 writeLines(qa_text, file.path(output_path, "008_Protocol Audit", "99_quality_gate.txt"), useBytes = TRUE)
 
+# Add the final gate to the workbook after the main workbook has been assembled.
+# This keeps the workbook self-contained without changing any analysis estimate.
+workbook_path = file.path(output_path, "all_tables.xlsx")
+if (file.exists(workbook_path)) {
+  wb_qa = openxlsx::loadWorkbook(workbook_path)
+  if ("99_quality_gate" %in% names(wb_qa)) openxlsx::removeWorksheet(wb_qa, "99_quality_gate")
+  openxlsx::addWorksheet(wb_qa, "99_quality_gate")
+  openxlsx::writeData(wb_qa, "99_quality_gate", qa_checks, headerStyle = openxlsx::createStyle(textDecoration = "bold"))
+  openxlsx::freezePane(wb_qa, "99_quality_gate", firstRow = TRUE)
+  openxlsx::setColWidths(wb_qa, "99_quality_gate", cols = 1:3, widths = "auto")
+  openxlsx::saveWorkbook(wb_qa, workbook_path, overwrite = TRUE)
+}
+
 if (nrow(qa_failures)) {
   stop(
     "Publication-readiness quality gate failed: ",
