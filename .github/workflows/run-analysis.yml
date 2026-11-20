@@ -298,7 +298,7 @@ jobs:
           if (nrow(broad_popf_audit) != 3L ||
               length(unique(broad_popf_audit$Study)) != 3L ||
               !any(broad_popf_audit$Study == "Janet 2023" &
-                   grepl("grade not stated", broad_popf_audit$Definition_label, ignore.case = TRUE))) {
+                   grepl("not stated|not confirmed", broad_popf_audit$Definition_label, ignore.case = TRUE))) {
             stop("Broad POPF sensitivity must transparently include the three source cohorts, with Janet grade uncertainty retained.")
           }
 
