@@ -261,44 +261,58 @@ jobs:
             file.path(out, "006_Summary", "02_model_results_all_lanes.csv"),
             stringsAsFactors = FALSE, check.names = FALSE
           )
-          pooled_dge <- model_all[
-            model_all$Analysis_set == "POOL" &
-              model_all$Outcome == "Clinically significant delayed gastric emptying (ISGPS grade B/C)",
+          # The protocol-focused lane deliberately separates secondary
+          # endpoints from the older general POOL lane. Mixed-grade endpoints
+          # are labelled as sensitivities and must never be mistaken for strict
+          # ISGPS/ISGLS grade-B/C pools.
+          focused_dge <- model_all[
+            model_all$Analysis_set == "FOCUSED_SECONDARY" &
+              model_all$Outcome == "Delayed gastric emptying (mixed grading sensitivity)",
             , drop = FALSE
           ]
-          pooled_pph <- model_all[
-            model_all$Analysis_set == "POOL" &
-              model_all$Outcome == "Clinically significant post-pancreatectomy haemorrhage (ISGPS grade B/C)",
+          focused_pph <- model_all[
+            model_all$Analysis_set == "FOCUSED_SECONDARY" &
+              model_all$Outcome == "Post-pancreatectomy haemorrhage (mixed grading sensitivity)",
             , drop = FALSE
           ]
-          pooled_bile_leak <- model_all[
-            model_all$Analysis_set == "POOL" &
-              model_all$Outcome == "Bile leak, clinically significant (ISGLS grade B/C)",
+          focused_bile_leak <- model_all[
+            model_all$Analysis_set == "FOCUSED_SECONDARY" &
+              model_all$Outcome == "Biliary leak / fistula (mixed grading sensitivity)",
             , drop = FALSE
           ]
-          pooled_reoperation <- model_all[
-            model_all$Analysis_set == "POOL" &
+          focused_reoperation <- model_all[
+            model_all$Analysis_set == "FOCUSED_SECONDARY" &
               model_all$Outcome == "Reoperation / revision surgery",
             , drop = FALSE
           ]
-          if (nrow(pooled_dge) != 1L || pooled_dge$k_studies[1] != 2L ||
-              nrow(pooled_pph) != 1L || pooled_pph$k_studies[1] != 2L ||
-              nrow(pooled_bile_leak) != 1L || pooled_bile_leak$k_studies[1] != 2L ||
-              nrow(pooled_reoperation) != 1L || pooled_reoperation$k_studies[1] != 2L) {
-            stop("Clinically compatible B/C or reoperation endpoints were not pooled across the two available studies.")
+          if (nrow(focused_dge) != 1L || focused_dge$k_studies[1] != 3L ||
+              nrow(focused_pph) != 1L || focused_pph$k_studies[1] != 2L ||
+              nrow(focused_bile_leak) != 1L || focused_bile_leak$k_studies[1] != 3L ||
+              nrow(focused_reoperation) != 1L || focused_reoperation$k_studies[1] != 2L) {
+            stop("Protocol-focused delayed gastric emptying, haemorrhage, biliary leak/fistula or reoperation analysis is missing or has an unexpected study count.")
+          }
+          focused_mortality <- model_all[
+            model_all$Analysis_set == "BROAD_MORTALITY" &
+              model_all$Outcome == "Postoperative mortality (mixed reported follow-up)",
+            , drop = FALSE
+          ]
+          if (nrow(focused_mortality) != 1L || focused_mortality$k_studies[1] != 3L ||
+              !grepl("Mixed follow-up", focused_mortality$Definition_label[1], ignore.case = TRUE)) {
+            stop("All-reported mortality sensitivity must retain all three cohorts and disclose mixed follow-up.")
           }
           if (!any(harmonization_audit$Outcome_definition_scope == "ISGPS grade B/C")) {
             stop("Explicit ISGPS grade-B/C endpoint definition is absent from harmonization crosswalk.")
           }
 
           broad_complications <- model_all[
-            model_all$Analysis_set == "POOL" &
-              model_all$Outcome == "Any postoperative complication",
+            model_all$Analysis_set == "FOCUSED_SECONDARY" &
+              model_all$Outcome == "Any postoperative complication (mixed follow-up sensitivity)",
             , drop = FALSE
           ]
-          if (nrow(broad_complications) > 1L &&
-              any(broad_complications$k_studies > 1L)) {
-            stop("Any-postoperative-complication data with differing follow-up windows have been pooled together.")
+          if (nrow(broad_complications) != 1L ||
+              broad_complications$k_studies[1] != 2L ||
+              !grepl("30 and 90 days", broad_complications$Definition_label[1], fixed = TRUE)) {
+            stop("Any-postoperative-complication sensitivity must be separate and explicitly labelled as mixed 30-/90-day follow-up.")
           }
           broad_popf_audit <- pool_audit[
             pool_audit$Broad_POPF_sensitivity_candidate %in% TRUE,
@@ -325,6 +339,46 @@ jobs:
           }
           if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 2L) stop("Major morbidity primary pool did not contain exactly two studies.")
           if (any(primary$Outcome == "Postoperative mortality")) stop("Single-study 90-day mortality was incorrectly pooled.")
+          protocol_folder <- file.path(out, "010_Protocol Outcomes")
+          expected_protocol_files <- c(
+            "01_Data/00_protocol_outcome_status.csv",
+            "01_Data/01_binary_2x2_data.csv",
+            "01_Data/02_continuous_study_data.csv",
+            "01_Data/03_protocol_focused_pooled_results.csv",
+            "02_Figures/01_Primary/Protocol_Primary_Outcomes_RR.png",
+            "02_Figures/02_Secondary/Protocol_Secondary_Binary_Outcomes_RR.png",
+            "02_Figures/02_Secondary/Protocol_Secondary_Continuous_Outcomes_MD.png"
+          )
+          missing_protocol_files <- expected_protocol_files[
+            !file.exists(file.path(protocol_folder, expected_protocol_files))
+          ]
+          if (length(missing_protocol_files)) {
+            stop("Protocol-focused outcome package is incomplete: ",
+                 paste(missing_protocol_files, collapse = "; "))
+          }
+          binary_2x2 <- read.csv(
+            file.path(protocol_folder, "01_Data", "01_binary_2x2_data.csv"),
+            stringsAsFactors = FALSE, check.names = FALSE
+          )
+          if (!nrow(binary_2x2) || any(!binary_2x2$Valid_2x2)) {
+            stop("Protocol binary 2x2 conversion failed validation.")
+          }
+          if (any(binary_2x2$EUS_events + binary_2x2$EUS_no_events != binary_2x2$EUS_total) ||
+              any(binary_2x2$ERCP_events + binary_2x2$ERCP_no_events != binary_2x2$ERCP_total)) {
+            stop("Protocol binary 2x2 event/no-event counts do not reconcile to their totals.")
+          }
+          primary_focus <- model_all[
+            model_all$Analysis_set == "POOL" &
+              model_all$Outcome %in% c(
+                "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
+                "Major morbidity (Clavien-Dindo >= IIIa)"
+              ),
+            , drop = FALSE
+          ]
+          if (nrow(primary_focus) != 2L || any(primary_focus$k_studies != 2L)) {
+            stop("Protocol primary POPF and major morbidity models must each contain two compatible studies.")
+          }
+
           broad_popf <- model_all[
             model_all$Analysis_set == "BROAD_POPF" &
               model_all$Outcome == "Reported POPF (mixed grading certainty)",
