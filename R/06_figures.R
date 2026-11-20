@@ -1206,6 +1206,121 @@ save_tab(
   file.path(protocol_output_root, "01_Data")
 )
 
+# Protocol outcome inventory: document which outcomes can be pooled now and
+# why others remain narrative/unpooled. Counts are computed from independent
+# surgical studies, never from repeated cohort rows.
+count_focus_studies = function(x) {
+  if (is.null(x) || !nrow(x)) return(0L)
+  dplyr::n_distinct(x$Study)
+}
+strict_popf_rows = primary_focus_rows[
+  primary_focus_rows$Outcome == primary_outcome_names[1], , drop = FALSE
+]
+major_morbidity_rows = primary_focus_rows[
+  primary_focus_rows$Outcome == primary_outcome_names[2], , drop = FALSE
+]
+protocol_mortality_rows = primary_focus_rows[
+  primary_focus_rows$Outcome == primary_outcome_names[3], , drop = FALSE
+]
+obstruction_records = dat[
+  dat$Protocol_category == "Additional: preoperative" &
+    grepl("obstruction|stent dysfunction|migration",
+          tolower(paste(dat$Outcome_source, dat$Outcome)), perl = TRUE),
+  , drop = FALSE
+]
+ssi_records = dat[
+  grepl("surgical site infection", tolower(paste(dat$Outcome_source, dat$Outcome))),
+  , drop = FALSE
+]
+intraop_comp_records = dat[
+  dat$Protocol_category == "Additional: intraoperative" &
+    grepl("intraoperative complication", tolower(dat$Outcome_source)),
+  , drop = FALSE
+]
+protocol_outcome_status = data.frame(
+  Priority = c(
+    "Primary", "Primary sensitivity", "Primary", "Primary sensitivity",
+    rep("Secondary", 12)
+  ),
+  Outcome = c(
+    "CR-POPF, grade B/C (strict)",
+    "Reported POPF, all available grades (broad sensitivity)",
+    "Major morbidity, Clavien-Dindo III+",
+    "Postoperative mortality (all reported follow-up windows)",
+    "Postoperative mortality (protocol 30/90-day window)",
+    "Recurrent biliary obstruction / stent dysfunction",
+    "Operation time",
+    "Intraoperative blood loss",
+    "Intraoperative complications",
+    "R0 resection",
+    "Any postoperative complication",
+    "Biliary leak / fistula",
+    "Chyle leak / chylous ascites",
+    "Post-pancreatectomy haemorrhage",
+    "Intra-abdominal infection / collection",
+    "Surgical site infection"
+  ),
+  Studies_with_extractable_or_relevant_records = c(
+    count_focus_studies(strict_popf_rows),
+    count_focus_studies(broad_popf_data),
+    count_focus_studies(major_morbidity_rows),
+    count_focus_studies(broad_mortality_data),
+    count_focus_studies(protocol_mortality_rows),
+    dplyr::n_distinct(obstruction_records$Study),
+    count_focus_studies(focused_secondary_data[focused_secondary_data$Outcome == "Operative time (minutes)", ]),
+    count_focus_studies(focused_secondary_data[focused_secondary_data$Outcome == "Intraoperative blood loss (mL)", ]),
+    dplyr::n_distinct(intraop_comp_records$Study),
+    count_focus_studies(focused_secondary_data[focused_secondary_data$Outcome == "R0 resection", ]),
+    count_focus_studies(focused_secondary_data[grepl("^Any postoperative complication", focused_secondary_data$Outcome), ]),
+    count_focus_studies(focused_secondary_data[grepl("^Biliary leak", focused_secondary_data$Outcome), ]),
+    count_focus_studies(focused_secondary_data[grepl("^Chyle leak", focused_secondary_data$Outcome), ]),
+    count_focus_studies(focused_secondary_data[grepl("^Post-pancreatectomy haemorrhage", focused_secondary_data$Outcome), ]),
+    count_focus_studies(focused_secondary_data[grepl("^Intra-abdominal infection", focused_secondary_data$Outcome), ]),
+    dplyr::n_distinct(ssi_records$Study)
+  ),
+  Studies_in_pooled_model = c(
+    if (nrow(popf_primary)) popf_primary$k_studies[1] else 0L,
+    if (nrow(broad_popf_summary)) broad_popf_summary$k_studies[1] else 0L,
+    if (nrow(morbidity_primary)) morbidity_primary$k_studies[1] else 0L,
+    if (nrow(broad_mortality_summary)) broad_mortality_summary$k_studies[1] else 0L,
+    0L,
+    0L,
+    if (any(focused_secondary_summary$Outcome == "Operative time (minutes)")) focused_secondary_summary$k_studies[focused_secondary_summary$Outcome == "Operative time (minutes)"][1] else 0L,
+    if (any(focused_secondary_summary$Outcome == "Intraoperative blood loss (mL)")) focused_secondary_summary$k_studies[focused_secondary_summary$Outcome == "Intraoperative blood loss (mL)"][1] else 0L,
+    0L,
+    if (any(focused_secondary_summary$Outcome == "R0 resection")) focused_secondary_summary$k_studies[focused_secondary_summary$Outcome == "R0 resection"][1] else 0L,
+    if (any(grepl("^Any postoperative complication", focused_secondary_summary$Outcome))) focused_secondary_summary$k_studies[grepl("^Any postoperative complication", focused_secondary_summary$Outcome)][1] else 0L,
+    if (any(grepl("^Biliary leak", focused_secondary_summary$Outcome))) focused_secondary_summary$k_studies[grepl("^Biliary leak", focused_secondary_summary$Outcome)][1] else 0L,
+    if (any(grepl("^Chyle leak", focused_secondary_summary$Outcome))) focused_secondary_summary$k_studies[grepl("^Chyle leak", focused_secondary_summary$Outcome)][1] else 0L,
+    if (any(grepl("^Post-pancreatectomy haemorrhage", focused_secondary_summary$Outcome))) focused_secondary_summary$k_studies[grepl("^Post-pancreatectomy haemorrhage", focused_secondary_summary$Outcome)][1] else 0L,
+    if (any(grepl("^Intra-abdominal infection", focused_secondary_summary$Outcome))) focused_secondary_summary$k_studies[grepl("^Intra-abdominal infection", focused_secondary_summary$Outcome)][1] else 0L,
+    0L
+  ),
+  Decision = c(
+    "Pool strict grade B/C only",
+    "Pool separately; do not relabel as strict CR-POPF",
+    "Pool strict Clavien-Dindo III+",
+    "Pool as sensitivity only; mixed in-hospital / unknown / 90-day follow-up",
+    "Only one qualifying 90-day cohort; retain study-level estimate",
+    "Do not pool: Janet composite adds obstruction and migration without overlap data",
+    "Pool MD in minutes; medians converted to means/SDs",
+    "Pool MD in mL; medians converted to means/SDs",
+    "Not poolable: no comparative event counts extracted",
+    "Pool RR; denominators are non-missing resection-margin assessments",
+    "Pool separately as mixed 30-/90-day follow-up sensitivity",
+    "Pool broad leak/fistula sensitivity; grade B/C is not confirmed in all cohorts",
+    "Pool broad sensitivity; grade definitions differ or are unstated",
+    "Pool broad sensitivity; grade B/C is not confirmed in all cohorts",
+    "Pool broad infection/collection category; interpretation cautious",
+    "Not poolable: one usable study and a second internally inconsistent extraction"
+  ),
+  stringsAsFactors = FALSE
+)
+save_tab(
+  protocol_outcome_status, "00_protocol_outcome_status",
+  file.path(protocol_output_root, "01_Data")
+)
+
 write_protocol_focused_forest(
   primary_focus_rows_all, primary_focus_summary,
   "Protocol_Primary_Outcomes_RR", file.path(protocol_output_root, "02_Figures/01_Primary"),
