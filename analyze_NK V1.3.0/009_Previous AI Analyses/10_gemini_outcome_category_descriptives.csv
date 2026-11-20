@@ -1,0 +1,43 @@
+"Protocol_category","Domain","Outcome","Data_type","metric_label","POOL","SENS","NODATA","DESC","SINGLE","INDIRECT"
+"Additional: intraoperative","secondary","Blood loss (mL)","continuous","MD",2,1,0,0,0,0
+"Additional: intraoperative","secondary","Intraoperative complications","binary","RR",0,0,3,0,0,0
+"Additional: intraoperative","secondary","Operative time (min)","continuous","MD",2,2,0,0,0,0
+"Additional: other adverse event","secondary","Delayed gastric emptying grade B/C","binary","RR",3,2,0,0,0,0
+"Additional: other adverse event","other","Gastric or digestive fistula","binary","RR",0,0,0,2,0,0
+"Additional: other adverse event","not in protocol","ICU admission","binary","RR",0,0,0,2,0,0
+"Additional: other adverse event","not in protocol","Pneumonia","binary","RR",0,0,0,2,0,0
+"Additional: other adverse event","not in protocol","Postoperative reintervention (any)","binary","RR",0,0,0,2,0,0
+"Additional: other adverse event","secondary","Reoperation","binary","RR",2,2,0,0,0,0
+"Additional: postoperative","secondary","Bile leak grade B/C","binary","RR",3,2,0,0,0,0
+"Additional: postoperative","secondary","Chyle leak grade B/C","binary","RR",2,2,0,0,0,0
+"Additional: postoperative","secondary","Intra-abdominal infection or collection","binary","RR",2,1,0,0,0,0
+"Additional: postoperative","secondary","Overall postoperative complications","binary","RR",2,2,1,0,0,0
+"Additional: postoperative","secondary","Post-pancreatectomy haemorrhage grade B/C","binary","RR",3,2,0,0,0,0
+"Additional: postoperative","secondary","R0 resection","binary","RR",2,1,0,0,0,0
+"Additional: postoperative","secondary","Surgical site infection","binary","RR",0,0,0,1,1,0
+"Additional: preoperative","primary","Recurrent biliary obstruction / stent dysfunction before surgery","binary","RR",2,1,1,0,0,0
+"Exploratory (not in amended list)","primary","All outcomes",,"NR",0,0,1,0,0,0
+"Exploratory (not in amended list)","primary","All surgical outcomes",,"NR",0,0,1,0,0,0
+"Exploratory (not in amended list)","secondary","Cholangitis before surgery","binary","RR",2,1,0,0,0,0
+"Exploratory (not in amended list)","indirect","Clinical success","binary","RR",0,0,0,0,0,1
+"Exploratory (not in amended list)","secondary","Clinical success","binary","RR",2,1,0,0,0,0
+"Exploratory (not in amended list)","secondary","Days from drainage to surgery","continuous","MD",0,0,0,1,0,0
+"Exploratory (not in amended list)","secondary","Days from drainage to surgery (all patients)","continuous","MD",0,1,0,0,0,0
+"Exploratory (not in amended list)","secondary","Days from drainage to surgery (no neoadjuvant)","continuous","MD",2,2,0,0,0,0
+"Exploratory (not in amended list)","secondary","Overall survival (PDAC, PSM)","time-to-event","HR",0,0,0,1,0,0
+"Exploratory (not in amended list)","indirect","Post-drainage pancreatitis","binary","RR",0,0,0,0,0,2
+"Exploratory (not in amended list)","secondary","Post-drainage pancreatitis","binary","RR",2,1,0,0,0,0
+"Exploratory (not in amended list)","secondary","Postoperative length of stay (days)","continuous","MD",3,4,0,0,0,0
+"Exploratory (not in amended list)","indirect","Preoperative (drainage-related) adverse events","binary","RR",0,0,0,0,0,2
+"Exploratory (not in amended list)","secondary","Preoperative (drainage-related) adverse events","binary","RR",2,1,0,0,0,0
+"Exploratory (not in amended list)","secondary","R0 resection; OS; PFS",,"NR",0,0,1,0,0,0
+"Exploratory (not in amended list)","secondary","RBC transfusion","binary","RR",0,0,0,0,1,0
+"Exploratory (not in amended list)","not in protocol","Readmission within 30 days","binary","RR",0,0,0,2,0,0
+"Exploratory (not in amended list)","other","Readmission within 90 days","binary","RR",0,0,0,1,0,0
+"Exploratory (not in amended list)","indirect","Recurrent biliary obstruction / stent dysfunction","binary","RR",0,0,0,0,0,2
+"Exploratory (not in amended list)","indirect","Technical success","binary","RR",0,0,0,0,0,2
+"Exploratory (not in amended list)","secondary","Technical success","binary","RR",2,1,0,0,0,0
+"Main","primary","CR-POPF grade B/C","binary","RR",2,1,2,0,0,0
+"Main","secondary","CR-POPF grade B/C","binary","RR",1,1,0,0,0,0
+"Main","primary","Clavien-Dindo >= IIIa","binary","RR",2,2,3,0,0,0
+"Main","secondary","Perioperative mortality","binary","RR",3,2,0,0,0,0

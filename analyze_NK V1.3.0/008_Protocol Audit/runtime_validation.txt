@@ -1,15 +1,28 @@
 Meta-analysis runtime validation: PASS
 Input rows: 122
 Studies: 7
-Primary pooled models: 4
-CR-POPF studies: 2
+Dataset descriptive-characteristic rows: 20
+Integrated Claude/Gemini/current study profiles: 7
+Broad reported POPF sensitivity studies: 3
+Broad reported POPF denominators/events: 26/118 vs 80/316
+Domain composite figures validated: 24
+Claude/Gemini legacy files archived: 194
+Claude/Gemini CSV tables copied into workbook: 23
+Legacy pooled result rows standardized: 70
+Current/legacy results in common schema: 100
+Source records reconciled in pooling audit: 122
+Outcome compatibility groups documented: 68
+Compatible delayed gastric emptying B/C studies pooled: 2
+Compatible post-pancreatectomy haemorrhage B/C studies pooled: 2
+Primary pooled models: 8
+Strict clinically significant POPF studies: 2
 Major morbidity studies: 2
 Median audit rows with Wan-derived estimates: 0/16
 Median audit rows retaining extracted analysis mean/SDs: 15/16
 Median audit rows not converted: 1/16
-PNG figures validated: 80
-PDF figures validated: 80
-Workbook worksheets: 38
+PNG figures validated: 199
+PDF figures validated: 199
+Workbook worksheets: 79
 
 Package versions:
 meta 9.0.0

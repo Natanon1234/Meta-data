@@ -1,7 +1,7 @@
 "Column","Storage_type","Nonblank_n","Unique_nonblank_n","Example"
 "ES_number","character",122,122,"1"
 "Study","character",122,7,"Fritzsche 2025"
-"Outcome","character",122,55,"CR-POPF (ISGPS grade B/C)"
+"Outcome","character",122,51,"Clinically significant POPF (ISGPS/ISGPF grade B/C)"
 "Protocol_category","character",122,6,"Main"
 "Domain","character",122,5,"secondary"
 "Classification","character",37,12,"ISGPS 2016"

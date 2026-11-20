@@ -4,7 +4,11 @@ Source records loaded: 122; studies: 7.
 Minimum arm size: 5 participants in each arm.
 Roles POOL and SENS are kept in separate analysis lanes. SINGLE/DESC and INDIRECT evidence is retained and plotted without pooled estimates. NODATA is never recoded as zero.
 Models are stratified by study design, exact outcome, endpoint definition, protocol category, data type and, for mortality, follow-up window.
-CR-POPF is harmonised only when the source explicitly identifies grade B/C. The grade-unspecified pancreatic fistula record remains a separate outcome.
+Strict clinically significant POPF is the ISGPS/ISGPF grade B/C endpoint. A separate BROAD_POPF sensitivity combines all reported pancreatic fistula events in the comparative resected-PD cohorts; one included cohort has no grade stated. The broad estimate is a mixed-definition sensitivity, not a substitute for the grade B/C primary endpoint.
+Study-level descriptive profiles combine the current maindata extraction with source-specific Claude and Gemini study inventory/modifier tables. Source-prefixed fields are retained independently to show differences rather than silently reconciling them.
+Claude/Gemini descriptive arm sizes and current outcome-level arm denominators are not added together; matched, unmatched, intention-to-treat and as-treated cohorts may overlap.
+Explicit grade-B/C endpoint labels are accepted as grade-defined binary endpoints even if the source table does not separately tabulate B and C. Grade-unspecified pancreatic fistula is excluded from the strict grade B/C pool and included only in the separately labelled broad POPF sensitivity.
+Claude and Gemini legacy pooled-result tables are converted to one standardized reporting schema for comparison only. Their aggregate pooled estimates are never re-entered as observations; current models are recomputed only from independent source-level extraction records.
 Major morbidity is harmonised only as Clavien-Dindo grade III or higher when the extracted grades support that definition. Other definitions remain separate.
 Mortality is eligible for protocol synthesis only when the extraction identifies a 30-day or 90-day window. In-hospital-only and unclear-window mortality remain descriptive and are not pooled with 30-/90-day mortality.
 Binary outcomes are pooled as risk ratios using inverse-variance random effects, REML tau-squared, Hartung-Knapp confidence intervals and the ad hoc SE safeguard. A 0.5 continuity correction is applied only to zero cells; double-zero and double-all-event tables are not used to estimate RR.
@@ -14,6 +18,7 @@ DerSimonian-Laird is reported as a secondary estimator. A metafor REML/Hartung-K
 Prediction intervals are reported only when at least three independent studies contribute. Funnel plots and Egger tests are performed only when at least 10 independent studies contribute.
 Each outcome has its own forest figure. Panels separate endpoint definitions, study-design strata and protocol categories; protocol POOL/SENS and exploratory figures are kept in separate lanes.
 Exploratory outcomes outside the amended protocol are analyzed in separate EXPLORATORY_POOL and EXPLORATORY_SENS lanes and never enter the protocol primary summary. The extraction lacks device subtype, initial EUS indication, neoadjuvant-treatment, and geographic fields; these subgroup analyses are not inferred.
+Dataset-level descriptive characteristics are exported by study and dataset. Arm N values are outcome-level denominators and are not summed because cohort structures can overlap.
 The dataset contains overlapping cohort structures and derived/caveated values. Review dataset comparability, eligibility, mortality-window, and strict-sensitivity tables before interpreting pooled estimates.
 Risk-of-bias, study-eligibility, PRISMA, GRADE, and missing-data author-contact templates are exported for independent reviewer completion; no reviewer judgements or certainty ratings are inferred from the outcome CSV.
 The current extraction does not contain adjusted ORs/effect estimates or the clinical covariates needed for the planned device, neoadjuvant, indication, and region subgroup analyses.
