@@ -25,8 +25,13 @@ jobs:
     steps:
       - name: Confirm hosted runner and checkout
         uses: actions/checkout@v4
+      - name: Install actionlint
+        run: go install github.com/rhysd/actionlint/cmd/actionlint@latest
+      - name: Lint repository workflows
+        run: |
+          "$(go env GOPATH)/bin/actionlint" -color .github/workflows/run-analysis.yml .github/workflows/actions-smoke-test.yml
       - name: Report runner readiness
         run: |
-          echo "GitHub-hosted runner started successfully."
+          echo "GitHub-hosted runner and workflow lint completed successfully."
           uname -a
           git --version
