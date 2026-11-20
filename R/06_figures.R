@@ -50,11 +50,6 @@ compact_study_label = function(study, dataset = NULL) {
   out = study
   dup = duplicated(study) | duplicated(study, fromLast = TRUE)
   out[dup & nzchar(dataset)] = paste0(study[dup & nzchar(dataset)], " (", dataset[dup & nzchar(dataset)], ")")
-  repeated = duplicated(out) | duplicated(out, fromLast = TRUE)
-  if (any(repeated)) {
-    suffix = ave(seq_along(out), out, FUN = seq_along)
-    out[repeated] = paste0(out[repeated], " ", suffix[repeated])
-  }
   out
 }
 
