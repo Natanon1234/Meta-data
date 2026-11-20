@@ -1001,7 +1001,7 @@ dataset_plot_data = dataset_characteristics %>%
   )
 dataset_n_long = dplyr::bind_rows(
   dataset_plot_data %>%
-    dplyr::transmute(Dataset_label, Study, Arm = "EUS-CDS", N = EUS_CDS_N_max),
+    dplyr::transmute(Dataset_label, Study, Arm = "EUS arm", N = EUS_CDS_N_max),
   dataset_plot_data %>%
     dplyr::transmute(Dataset_label, Study, Arm = "ERCP", N = ERCP_N_max)
 ) %>% dplyr::filter(is.finite(N), N > 0)
@@ -1018,7 +1018,7 @@ p_dataset_n = ggplot2::ggplot(
     breaks = c(4, 5, 10, 25, 50, 100, 250, 500, 1000),
     labels = c("4", "5", "10", "25", "50", "100", "250", "500", "1,000")
   ) +
-  ggplot2::scale_colour_manual(values = c("EUS-CDS" = col_eus, "ERCP" = col_pool)) +
+  ggplot2::scale_colour_manual(values = c("EUS arm" = col_eus, "ERCP" = col_pool)) +
   ggplot2::labs(
     title = "Reported arm sizes by cohort",
     x = "Participants (log scale)", y = NULL, colour = NULL, shape = NULL,
