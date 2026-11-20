@@ -146,6 +146,10 @@ The gate checks the key scientific invariants, the independent REML/Hartung-Knap
 
 A hard failure stops the run rather than silently producing a manuscript package.
 
+## Latest protocol-focused analysis update (20 November 2026)
+
+The current pipeline separates strict protocol primary endpoints from clearly labelled broad sensitivities and the secondary outcome synthesis. Binary endpoints are exported as study-level 2×2 event/no-event tables; continuous endpoints retain arm-specific means, standard deviations and sample sizes. Filled CI diamonds now span each fitted pooled 95% confidence interval. The mixed-follow-up all-reported mortality result is sensitivity-only and must not be interpreted as a uniform 90-day estimate.
+
 ## Reproducibility
 
 The analysis is deterministic given `maindata.csv` and the package environment. CI executes the same `Tai_Analyze.R` entry point.
