@@ -211,20 +211,25 @@ add_forest_y_positions = function(x, panel_field, label_field = "Study_label") {
   }
   x
 }
-make_forest_ci_diamonds = function(x, half_height = 0.30) {
+make_forest_ci_diamonds = function(x, panel_field = NULL, half_height = 0.30) {
   x = x[as.character(x$Series) == "Pooled", , drop = FALSE]
   if (!nrow(x)) {
-    return(data.frame(
+    out = data.frame(
       Diamond_group = character(), Diamond_x = numeric(), Diamond_y = numeric()
-    ))
+    )
+    if (!is.null(panel_field)) out[[panel_field]] = x[[panel_field]][0]
+    return(out)
   }
   parts = lapply(seq_len(nrow(x)), function(i) {
     y = x$Y_position[i]
-    data.frame(
+    z = data.frame(
       Diamond_group = paste0("pooled_", i),
       Diamond_x = c(x$CI_low[i], x$Estimate[i], x$CI_high[i], x$Estimate[i]),
       Diamond_y = c(y, y + half_height, y, y - half_height)
     )
+    # Keep each polygon attached to its facet so free scales remain local.
+    if (!is.null(panel_field)) z[[panel_field]] = x[[panel_field]][i]
+    z
   })
   do.call(rbind, parts)
 }
@@ -281,7 +286,7 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
     y_labels = plot_data$Study_label
     study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
     pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
-    diamond_data = make_forest_ci_diamonds(plot_data)
+    diamond_data = make_forest_ci_diamonds(plot_data, "Panel_label")
     null_value = if (measure %in% c("RR", "HR")) 1 else 0
 
     p = ggplot2::ggplot(
@@ -487,7 +492,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
 
       study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
       pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
-      diamond_data = make_forest_ci_diamonds(plot_data)
+      diamond_data = make_forest_ci_diamonds(plot_data, "Outcome_section")
 
       null_value = if (measure %in% c("RR", "HR")) 1 else 0
       p = ggplot2::ggplot(
@@ -680,7 +685,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
 
   study_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
   pooled_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
-  diamond_data = make_forest_ci_diamonds(plot_data)
+  diamond_data = make_forest_ci_diamonds(plot_data, "Endpoint_panel")
 
   p = ggplot2::ggplot(
     plot_data,
@@ -888,6 +893,7 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
   diamond_parts = lapply(seq_len(nrow(pooled_data)), function(i) {
     y = pooled_data$Y_position[i]
     data.frame(
+      Panel = pooled_data$Panel[i],
       Diamond_group = paste0("pooled_", i),
       Diamond_x = c(
         pooled_data$CI_low[i], pooled_data$Estimate[i],
