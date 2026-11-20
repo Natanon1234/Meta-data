@@ -368,6 +368,32 @@ if (object_ok) {
       "Expected two grade/definition-compatible haemorrhage records plus Janet's broader bleeding cohort (three studies total)."
     }
   )
+  focused_secondary_expected = c(
+    "R0 resection" = 2L,
+    "Any postoperative complication (mixed follow-up sensitivity)" = 2L,
+    "Chyle leak / chylous ascites (mixed grading sensitivity)" = 2L,
+    "Intra-abdominal infection / abscess / collection" = 2L,
+    "Reoperation / revision surgery" = 2L,
+    "Biliary leak / fistula (mixed grading sensitivity)" = 3L,
+    "Delayed gastric emptying (mixed grading sensitivity)" = 3L
+  )
+  focused_secondary_rows = focused_secondary_summary[
+    focused_secondary_summary$Outcome %in% names(focused_secondary_expected),
+    , drop = FALSE
+  ]
+  focused_secondary_ok = nrow(focused_secondary_rows) == length(focused_secondary_expected) &&
+    all(focused_secondary_rows$k_studies[
+      match(names(focused_secondary_expected), focused_secondary_rows$Outcome)
+    ] == unname(focused_secondary_expected))
+  add_qa(
+    "Expanded secondary postoperative binary pools",
+    if (focused_secondary_ok) "PASS" else "FAIL",
+    if (focused_secondary_ok) {
+      "R0, overall complications, chyle leak, intra-abdominal collection, reoperation, biliary leak and delayed gastric emptying have the expected 2–3 independent cohorts."
+    } else {
+      "One or more expanded secondary binary outcome pools is missing or has an unexpected independent-study count."
+    }
+  )
   add_qa(
     "Exploratory preoperative drainage-outcome pooling",
     if (focused_preop_ok) "PASS" else "FAIL",
