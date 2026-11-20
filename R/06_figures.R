@@ -1053,6 +1053,12 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
     # Outcome-specific log/linear scaling keeps the source table fixed while
     # allowing each endpoint to use a clinically readable forest range.
     range_values = c(z$CI95_low_calc, z$CI95_high_calc, z$Estimate)
+    if (nrow(pooled)) {
+      range_values = c(
+        range_values, pooled$CI95_low[1], pooled$CI95_high[1],
+        pooled$Random_effect_estimate[1]
+      )
+    }
     null_value = if (measure == "RR") 1 else 0
     if (measure == "RR") {
       range_values = log10(c(range_values, null_value))
