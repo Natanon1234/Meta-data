@@ -2407,14 +2407,14 @@ run_summary = data.frame(
     "Valid binary rows", "Valid continuous rows", "Valid time-to-event rows",
     "POOL protocol-eligible rows", "SENS protocol-eligible rows",
     "Primary pooled models", "Exploratory pooled models", "Metafor cross-checks",
-    "Figure files (individual + composite)", "Domain composite figure files", "Claude/Gemini legacy files archived", "Claude/Gemini CSV tables imported", "Excluded mortality rows"
+    "Figure files (individual + composite)", "Domain composite figure files", "Claude/Gemini legacy files archived", "Claude/Gemini CSV tables imported", "Standardized current and legacy effect rows", "Excluded mortality rows"
   ),
   Value = c(
     nrow(dat), dplyr::n_distinct(dat$Study), dplyr::n_distinct(dat$Outcome),
     sum(dat$Binary_informative), sum(dat$Continuous_valid), sum(dat$HR_valid),
     nrow(pool_data), nrow(sens_data), nrow(primary_summary),
     sum(model_results_df$Analysis_set == "EXPLORATORY_POOL"), nrow(crosscheck_df),
-    length(plot_index), domain_plot_count, sum(legacy_inventory$Files_archived_including_script), length(legacy_csv_paths), sum(mortality_rows & !dat$Mortality_window_eligible)
+    length(plot_index), domain_plot_count, sum(legacy_inventory$Files_archived_including_script), length(legacy_csv_paths), nrow(current_legacy_comparison), sum(mortality_rows & !dat$Mortality_window_eligible)
   ),
   stringsAsFactors = FALSE
 )
