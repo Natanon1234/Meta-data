@@ -904,15 +904,18 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
     ggplot2::geom_point(
       data = pooled_data,
       ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series),
-      size = 0, alpha = 0, show.legend = TRUE
+      size = 2.8, fill = col_pool, show.legend = TRUE
     ) +
     ggplot2::facet_wrap(
       ~Panel, ncol = ncol, scales = "free",
       strip.position = "top"
     ) +
     ggplot2::scale_y_continuous(
-      breaks = as.numeric(names(y_labels)),
-      labels = unname(y_labels),
+      breaks = function(limits) {
+        z = as.numeric(names(y_labels))
+        z[z >= floor(limits[1]) & z <= ceiling(limits[2])]
+      },
+      labels = function(breaks) unname(y_labels[as.character(as.integer(round(breaks)))]),
       expand = ggplot2::expansion(add = 0.45)
     ) +
     ggplot2::scale_colour_manual(
@@ -979,6 +982,12 @@ broad_popf_summary = if (nrow(model_results_df)) {
   model_results_df[model_results_df$Analysis_set == "BROAD_POPF", , drop = FALSE]
 } else data.frame()
 sens_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "SENS", , drop = FALSE] else data.frame()
+broad_mortality_summary = if (nrow(model_results_df)) {
+  model_results_df[model_results_df$Analysis_set == "BROAD_MORTALITY", , drop = FALSE]
+} else data.frame()
+focused_secondary_summary = if (nrow(model_results_df)) {
+  model_results_df[model_results_df$Analysis_set == "FOCUSED_SECONDARY", , drop = FALSE]
+} else data.frame()
 exploratory_pool_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "EXPLORATORY_POOL", , drop = FALSE] else data.frame()
 exploratory_sens_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "EXPLORATORY_SENS", , drop = FALSE] else data.frame()
 broad_popf_summary = if (nrow(model_results_df)) {
