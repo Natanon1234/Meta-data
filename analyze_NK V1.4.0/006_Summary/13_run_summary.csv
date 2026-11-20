@@ -7,14 +7,14 @@
 "Valid time-to-event rows",1
 "POOL protocol-eligible rows",31
 "SENS protocol-eligible rows",21
-"Primary pooled models",8
-"Exploratory pooled models",3
+"Primary pooled models",7
+"Exploratory pooled models",4
 "Broad reported POPF sensitivity models",1
-"Metafor cross-checks",30
-"Figure files (individual + composite)",35
-"Domain composite figure files",16
+"Metafor cross-checks",37
+"Figure files (individual + composite)",40
+"Domain composite figure files",18
 "Claude/Gemini legacy files archived",192
 "Claude/Gemini CSV tables imported",23
 "Studies with integrated current/Claude/Gemini descriptives",7
-"Standardized current and legacy effect rows",100
+"Standardized current and legacy effect rows",107
 "Excluded mortality rows",4
