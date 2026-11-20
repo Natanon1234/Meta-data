@@ -81,6 +81,22 @@ jobs:
             "05_risk_of_bias_review_template",
             "06_GRADE_evidence_profile_template",
             "04_PRISMA_2020_flow_template",
+            "06_dataset_descriptive_characte",
+            "12_characteristic_data_availabil",
+            "01_legacy_analysis_inventory",
+            "02_source_record_pooling_audit",
+            "02_legacy_table_sheet_map",
+            "03_legacy_results_standardized",
+            "04_current_vs_legacy_standardized",
+            "07_outcome_harmonization_crosswalk",
+            "15_harmonized_outcome_results_all_lanes",
+            "16_popf_strict_vs_broad_sensitivity",
+            "01_claude_study_descriptives",
+            "02_claude_clinical_modifiers",
+            "03_gemini_study_inventory",
+            "04_gemini_outcome_metrics_p",
+            "05_integrated_study_descriptives",
+            "09_study_descriptive_source_values",
             "12_data_validation_checks",
             "13_run_summary"
           ), 1, 31)
@@ -92,16 +108,228 @@ jobs:
           stopifnot(as.numeric(metric[["Input rows"]]) == 122)
           stopifnot(as.numeric(metric[["Studies"]]) == 7)
 
+          descriptive_path <- file.path(out, "002_Study Level Output", "06_dataset_descriptive_characteristics.csv")
+          descriptive <- read.csv(descriptive_path, stringsAsFactors = FALSE, check.names = FALSE)
+          required_descriptive_fields <- c(
+            "Study", "Dataset", "Study_design", "Extraction_records",
+            "EUS_CDS_N_values", "ERCP_N_values", "Sample_size_interpretation"
+          )
+          if (!nrow(descriptive) || !all(required_descriptive_fields %in% names(descriptive))) {
+            stop("Dataset descriptive-characteristics table is missing or incomplete.")
+          }
+          integrated_profile_path <- file.path(out, "002_Study Level Output", "05_integrated_study_descriptives.csv")
+          integrated_profile <- read.csv(
+            integrated_profile_path, stringsAsFactors = FALSE, check.names = FALSE
+          )
+          required_profile_fields <- c(
+            "Study", "Current_study_design", "Claude_year",
+            "Claude_dataset_descriptions", "Claude_fistula_grade_stated",
+            "Gemini_study_design", "Gemini_stent_type", "Gemini_protocol_status",
+            "Gemini_total_extracted_rows", "Descriptive_source_coverage"
+          )
+          if (nrow(integrated_profile) != 7L ||
+              anyDuplicated(integrated_profile$Study) ||
+              !all(required_profile_fields %in% names(integrated_profile))) {
+            stop("Integrated current/Claude/Gemini study-descriptive profile is incomplete.")
+          }
+          if (!all(c("Current maindata", "Claude", "Gemini") %in%
+                   unique(unlist(strsplit(integrated_profile$Descriptive_source_coverage, "; "))))) {
+            stop("Integrated study descriptives do not represent all three source packages.")
+          }
+
+          legacy_dir <- file.path(out, "009_Previous AI Analyses")
+          legacy_manifest_path <- file.path(legacy_dir, "01_legacy_analysis_inventory.csv")
+          legacy_manifest <- read.csv(legacy_manifest_path, stringsAsFactors = FALSE)
+          if (!all(c("Claude", "Gemini") %in% legacy_manifest$Source_analysis)) {
+            stop("Both Claude and Gemini legacy analyses must be archived.")
+          }
+          for (source in c("Claude", "Gemini")) {
+            target <- file.path(legacy_dir, source)
+            if (!dir.exists(target) || !length(list.files(target, recursive = TRUE, all.files = TRUE, no.. = TRUE))) {
+              stop("Legacy analysis archive is empty: ", source)
+            }
+          }
+          if (!file.exists(file.path(legacy_dir, "Claude", "Claude.R")) ||
+              !file.exists(file.path(legacy_dir, "Gemini", "gemini.R"))) {
+            stop("A Claude/Gemini source R script was not preserved.")
+          }
+          if (!file.exists(file.path(legacy_dir, "Claude", "tables", "all_tables.xlsx")) ||
+              !file.exists(file.path(legacy_dir, "Gemini", "01_tables", "Step4_Primary_Pooled_MetaAnalysis_21_Outcomes.csv"))) {
+            stop("A required legacy workbook or Gemini pooled-results table was not preserved.")
+          }
+
+          legacy_table_map <- read.csv(
+            file.path(legacy_dir, "02_legacy_table_sheet_map.csv"),
+            stringsAsFactors = FALSE
+          )
+          if (!nrow(legacy_table_map) ||
+              !all(c("Claude", "Gemini") %in% legacy_table_map$Source_analysis) ||
+              any(!legacy_table_map$Workbook_sheet %in% sheets)) {
+            stop("Claude/Gemini CSV tables were not all copied into the master workbook.")
+          }
+          unified_results <- read.csv(
+            file.path(legacy_dir, "04_current_vs_legacy_standardized.csv"),
+            stringsAsFactors = FALSE, check.names = FALSE
+          )
+          required_unified_fields <- c(
+            "Source_analysis", "Source_table", "Analysis_set", "Outcome",
+            "Definition_scope", "Protocol_category", "Effect_measure",
+            "k_studies", "Effect_estimate", "CI95_low", "CI95_high",
+            "CI_method", "Population_scope", "Reanalysis_note"
+          )
+          if (!nrow(unified_results) ||
+              !all(required_unified_fields %in% names(unified_results)) ||
+              !all(c("Current V1.3.0", "Claude", "Gemini") %in% unique(unified_results$Source_analysis))) {
+            stop("Current, Claude and Gemini results were not standardized into one common reporting format.")
+          }
+
+          legacy_results <- read.csv(
+            file.path(legacy_dir, "03_legacy_results_standardized.csv"),
+            stringsAsFactors = FALSE, check.names = FALSE
+          )
+          required_legacy_fields <- c(
+            "Source_analysis", "Legacy_outcome", "Harmonized_outcome",
+            "Effect_measure", "k_studies", "Effect_estimate", "CI95_low",
+            "CI95_high", "CI_method", "Reanalysis_note"
+          )
+          if (!nrow(legacy_results) ||
+              !all(required_legacy_fields %in% names(legacy_results)) ||
+              !all(c("Claude", "Gemini") %in% legacy_results$Source_analysis)) {
+            stop("Legacy pooled outcomes were not standardized into a common result schema.")
+          }
+          gemini_popf <- legacy_results[
+            legacy_results$Source_analysis == "Gemini" &
+              legacy_results$Source_table == "Step4_Primary_Pooled_MetaAnalysis_21_Outcomes.csv" &
+              legacy_results$Harmonized_outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
+            , drop = FALSE
+          ]
+          if (nrow(gemini_popf) &&
+              any(gemini_popf$k_studies >= 3L &
+                    !grepl("grade-unspecified pancreatic fistula", gemini_popf$Reanalysis_note, ignore.case = TRUE))) {
+            stop("Gemini's legacy CR-POPF k=3 result is missing the grade-unspecified contributor warning.")
+          }
+
+          pool_audit <- read.csv(
+            file.path(out, "008_Protocol Audit", "02_source_record_pooling_audit.csv"),
+            stringsAsFactors = FALSE, check.names = FALSE
+          )
+          if (nrow(pool_audit) != 122L || anyDuplicated(pool_audit$ES_number)) {
+            stop("Source-record pooling audit is incomplete or contains duplicate extraction IDs.")
+          }
+          required_pool_fields <- c(
+            "ES_number", "Study", "Outcome_source", "Outcome", "Definition_label",
+            "Study_design", "Role", "Pooling_lane", "Pooling_reason",
+            "Outcome_harmonization_rule", "Outcome_definition_scope", "Pool_compatibility_key"
+          )
+          if (!all(required_pool_fields %in% names(pool_audit))) {
+            stop("Source-record pooling audit is missing required provenance fields.")
+          }
+          janet_fistula <- pool_audit[
+            pool_audit$Study == "Janet 2023" &
+              grepl("pancreatic fistula", pool_audit$Outcome_source, ignore.case = TRUE),
+            , drop = FALSE
+          ]
+          if (nrow(janet_fistula) &&
+              any(janet_fistula$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)")) {
+            stop("Grade-unspecified Janet 2023 pancreatic fistula was incorrectly merged into the CR-POPF B/C pool.")
+          }
+          popf_input <- pool_audit[
+            pool_audit$Role == "POOL" &
+              pool_audit$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
+            , drop = FALSE
+          ]
+          if (nrow(popf_input) != 2L ||
+              any(popf_input$Outcome_definition_scope != "Confirmed ISGPS/ISGPF grade B/C")) {
+            stop("Current CR-POPF primary pool must contain only the two confirmed grade B/C source records.")
+          }
+          harmonization_audit <- read.csv(
+            file.path(out, "002_Study Level Output", "07_outcome_harmonization_crosswalk.csv"),
+            stringsAsFactors = FALSE
+          )
+          if (!nrow(harmonization_audit)) stop("Outcome harmonization crosswalk is empty.")
+
+          model_all <- read.csv(
+            file.path(out, "006_Summary", "02_model_results_all_lanes.csv"),
+            stringsAsFactors = FALSE, check.names = FALSE
+          )
+          pooled_dge <- model_all[
+            model_all$Analysis_set == "POOL" &
+              model_all$Outcome == "Clinically significant delayed gastric emptying (ISGPS grade B/C)",
+            , drop = FALSE
+          ]
+          pooled_pph <- model_all[
+            model_all$Analysis_set == "POOL" &
+              model_all$Outcome == "Clinically significant post-pancreatectomy haemorrhage (ISGPS grade B/C)",
+            , drop = FALSE
+          ]
+          pooled_bile_leak <- model_all[
+            model_all$Analysis_set == "POOL" &
+              model_all$Outcome == "Bile leak, clinically significant (ISGLS grade B/C)",
+            , drop = FALSE
+          ]
+          pooled_reoperation <- model_all[
+            model_all$Analysis_set == "POOL" &
+              model_all$Outcome == "Reoperation / revision surgery",
+            , drop = FALSE
+          ]
+          if (nrow(pooled_dge) != 1L || pooled_dge$k_studies[1] != 2L ||
+              nrow(pooled_pph) != 1L || pooled_pph$k_studies[1] != 2L ||
+              nrow(pooled_bile_leak) != 1L || pooled_bile_leak$k_studies[1] != 2L ||
+              nrow(pooled_reoperation) != 1L || pooled_reoperation$k_studies[1] != 2L) {
+            stop("Clinically compatible B/C or reoperation endpoints were not pooled across the two available studies.")
+          }
+          if (!any(harmonization_audit$Outcome_definition_scope == "ISGPS grade B/C")) {
+            stop("Explicit ISGPS grade-B/C endpoint definition is absent from harmonization crosswalk.")
+          }
+
+          broad_complications <- model_all[
+            model_all$Analysis_set == "POOL" &
+              model_all$Outcome == "Any postoperative complication",
+            , drop = FALSE
+          ]
+          if (nrow(broad_complications) > 1L &&
+              any(broad_complications$k_studies > 1L)) {
+            stop("Any-postoperative-complication data with differing follow-up windows have been pooled together.")
+          }
+          broad_popf_audit <- pool_audit[
+            pool_audit$Broad_POPF_sensitivity_candidate %in% TRUE,
+            , drop = FALSE
+          ]
+          if (nrow(broad_popf_audit) != 3L ||
+              length(unique(broad_popf_audit$Study)) != 3L ||
+              !any(broad_popf_audit$Study == "Janet 2023" &
+                   grepl("not stated|not confirmed", broad_popf_audit$Definition_label, ignore.case = TRUE))) {
+            stop("Broad POPF sensitivity must transparently include the three source cohorts, with Janet grade uncertainty retained.")
+          }
+
           primary <- openxlsx::read.xlsx(xlsx, sheet = "03_primary_POOL_results")
           if (!nrow(primary)) stop("No primary pooled models were produced.")
           if (any(grepl("Exploratory", primary$Protocol_category, ignore.case = TRUE))) {
             stop("Exploratory outcomes leaked into the protocol primary model table.")
           }
-          popf <- primary[primary$Outcome == "CR-POPF (ISGPS grade B/C)", , drop = FALSE]
+          popf <- primary[primary$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)", , drop = FALSE]
           morbidity <- primary[primary$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)", , drop = FALSE]
-          if (nrow(popf) != 1L || popf$k_studies[1] != 2L) stop("CR-POPF primary pool did not contain exactly two studies.")
+          if (nrow(popf) != 1L || popf$k_studies[1] != 2L ||
+              popf$n_EUS_CDS[1] != 74 || popf$n_ERCP[1] != 204 ||
+              popf$events_EUS_CDS[1] != 14 || popf$events_ERCP[1] != 46) {
+            stop("CR-POPF grade B/C pool does not match the two compatible source cohorts.")
+          }
           if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 2L) stop("Major morbidity primary pool did not contain exactly two studies.")
           if (any(primary$Outcome == "Postoperative mortality")) stop("Single-study 90-day mortality was incorrectly pooled.")
+          broad_popf <- model_all[
+            model_all$Analysis_set == "BROAD_POPF" &
+              model_all$Outcome == "Reported POPF (mixed grading certainty)",
+            , drop = FALSE
+          ]
+          if (nrow(broad_popf) != 1L || broad_popf$k_studies[1] != 3L ||
+              broad_popf$n_EUS_CDS[1] != 118 || broad_popf$n_ERCP[1] != 316 ||
+              broad_popf$events_EUS_CDS[1] != 26 || broad_popf$events_ERCP[1] != 80) {
+            stop("Broad reported-POPF sensitivity model does not reconcile to the three extracted source cohorts.")
+          }
+          if (broad_popf$Outcome[1] == popf$Outcome[1] ||
+              broad_popf$Analysis_set[1] == "POOL") {
+            stop("Broad POPF sensitivity has been incorrectly represented as the strict primary B/C endpoint.")
+          }
 
           median_audit <- openxlsx::read.xlsx(xlsx, sheet = "03_median_conversion_review")
           if (!nrow(median_audit)) stop("Median conversion audit is empty.")
@@ -116,6 +344,29 @@ jobs:
           pdf_files <- files[grepl("\\.pdf$", files, ignore.case = TRUE)]
           if (!length(png_files) || !length(pdf_files)) stop("Expected PNG and PDF figure outputs.")
           if (any(file.info(c(png_files, pdf_files))$size <= 0)) stop("At least one figure file is empty.")
+
+          composite_dir <- file.path(out, "004_Pooled Plot")
+          composite_png <- list.files(composite_dir, pattern = "_combined\\.png$", full.names = TRUE)
+          composite_pdf <- list.files(composite_dir, pattern = "_combined\\.pdf$", full.names = TRUE)
+          if (!length(composite_png) || length(composite_png) != length(composite_pdf)) {
+            stop("Domain-level composite PNG/PDF figures are missing or mismatched.")
+          }
+          if (!any(grepl("POOL_RR_Postoperative_combined\\.png$", composite_png))) {
+            stop("Combined postoperative RR figure is missing.")
+          }
+          plot_index <- read.csv(
+            file.path(out, "006_Summary", "14_figure_index.csv"),
+            stringsAsFactors = FALSE, check.names = FALSE
+          )
+          pooled_composite <- plot_index[
+            grepl("004_Pooled Plot", plot_index$Figure_PNG, fixed = TRUE) &
+              plot_index$Pooled_estimates > 0,
+            , drop = FALSE
+          ]
+          if (!nrow(pooled_composite)) {
+            stop("Composite forest charts do not contain any pooled summaries/diamonds.")
+          }
+
           for (f in png_files) {
             img <- png::readPNG(f, native = FALSE)
             if (length(dim(img)) < 2L || any(dim(img)[1:2] < 10L)) stop("Invalid PNG: ", f)
@@ -129,8 +380,22 @@ jobs:
             "Meta-analysis runtime validation: PASS",
             paste0("Input rows: ", metric[["Input rows"]]),
             paste0("Studies: ", metric[["Studies"]]),
+            paste0("Dataset descriptive-characteristic rows: ", nrow(descriptive)),
+            paste0("Integrated Claude/Gemini/current study profiles: ", nrow(integrated_profile)),
+            paste0("Broad reported POPF sensitivity studies: ", broad_popf$k_studies[1]),
+            paste0("Broad reported POPF denominators/events: ", broad_popf$events_EUS_CDS[1], "/", broad_popf$n_EUS_CDS[1],
+                   " vs ", broad_popf$events_ERCP[1], "/", broad_popf$n_ERCP[1]),
+            paste0("Domain composite figures validated: ", length(composite_png)),
+            paste0("Claude/Gemini legacy files archived: ", sum(legacy_manifest$Files_archived_including_script)),
+            paste0("Claude/Gemini CSV tables copied into workbook: ", nrow(legacy_table_map)),
+            paste0("Legacy pooled result rows standardized: ", nrow(legacy_results)),
+            paste0("Current/legacy results in common schema: ", nrow(unified_results)),
+            paste0("Source records reconciled in pooling audit: ", nrow(pool_audit)),
+            paste0("Outcome compatibility groups documented: ", nrow(harmonization_audit)),
+            paste0("Compatible delayed gastric emptying B/C studies pooled: ", pooled_dge$k_studies[1]),
+            paste0("Compatible post-pancreatectomy haemorrhage B/C studies pooled: ", pooled_pph$k_studies[1]),
             paste0("Primary pooled models: ", nrow(primary)),
-            paste0("CR-POPF studies: ", popf$k_studies[1]),
+            paste0("Strict clinically significant POPF studies: ", popf$k_studies[1]),
             paste0("Major morbidity studies: ", morbidity$k_studies[1]),
             paste0("Median audit rows with Wan-derived estimates: ", sum(converted, na.rm = TRUE), "/", nrow(median_audit)),
             paste0("Median audit rows retaining extracted analysis mean/SDs: ", sum(source_retained, na.rm = TRUE), "/", nrow(median_audit)),

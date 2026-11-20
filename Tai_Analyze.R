@@ -1,6 +1,34 @@
 # =============================================================================
+# EUS-CDS versus ERCP — PANCREATIC SURGERY META-ANALYSIS
+# =============================================================================
+#
+# INTENT
+#   Reproducibly analyse comparative outcomes using the extracted, study-level
+#   source records. Keep clinical definitions, cohorts and protocol lanes
+#   visible so the pooled estimates remain auditable.
+#
+# EXECUTION MAP
+#   1. Configuration, dependencies and project paths
+#   2. Read/validate maindata.csv; parse source values and preserve provenance
+#   3. Harmonise endpoint names and definitions (without inventing equivalence)
+#   4. Derive study effects and assign independent-analysis lanes
+#   5. Fit random-effects models and record every pooling decision
+#   6. Generate outcome-specific and domain-level forest plots
+#   7. Build descriptive, protocol, sensitivity and audit tables
+#   8. Preserve and standardise prior Claude/Gemini analyses
+#   9. Export CSVs, workbook, figures and runtime provenance
+#
+# INFERENCE RULES
+#   - A study contributes once to a given endpoint/cohort definition.
+#   - Exact definitions and population/design strata are pooled together.
+#   - Broader exploratory pools are labelled separately from protocol-primary
+#     estimates; they never replace the strict endpoint definition.
+#   - Legacy pooled estimates are comparisons only, never source observations.
+#   - Missing, unreported and zero values are never interchangeable.
+#
+# =============================================================================
 
-# ---- Setup and Imports ------------------------------------------------------
+# ---- 01 | Dependencies and runtime setup -----------------------------------
 options(stringsAsFactors = FALSE, scipen = 999, width = 120)
 # Runtime validation is executed by .github/workflows/run-analysis.yml on pushes to main.
 set.seed(20261120)
@@ -22,7 +50,7 @@ if (!all(vapply(packages, requireNamespace, logical(1), quietly = TRUE))) {
 }
 suppressPackageStartupMessages(invisible(lapply(packages, library, character.only = TRUE)))
 
-# ---- Run Variables ----------------------------------------------------------
+# ---- 02 | Analysis configuration ------------------------------------------
 in_file = "maindata.csv"
 analyze_version = "V1.3.0"
 out_dir = paste0("analyze_NK ", analyze_version)
@@ -30,12 +58,12 @@ min_arm_n = 5L
 arm_experimental = "EUS-CDS"
 arm_control = "ERCP"
 
-# ---- Configuration ----------------------------------------------------------
+# ---- 03 | Plot and report configuration ----------------------------------
 col_eus = "#1F4E79"
 col_pool = "#B2182B"
 col_grey = "grey45"
 
-# ---- Setup WD and output ----------------------------------------------------
+# ---- 04 | Project paths and output helpers --------------------------------
 find_input = function(file) {
   candidates = file.path(getwd(), file)
   script_arg = grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)
@@ -53,7 +81,7 @@ output_path = file.path(project_dir, out_dir)
 output_dirs = c(
   "001_Input Analyze", "002_Study Level Output", "003_Forrest Plot",
   "004_Pooled Plot", "005_Publication Bias", "006_Summary",
-  "007_Additional", "008_Protocol Audit"
+  "007_Additional", "008_Protocol Audit", "009_Previous AI Analyses"
 )
 for (folder in output_dirs) dir.create(file.path(output_path, folder), recursive = TRUE, showWarnings = FALSE)
 
@@ -98,7 +126,7 @@ fmt_ci = function(est, lo, hi, digits = 2) {
 }
 section = function(x) cat("\n", strrep("=", 74), "\n", x, "\n", strrep("=", 74), "\n", sep = "")
 
-# ---- Data Setup -------------------------------------------------------------
+# ---- 05 | Input contract and source-data ingestion ------------------------
 section("STEP 1  Read and validate the extraction file")
 
 expected_columns = c(
@@ -224,17 +252,39 @@ dat$Outcome_source = dat$Outcome
 dat$Outcome_clean = clean_text(dat$Outcome_source)
 dat$Outcome = dat$Outcome_clean
 
-# ---- Outcome Definitions ----------------------------------------------------
+# ---- 06 | Clinical endpoint ontology and harmonisation --------------------
 outcome_key = tolower(dat$Outcome)
 dat$Outcome[outcome_key %in% c(
-  "postoperative pancreatic fistula, grade b/c", "cr-popf grade b/c"
-)] = "CR-POPF (ISGPS grade B/C)"
+  "postoperative pancreatic fistula, grade b/c", "cr-popf grade b/c",
+  "clinically significant postoperative pancreatic fistula",
+  "clinically relevant postoperative pancreatic fistula, grade b/c"
+)] = "Clinically significant POPF (ISGPS/ISGPF grade B/C)"
 dat$Outcome[outcome_key %in% c(
   "clavien-dindo >= iiia", "major postoperative complication"
 )] = "Major morbidity (Clavien-Dindo >= IIIa)"
 dat$Outcome[outcome_key %in% c(
   "perioperative mortality", "postoperative death"
 )] = "Postoperative mortality"
+
+dat$Outcome[outcome_key %in% c(
+  "any postoperative complication", "overall postoperative complications",
+  "overall surgical complications"
+)] = "Any postoperative complication"
+dat$Outcome[outcome_key %in% c(
+  "hepaticojejunostomy biliary leak, grade b/c", "bile leak grade b/c"
+)] = "Bile leak, clinically significant (ISGLS grade B/C)"
+dat$Outcome[outcome_key %in% c(
+  "delayed gastric emptying grade b/c"
+)] = "Clinically significant delayed gastric emptying (ISGPS grade B/C)"
+dat$Outcome[outcome_key %in% c(
+  "post-pancreatectomy haemorrhage grade b/c",
+  "post-pancreatectomy hemorrhage grade b/c"
+)] = "Clinically significant post-pancreatectomy haemorrhage (ISGPS grade B/C)"
+dat$Outcome[outcome_key %in% c("reoperation", "revision surgery")] =
+  "Reoperation / revision surgery"
+dat$Outcome[outcome_key %in% c(
+  "reoperation", "revision surgery"
+)] = "Reoperation / revision surgery"
 
 rct_studies = c("Chen 2023 (ELEMENT)", "Bang 2018", "Anderloni 2026")
 observational_studies = c("Fritzsche 2025", "Janet 2023", "Belfil 2026")
@@ -277,8 +327,13 @@ class_std[grepl("isgls", class_std)] = "isgls"
 class_std[grepl("clavien", class_std)] = "clavien-dindo"
 
 dat$Definition_label = "Definition not stated"
-popf_rows = dat$Outcome == "CR-POPF (ISGPS grade B/C)"
-popf_grade_confirmed = grepl("grade b/c|\\(b,? ?c\\)", paste(dat$Outcome_source, grade_clean), ignore.case = TRUE)
+popf_rows = dat$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)"
+popf_grade_confirmed =
+  grepl("grade b/c|\\(b,? ?c\\)", paste(dat$Outcome_source, grade_clean), ignore.case = TRUE) |
+  (
+    grepl("clinically significant|clinically relevant", dat$Outcome_source, ignore.case = TRUE) &
+      class_std == "isgps"
+  )
 dat$Definition_label[popf_rows & popf_grade_confirmed] = "ISGPS grade B/C"
 dat$Definition_label[popf_rows & !popf_grade_confirmed] = "Grade definition not confirmed"
 
@@ -289,7 +344,7 @@ dat$Definition_label[major_rows & !major_grade_confirmed] = "Clavien-Dindo grade
 dat$Definition_label[mortality_rows] = paste0(dat$Mortality_window[mortality_rows], " mortality")
 
 other_definition = !dat$Outcome %in% c(
-  "CR-POPF (ISGPS grade B/C)", "Major morbidity (Clavien-Dindo >= IIIa)", "Postoperative mortality"
+  "Clinically significant POPF (ISGPS/ISGPF grade B/C)", "Major morbidity (Clavien-Dindo >= IIIa)", "Postoperative mortality"
 )
 for (i in which(other_definition)) {
   cl = class_std[i]
@@ -299,7 +354,17 @@ for (i in which(other_definition)) {
   else if (cl == "isgls") cl = "ISGLS"
   else if (cl == "clavien-dindo") cl = "Clavien-Dindo"
   else cl = class_clean[i]
-  if (gr == "" || is.na(gr) || grepl("not stated|not reported", gr)) {
+  explicit_grade_bc_label = grepl(
+    "grade[[:space:]]*b[[:space:]]*/[[:space:]]*c|grades[[:space:]]*b[[:space:]]*/[[:space:]]*c|\\([[:space:]]*b[[:space:]]*,[[:space:]]*c[[:space:]]*\\)",
+    paste(dat$Outcome_source[i], dat$Outcome[i], grade_clean[i]),
+    ignore.case = TRUE, perl = TRUE
+  )
+  # An explicit endpoint label of "grade B/C" defines a binary grade B/C
+  # event even when the paper's extraction table does not separately list
+  # the B and C counts. This permits like-for-like grade B/C pooling.
+  if (explicit_grade_bc_label && toupper(cl) %in% c("ISGPS", "ISGLS")) {
+    dat$Definition_label[i] = paste0(toupper(cl), " grade B/C")
+  } else if (gr == "" || is.na(gr) || grepl("not stated|not reported", gr)) {
     dat$Definition_label[i] = if (cl == "definition not stated") "Definition not stated" else paste0(cl, "; grade not stated")
   } else {
     dat$Definition_label[i] = paste0(cl, "; grades ", grade_clean[i])
@@ -307,21 +372,36 @@ for (i in which(other_definition)) {
 }
 
 dat$Protocol_primary_outcome = dat$Outcome %in% c(
-  "CR-POPF (ISGPS grade B/C)",
+  "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
   "Major morbidity (Clavien-Dindo >= IIIa)",
   "Postoperative mortality"
 )
 
-# ---- Eligibility and data quality -------------------------------------------
+# ---- 07 | Eligibility flags and data-quality decisions --------------------
 dat$Role = toupper(trimws(dat$Role))
 dat$Data_type = tolower(trimws(dat$Data_type))
 dat$Analysis_measure = ifelse(dat$Data_type == "binary", "RR",
   ifelse(dat$Data_type == "continuous" & toupper(dat$Effect_measure) == "SMD", "SMD",
     ifelse(dat$Data_type == "continuous", "MD",
       ifelse(dat$Data_type == "time-to-event", "HR", NA_character_))))
+dat$Complication_window = "not applicable"
+any_postop_complication_rows = dat$Outcome == "Any postoperative complication"
+complication_text = paste(dat$Classification, dat$Comments, dat$Verbatim_snippet)
+dat$Complication_window[any_postop_complication_rows &
+  grepl("90[ -]?day|to day 90|within 90 days", complication_text, ignore.case = TRUE)] = "90-day"
+dat$Complication_window[any_postop_complication_rows &
+  dat$Complication_window == "not applicable" &
+  grepl("30[ -]?day|within 30 days", complication_text, ignore.case = TRUE)] = "30-day"
+dat$Complication_window[any_postop_complication_rows &
+  dat$Complication_window == "not applicable" &
+  grepl("in[ -]?hospital|to hospital discharge", complication_text, ignore.case = TRUE)] = "In-hospital / unspecified"
+dat$Complication_window[any_postop_complication_rows &
+  dat$Complication_window == "not applicable"] = "Unclear / not stated"
+
 dat$Definition_signature = paste(
   dat$Data_type, dat$Definition_label, dat$Protocol_category,
   ifelse(dat$Outcome == "Postoperative mortality", dat$Mortality_window, "not applicable"),
+  ifelse(dat$Outcome == "Any postoperative complication", dat$Complication_window, "not applicable"),
   sep = " || "
 )
 dat$Derived_flag = !tolower(trimws(dat$Derived)) %in% c("", "no", "none")
@@ -419,7 +499,72 @@ dat$Outcome_direction = ifelse(
                 ifelse(dat$Data_type == "time-to-event", "lower hazard is better", "lower risk is better")))
 )
 
-# ---- Input audit outputs -----------------------------------------------------
+# Explicit endpoint aliases and strict compatibility keys. Similar-sounding
+# outcomes are NOT merged unless the event definition, grade threshold, unit,
+# population, follow-up and protocol lane can be defended from the source.
+source_key = tolower(clean_text(dat$Outcome_source))
+dat$Outcome_harmonization_rule = dplyr::case_when(
+  dat$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)" &
+    grepl("postoperative pancreatic fistula|cr-popf", source_key) ~
+      "Explicit CR-POPF alias; retain only confirmed ISGPS/ISGPF grade B/C",
+  dat$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)" &
+    grepl("major postoperative complication|clavien-dindo", source_key) ~
+      "Equivalent label mapped to Clavien-Dindo grade III or higher; require grade confirmation",
+  dat$Outcome == "Postoperative mortality" &
+    grepl("perioperative mortality|postoperative death", source_key) ~
+      "Mortality alias mapped; 30-day and 90-day windows remain separate",
+  TRUE ~ "Source outcome retained; no broader clinical synonym inferred"
+)
+dat$Outcome_definition_scope = dplyr::case_when(
+  dat$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)" &
+    dat$Definition_label == "ISGPS grade B/C" ~ "Confirmed ISGPS/ISGPF grade B/C",
+  dat$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)" ~ "Grade not confirmed — exclude from grade B/C pool",
+  dat$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)" &
+    dat$Definition_label == "Clavien-Dindo grade III or higher" ~ "Clavien-Dindo grade III or higher",
+  dat$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)" ~ "Threshold not confirmed",
+  dat$Outcome == "Postoperative mortality" ~ dat$Mortality_window,
+  grepl("grade not stated|not confirmed", dat$Definition_label, ignore.case = TRUE) ~ dat$Definition_label,
+  TRUE ~ dat$Definition_label
+)
+dat$Pool_compatibility_key = paste(
+  dat$Outcome, dat$Definition_signature, dat$Study_design, sep = " || "
+)
+
+outcome_harmonization_audit = dat %>%
+  dplyr::group_by(
+    Outcome_source, Outcome, Outcome_harmonization_rule, Outcome_definition_scope,
+    Definition_label, Protocol_category, Study_design, Data_type, Analysis_measure,
+    Pool_compatibility_key
+  ) %>%
+  dplyr::summarise(
+    Extraction_records = dplyr::n(),
+    Studies = dplyr::n_distinct(Study),
+    POOL_studies = dplyr::n_distinct(Study[Role == "POOL" & Protocol_meta_eligible]),
+    SENS_studies = dplyr::n_distinct(Study[Role == "SENS" & Protocol_meta_eligible]),
+    INDIRECT_studies = dplyr::n_distinct(Study[Role == "INDIRECT" & Numeric_meta_eligible]),
+    DESCRIPTIVE_records = sum(Role %in% c("DESC", "SINGLE")),
+    Derived_records = sum(Derived_flag),
+    Caution_records = sum(Comparability_caution),
+    Pooling_rule = dplyr::case_when(
+      dplyr::first(Outcome) == "Clinically significant POPF (ISGPS/ISGPF grade B/C)" &
+        dplyr::first(Outcome_definition_scope) != "Confirmed ISGPS/ISGPF grade B/C" ~
+          "Do not pool with confirmed grade B/C; retain as grade-unspecified fistula",
+      dplyr::first(Outcome) == "Major morbidity (Clavien-Dindo >= IIIa)" &
+        dplyr::first(Outcome_definition_scope) != "Clavien-Dindo grade III or higher" ~
+          "Do not pool unless Clavien-Dindo III or higher is confirmed",
+      dplyr::first(Outcome) == "Postoperative mortality" ~
+          "Pool only within the same explicitly reported 30-day or 90-day window",
+      dplyr::first(Data_type) == "continuous" ~
+          "Pool only with same endpoint, compatible units, usable mean/SD and same population/design lane",
+      TRUE ~
+          "Pool only within the same canonical outcome, exact definition, study design and protocol category"
+    ),
+    .groups = "drop"
+  ) %>%
+  dplyr::arrange(Outcome, Protocol_category, Study_design, Outcome_definition_scope)
+save_tab(outcome_harmonization_audit, "07_outcome_harmonization_crosswalk", "002_Study Level Output")
+
+# ---- 08 | Input and provenance audit tables --------------------------------
 column_dictionary = data.frame(
   Column = expected_columns,
   Storage_type = vapply(expected_columns, function(nm) class(dat[[nm]])[1], character(1)),
@@ -478,6 +623,93 @@ study_overview = dat %>%
     .groups = "drop"
   ) %>% dplyr::arrange(Study_year, Study)
 save_tab(study_overview, "05_study_overview", "002_Study Level Output")
+
+
+# Dataset-level descriptive characteristics. Arm N values are outcome-level
+# values observed in the extraction; they are not summed because records can
+# represent overlapping matched, unmatched, ITT, as-treated, or subgroup cohorts.
+collapse_nonblank = function(x) {
+  z = sort(unique(trimws(as.character(x))))
+  z = z[!is.na(z) & nzchar(z)]
+  if (length(z)) paste(z, collapse = "; ") else "Not reported"
+}
+collapse_numeric_values = function(x) {
+  z = sort(unique(x[is.finite(x)]))
+  if (length(z)) paste(format(z, trim = TRUE, scientific = FALSE), collapse = "; ") else "Not reported"
+}
+dataset_characteristics = dat %>%
+  dplyr::filter(nzchar(Study), nzchar(Dataset)) %>%
+  dplyr::group_by(Study, Study_year, Study_design, Dataset, Dataset_class) %>%
+  dplyr::summarise(
+    Extraction_records = dplyr::n(),
+    Distinct_outcomes = dplyr::n_distinct(Outcome[nzchar(Outcome)]),
+    Outcomes_reported = collapse_nonblank(Outcome),
+    Protocol_categories = collapse_nonblank(Protocol_category),
+    Analysis_roles = collapse_nonblank(Role),
+    POOL_records = sum(Role == "POOL"),
+    SENS_records = sum(Role == "SENS"),
+    SINGLE_records = sum(Role == "SINGLE"),
+    DESC_records = sum(Role == "DESC"),
+    INDIRECT_records = sum(Role == "INDIRECT"),
+    NODATA_records = sum(Role == "NODATA"),
+    EUS_CDS_N_values = collapse_numeric_values(Exp_n_num),
+    EUS_CDS_N_min = if (any(is.finite(Exp_n_num))) min(Exp_n_num[is.finite(Exp_n_num)]) else NA_real_,
+    EUS_CDS_N_max = if (any(is.finite(Exp_n_num))) max(Exp_n_num[is.finite(Exp_n_num)]) else NA_real_,
+    ERCP_N_values = collapse_numeric_values(Ctrl_n_num),
+    ERCP_N_min = if (any(is.finite(Ctrl_n_num))) min(Ctrl_n_num[is.finite(Ctrl_n_num)]) else NA_real_,
+    ERCP_N_max = if (any(is.finite(Ctrl_n_num))) max(Ctrl_n_num[is.finite(Ctrl_n_num)]) else NA_real_,
+    Mortality_windows_recorded = collapse_nonblank(Mortality_window[Mortality_window != "not applicable"]),
+    Sample_size_interpretation = paste(
+      "Arm N values are distinct denominators reported across outcome records;",
+      "they are not a unique participant total and must not be added across datasets."
+    ),
+    .groups = "drop"
+  ) %>%
+  dplyr::arrange(Study_year, Study, Dataset)
+save_tab(dataset_characteristics, "06_dataset_descriptive_characteristics", "002_Study Level Output")
+
+characteristic_availability = data.frame(
+  Characteristic = c(
+    "Study design", "Publication year", "Dataset/cohort definition",
+    "EUS-CDS and ERCP arm denominators", "Country / geographic region",
+    "Recruitment period", "Mean/median age", "Sex distribution",
+    "BMI / ASA / comorbidity profile", "Neoadjuvant treatment",
+    "EUS-CDS device subtype", "Overall follow-up duration",
+    "Mortality follow-up window"
+  ),
+  Availability = c(
+    "Mapped to named study identities in the analysis script",
+    "Parsed from the year in the study label",
+    "Available as extracted Dataset labels",
+    "Available for selected outcome records; denominators can vary by outcome",
+    "Not captured in maindata.csv; not inferred",
+    "Not captured in maindata.csv",
+    "Not captured in maindata.csv",
+    "Not captured in maindata.csv",
+    "Not captured in maindata.csv",
+    "Not captured in maindata.csv",
+    "Not captured in maindata.csv",
+    "Not captured as a study-level variable in maindata.csv",
+    "Partially recorded in mortality outcome classification/comments"
+  ),
+  Interpretation = c(
+    "Study-design category is assigned from the study identity, not a dedicated source column.",
+    "Year is a label-derived value and should be checked against the final citation.",
+    "Separate rows retain matched, unmatched, ITT, as-treated, subgroup, and other cohort labels.",
+    "Values are shown as distinct outcome-level Ns; overlapping populations are not summed.",
+    "A geographic field would be needed for a reliable country/region summary.",
+    "No recruitment dates are available for descriptive aggregation.",
+    "No age summary is available for descriptive aggregation.",
+    "No sex summary is available for descriptive aggregation.",
+    "No baseline clinical covariate summary is available for descriptive aggregation.",
+    "No study-level neoadjuvant-treatment distribution is available.",
+    "Device subtype is not extracted as a structured variable.",
+    "Outcome-specific time windows do not establish overall follow-up duration.",
+    "The mortality window is not equivalent to overall follow-up duration."
+  ),
+  stringsAsFactors = FALSE
+)
+save_tab(characteristic_availability, "12_characteristic_data_availability", "008_Protocol Audit")
 
 outcome_inventory = dat %>%
   dplyr::group_by(Outcome, Definition_label, Protocol_category, Data_type) %>%
@@ -538,7 +770,7 @@ if (nrow(source_rr)) {
   )], "10_source_rr_crosscheck", "008_Protocol Audit")
 }
 
-# ---- Effect Sizes ------------------------------------------------------------
+# ---- 09 | Study-level effect-size calculation -----------------------------
 section("STEP 2  Calculate study-level effects")
 
 effect_rows = dat[
@@ -608,7 +840,7 @@ effect_rows$CI95_high_calc[hr_effect] = effect_rows$HR_upper[hr_effect]
 effect_rows$Estimate[hr_effect] = effect_rows$Exp_value_num[hr_effect]
 save_tab(effect_rows, "01_individual_effect_sizes", "002_Study Level Output")
 
-# ---- Analysis Groups ---------------------------------------------------------
+# ---- 10 | Random-effects model engine and analysis groups ------------------
 analysis_key = function(x) paste(
   x$Outcome, x$Definition_signature, x$Study_design,
   sep = " || "
@@ -668,6 +900,7 @@ study_results = list()
 crosscheck_results = list()
 exclusion_log = list()
 plot_index = list()
+domain_plot_count = 0L
 model_objects = list()
 
 log_exclusion = function(lane, x, stage, reason) {
@@ -803,7 +1036,7 @@ run_lane = function(lane, lane_data) {
   invisible(NULL)
 }
 
-# ---- Run protocol and sensitivity lanes -------------------------------------
+# ---- 11 | Protocol, sensitivity and broadened endpoint lanes ---------------
 protocol_candidates = effect_rows[
   effect_rows$Protocol_meta_eligible &
     effect_rows$Role %in% c("POOL", "SENS"),
@@ -821,6 +1054,40 @@ pool_data = protocol_rows[protocol_rows$Role == "POOL", , drop = FALSE]
 sens_data = protocol_rows[protocol_rows$Role == "SENS", , drop = FALSE]
 exploratory_pool_data = exploratory_rows[exploratory_rows$Role == "POOL", , drop = FALSE]
 exploratory_sens_data = exploratory_rows[exploratory_rows$Role == "SENS", , drop = FALSE]
+
+# Broad POPF sensitivity: any reported postoperative pancreatic fistula event
+# from a comparative resected-PD cohort. Two studies explicitly define grade
+# B/C; Janet 2023 cites ISGPS but does not state the grade in the extraction.
+# The mixed definition is disclosed in the label and must not be described as
+# the strict clinically significant (grade B/C) endpoint.
+broad_popf_data = effect_rows[
+  grepl("pancreatic fistula|cr[- ]?popf|popf", tolower(paste(effect_rows$Outcome_source,
+      effect_rows$Outcome)), perl = TRUE) &
+    effect_rows$Role == "POOL" &
+    effect_rows$Protocol_category == "Main" &
+    effect_rows$Analysis_measure == "RR" &
+    effect_rows$Study_design == "Comparative observational cohort",
+  , drop = FALSE
+]
+if (nrow(broad_popf_data)) {
+  broad_popf_data$Outcome = "Reported POPF (mixed grading certainty)"
+  broad_popf_data$Definition_label =
+    "Mixed grading: grade B/C confirmed in two cohorts; grade unspecified in one"
+  broad_popf_data$Protocol_category = "Broad POPF sensitivity"
+  broad_popf_data$Definition_signature = paste(
+    "binary", "Mixed grading certainty; B/C confirmed or grade unspecified",
+    "Broad POPF sensitivity", "not applicable", sep = " || "
+  )
+  broad_popf_data$Pool_compatibility_key = paste(
+    broad_popf_data$Outcome, broad_popf_data$Definition_signature,
+    broad_popf_data$Study_design, sep = " || "
+  )
+}
+if (nrow(broad_popf_data) &&
+    dplyr::n_distinct(broad_popf_data$Study) != nrow(broad_popf_data)) {
+  stop("Broad POPF sensitivity contains more than one record per study.", call. = FALSE)
+}
+
 no_derived_data = pool_data[!pool_data$Derived_flag, , drop = FALSE]
 strict_data = pool_data[
   !pool_data$Derived_flag & !pool_data$Comparability_caution,
@@ -833,6 +1100,7 @@ model_plan_parts = list(
   make_model_plan(sens_data, "SENS"),
   make_model_plan(exploratory_pool_data, "EXPLORATORY_POOL"),
   make_model_plan(exploratory_sens_data, "EXPLORATORY_SENS"),
+  make_model_plan(broad_popf_data, "BROAD_POPF"),
   make_model_plan(no_derived_data, "POOL_NO_DERIVED"),
   make_model_plan(strict_data, "POOL_STRICT"),
   make_model_plan(no_median_data, "POOL_NO_MEDIAN_CONVERSION")
@@ -845,15 +1113,89 @@ if (nrow(model_plan)) {
   save_tab(model_plan, "01_analysis_model_plan", "008_Protocol Audit")
 }
 
+# One-row-per-extraction-record pooling trace. This shows why each item is,
+# or is not, allowed into a primary, sensitivity, exploratory, indirect,
+# descriptive, or unpooled lane.
+# Compute this cross-reference outside dplyr's data mask: source-record IDs
+# are a separate data-provenance key, not an expression to resolve in select().
+broad_popf_record_match = dat$ES_number %in% broad_popf_data$ES_number
+pooling_audit_data = dat
+pooling_audit_data$Broad_POPF_sensitivity_candidate = broad_popf_record_match
+pooling_audit_data$Broad_POPF_sensitivity_definition = ifelse(
+  broad_popf_record_match,
+  paste("Reported POPF; source definition:", dat$Definition_label),
+  ""
+)
+pooling_record_audit = pooling_audit_data %>%
+  dplyr::mutate(
+    Pooling_lane = dplyr::case_when(
+      !Numeric_meta_eligible ~ "Not meta-analysis eligible",
+      !Protocol_meta_eligible ~ "Protocol-ineligible",
+      Role == "POOL" & Protocol_category == "Exploratory (not in amended list)" ~ "EXPLORATORY_POOL",
+      Role == "POOL" ~ "POOL",
+      Role == "SENS" & Protocol_category == "Exploratory (not in amended list)" ~ "EXPLORATORY_SENS",
+      Role == "SENS" ~ "SENS",
+      Role == "INDIRECT" ~ "INDIRECT — not the primary resected PD population",
+      Role %in% c("SINGLE", "DESC") ~ "Unpooled single-study/descriptive",
+      TRUE ~ paste0("Retained outside pooled models (role ", Role, ")")
+    ),
+    Pooling_reason = dplyr::case_when(
+      !Numeric_meta_eligible & nzchar(Meta_exclusion_reason) ~ Meta_exclusion_reason,
+      !Numeric_meta_eligible ~ "No valid numeric event, continuous-summary, or HR input.",
+      !Protocol_meta_eligible ~ Meta_exclusion_reason,
+      Role == "POOL" ~ paste(
+        "Primary protocol candidate. Pooled only with at least one other independent study",
+        "having the same outcome, definition, protocol category, and study design."
+      ),
+      Role == "SENS" ~ "Sensitivity cohort retained in a separate model lane; never added to the primary POOL denominator.",
+      Role == "INDIRECT" ~ "Indirect/full randomized-cohort evidence is kept separate from the resected pancreatoduodenectomy population.",
+      Role == "SINGLE" ~ "Single-study estimate retained; not treated as a multi-study pooled estimate.",
+      Role == "DESC" ~ "Descriptive evidence retained without adding it to a pooled estimate.",
+      TRUE ~ "Not assigned to a pooled analysis lane."
+    )
+  ) %>%
+  dplyr::select(
+    ES_number, Study, Study_year, Study_design, Outcome_source, Outcome,
+    Definition_label, Definition_signature, Protocol_category, Domain,
+    Data_type, Analysis_measure, Dataset, Dataset_class, Statistic, Role,
+    Numeric_meta_eligible, Protocol_meta_eligible, Meta_exclusion_reason,
+    Outcome_harmonization_rule, Outcome_definition_scope, Pool_compatibility_key,
+    Broad_POPF_sensitivity_candidate, Broad_POPF_sensitivity_definition,
+    Pooling_lane, Pooling_reason, Exp_value, Exp_n, Ctrl_value, Ctrl_n,
+    Derived, Comparability_caution, Source_URL, Source_location
+  )
+save_tab(pooling_record_audit, "02_source_record_pooling_audit", "008_Protocol Audit")
+
+# Confirm primary co-primary endpoints use the exact pre-specified definitions.
+popf_pool_inputs = pool_data[pool_data$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)", , drop = FALSE]
+if (nrow(popf_pool_inputs) &&
+    any(popf_pool_inputs$Definition_label != "ISGPS grade B/C")) {
+  stop("Grade-unspecified pancreatic fistula has entered the CR-POPF B/C primary pool.", call. = FALSE)
+}
+major_pool_inputs = pool_data[pool_data$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)", , drop = FALSE]
+if (nrow(major_pool_inputs) &&
+    any(major_pool_inputs$Definition_label != "Clavien-Dindo grade III or higher")) {
+  stop("An unconfirmed Clavien-Dindo definition has entered the major morbidity primary pool.", call. = FALSE)
+}
+if (nrow(broad_popf_data) && dplyr::n_distinct(broad_popf_data$Study) < 2L) {
+  stop("Broad POPF sensitivity requires at least two independent studies.", call. = FALSE)
+}
+mortality_pool_inputs = pool_data[pool_data$Outcome == "Postoperative mortality", , drop = FALSE]
+if (nrow(mortality_pool_inputs) &&
+    any(!mortality_pool_inputs$Mortality_window %in% c("30-day", "90-day"))) {
+  stop("A mortality window outside 30/90 days has entered the primary mortality pool.", call. = FALSE)
+}
+
 run_lane("POOL", pool_data)
 run_lane("SENS", sens_data)
 run_lane("EXPLORATORY_POOL", exploratory_pool_data)
 run_lane("EXPLORATORY_SENS", exploratory_sens_data)
+run_lane("BROAD_POPF", broad_popf_data)
 run_lane("POOL_NO_DERIVED", no_derived_data)
 run_lane("POOL_STRICT", strict_data)
 run_lane("POOL_NO_MEDIAN_CONVERSION", no_median_data)
 
-# ---- Study-level and outcome figures ----------------------------------------
+# ---- 12 | Forest-plot generation ------------------------------------------
 section("STEP 4  Create outcome-specific figures")
 
 write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
@@ -904,6 +1246,27 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
     plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
     plot_data$Panel_label = factor(plot_data$Panel_label, levels = unique(plot_data$Panel_label))
     plot_data$Study_label = factor(plot_data$Study_label, levels = rev(unique(plot_data$Study_label)))
+    plot_data$Y_position = as.numeric(plot_data$Study_label)
+    study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
+    pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
+    pooled_diamonds = if (nrow(pooled_plot_data)) {
+      do.call(rbind, lapply(seq_len(nrow(pooled_plot_data)), function(j) {
+        z = pooled_plot_data[j, , drop = FALSE]
+        data.frame(
+          Panel_label = z$Panel_label,
+          Diamond_group = paste0("pooled_", j),
+          Diamond_x = c(z$CI_low, z$Estimate, z$CI_high, z$Estimate),
+          Diamond_y = c(z$Y_position, z$Y_position + 0.30,
+                        z$Y_position, z$Y_position - 0.30),
+          stringsAsFactors = FALSE
+        )
+      }))
+    } else {
+      data.frame(
+        Panel_label = factor(character(), levels = levels(plot_data$Panel_label)),
+        Diamond_group = character(), Diamond_x = numeric(), Diamond_y = numeric()
+      )
+    }
     null_value = if (measure %in% c("RR", "HR")) 1 else 0
     direction_text = if (measure == "RR") {
       if (outcome %in% c("R0 resection", "Technical success", "Clinical success")) {
@@ -919,13 +1282,27 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
       "Negative values indicate a lower mean with EUS-CDS."
     }
 
-    p = ggplot2::ggplot(plot_data, ggplot2::aes(x = Estimate, y = Study_label, colour = Series, shape = Series)) +
+    p = ggplot2::ggplot(
+      plot_data,
+      ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series)
+    ) +
       ggplot2::geom_vline(xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4) +
       ggplot2::geom_errorbar(
+        data = study_plot_data,
         ggplot2::aes(xmin = CI_low, xmax = CI_high),
         width = 0.18, orientation = "y", linewidth = 0.55
       ) +
-      ggplot2::geom_point(size = 2.5) +
+      ggplot2::geom_point(data = study_plot_data, size = 2.5, shape = 15) +
+      ggplot2::geom_polygon(
+        data = pooled_diamonds,
+        ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
+        inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.3
+      ) +
+      ggplot2::scale_y_continuous(
+        breaks = seq_along(levels(plot_data$Study_label)),
+        labels = levels(plot_data$Study_label),
+        expand = ggplot2::expansion(add = 0.45)
+      ) +
       ggplot2::scale_colour_manual(values = c("Study" = col_eus, "Pooled" = col_pool), drop = FALSE) +
       ggplot2::scale_shape_manual(values = c("Study" = 15, "Pooled" = 18), drop = FALSE) +
       ggplot2::facet_wrap(~Panel_label, scales = "free_y", ncol = 1) +
@@ -937,7 +1314,11 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
             if (measure == "SMD") "Hedges' g, EUS-CDS versus ERCP" else
               "Mean difference, EUS-CDS minus ERCP",
         y = NULL,
-        caption = paste(direction_text, "Only compatible endpoint definitions and study-design strata are pooled.")
+        caption = paste(
+          direction_text,
+          "Squares show individual studies; filled diamonds span pooled estimate and its 95% CI.",
+          "Only compatible endpoint definitions and study-design strata are pooled."
+        )
       ) +
       theme_pub(9) +
       ggplot2::theme(
@@ -963,6 +1344,220 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
   invisible(NULL)
 }
 
+
+# Domain-level composite figures. Binary RRs and time-to-event HRs share a
+# ratio scale; MD/SMD figures use outcome-specific x scales to avoid comparing
+# different clinical units or constructs on one common axis.
+classify_composite_domain = function(outcome) {
+  z = tolower(as.character(outcome))
+  if (grepl(
+    "preoperative|pre-operative|before surgery|before operation|drainage|cholangitis|stent dysfunction|biliary obstruction|days from drainage|technical success|clinical success",
+    z, perl = TRUE
+  )) return("Preoperative")
+  if (grepl("operative time|operation time|blood loss|transfusion|intraoperative", z, perl = TRUE)) {
+    return("Intraoperative")
+  }
+  if (grepl(
+    "postoperative|post-operative|pancreatic fistula|cr-popf|popf|reported popf|major morbidity|mortality|bile leak|biliary leak|biliary fistula|chyle leak|chylous ascites|delayed gastric emptying|haemorrhage|hemorrhage|infection|collection|reoperation|revision surgery|r0 resection|surgical site|complication|pneumonia|readmission|icu admission|length of hospital stay|post-pancreatectomy",
+    z, perl = TRUE
+  )) return("Postoperative")
+  "Other / unclassified"
+}
+
+write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
+  if (!nrow(lane_rows)) return(invisible(NULL))
+  lane_rows$Composite_domain = vapply(
+    lane_rows$Outcome, classify_composite_domain, character(1)
+  )
+  domain_levels = c("Postoperative", "Preoperative", "Intraoperative", "Other / unclassified")
+  for (domain in domain_levels) {
+    domain_rows = lane_rows[lane_rows$Composite_domain == domain, , drop = FALSE]
+    if (!nrow(domain_rows)) next
+    measures = sort(unique(domain_rows$Analysis_measure[!is.na(domain_rows$Analysis_measure)]))
+    for (measure in measures) {
+      x = domain_rows[domain_rows$Analysis_measure == measure, , drop = FALSE]
+      if (!nrow(x)) next
+
+      study_plot = data.frame(
+        Outcome_section = x$Outcome,
+        Study_label = paste0(
+          x$Study, " — ", x$Dataset, " [", x$Definition_label,
+          "; ", x$Study_design, "; ", x$Protocol_category, "]"
+        ),
+        Estimate = x$Estimate,
+        CI_low = x$CI95_low_calc,
+        CI_high = x$CI95_high_calc,
+        Series = "Study",
+        stringsAsFactors = FALSE
+      )
+
+      pooled_parts = list()
+      if (nrow(lane_summary)) {
+        strata = unique(x[, c(
+          "Outcome", "Definition_signature", "Definition_label",
+          "Study_design", "Protocol_category"
+        ), drop = FALSE])
+        for (j in seq_len(nrow(strata))) {
+          g = strata[j, , drop = FALSE]
+          pooled = lane_summary[
+            lane_summary$Outcome == g$Outcome &
+              lane_summary$Effect_measure == measure &
+              lane_summary$Definition_signature == g$Definition_signature &
+              lane_summary$Study_design == g$Study_design &
+              lane_summary$Protocol_category == g$Protocol_category,
+            , drop = FALSE
+          ]
+          if (!nrow(pooled)) next
+          pooled_parts[[length(pooled_parts) + 1L]] = data.frame(
+            Outcome_section = g$Outcome,
+            Study_label = paste(
+              "Random-effects summary", g$Definition_label,
+              g$Study_design, g$Protocol_category, sep = " — "
+            ),
+            Estimate = pooled$Random_effect_estimate[1],
+            CI_low = pooled$CI95_low[1],
+            CI_high = pooled$CI95_high[1],
+            Series = "Pooled",
+            stringsAsFactors = FALSE
+          )
+        }
+      }
+      plot_data = study_plot
+      if (length(pooled_parts)) plot_data = rbind(plot_data, do.call(rbind, pooled_parts))
+      plot_data = plot_data[
+        is.finite(plot_data$Estimate) & is.finite(plot_data$CI_low) &
+          is.finite(plot_data$CI_high), , drop = FALSE
+      ]
+      if (!nrow(plot_data)) next
+
+      plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
+      plot_data$Outcome_section = factor(
+        plot_data$Outcome_section, levels = sort(unique(plot_data$Outcome_section))
+      )
+      plot_data$Study_label = factor(
+        plot_data$Study_label, levels = rev(unique(plot_data$Study_label))
+      )
+      plot_data$Y_position = as.numeric(plot_data$Study_label)
+      study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
+      pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
+      pooled_diamonds = if (nrow(pooled_plot_data)) {
+        do.call(rbind, lapply(seq_len(nrow(pooled_plot_data)), function(j) {
+          z = pooled_plot_data[j, , drop = FALSE]
+          data.frame(
+            Outcome_section = z$Outcome_section,
+            Diamond_group = paste0("pooled_", j),
+            Diamond_x = c(z$CI_low, z$Estimate, z$CI_high, z$Estimate),
+            Diamond_y = c(z$Y_position, z$Y_position + 0.30,
+                          z$Y_position, z$Y_position - 0.30),
+            stringsAsFactors = FALSE
+          )
+        }))
+      } else {
+        data.frame(
+          Outcome_section = factor(character(), levels = levels(plot_data$Outcome_section)),
+          Diamond_group = character(), Diamond_x = numeric(), Diamond_y = numeric()
+        )
+      }
+      null_value = if (measure %in% c("RR", "HR")) 1 else 0
+      x_label = if (measure == "RR") {
+        "Risk ratio (EUS-CDS versus ERCP; log scale)"
+      } else if (measure == "HR") {
+        "Hazard ratio (log scale)"
+      } else if (measure == "SMD") {
+        "Standardised mean difference (Hedges' g; outcome-specific scale)"
+      } else {
+        "Mean difference (EUS-CDS minus ERCP; outcome-specific units and scale)"
+      }
+      caption_text = if (measure == "RR") {
+        paste(
+          "Reference line = 1. For adverse events, RR < 1 favours EUS-CDS;",
+          "for success outcomes, RR > 1 favours EUS-CDS.",
+          "Filled diamonds span the pooled estimate and 95% CI; squares show individual studies."
+        )
+      } else if (measure == "HR") {
+        paste(
+          "Reference line = 1; HR < 1 favours EUS-CDS.",
+          "Filled diamonds span the pooled estimate and 95% CI; squares show individual studies."
+        )
+      } else {
+        paste(
+          "Reference line = 0. Each outcome is a separate section with its own x-axis scale;",
+          "continuous outcomes with different units are not placed on a common scale.",
+          "Filled diamonds span the pooled estimate and 95% CI; squares show individual studies."
+        )
+      }
+
+      scale_mode = if (measure %in% c("RR", "HR")) "free_y" else "free"
+      p = ggplot2::ggplot(
+        plot_data,
+        ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series)
+      ) +
+        ggplot2::geom_vline(
+          xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4
+        ) +
+        ggplot2::geom_errorbar(
+          data = study_plot_data,
+          ggplot2::aes(xmin = CI_low, xmax = CI_high),
+          width = 0.18, orientation = "y", linewidth = 0.5
+        ) +
+        ggplot2::geom_point(data = study_plot_data, size = 2.2, shape = 15) +
+        ggplot2::geom_polygon(
+          data = pooled_diamonds,
+          ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
+          inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.3
+        ) +
+        ggplot2::scale_y_continuous(
+          breaks = seq_along(levels(plot_data$Study_label)),
+          labels = levels(plot_data$Study_label),
+          expand = ggplot2::expansion(add = 0.45)
+        ) +
+        ggplot2::scale_colour_manual(
+          values = c("Study" = col_eus, "Pooled" = col_pool), drop = FALSE
+        ) +
+        ggplot2::scale_shape_manual(
+          values = c("Study" = 15, "Pooled" = 18), drop = FALSE
+        ) +
+        ggplot2::facet_wrap(
+          ~Outcome_section, scales = scale_mode, ncol = 1, strip.position = "top"
+        ) +
+        ggplot2::labs(
+          title = paste(domain, "outcomes —", measure),
+          subtitle = paste(
+            lane, "| one effect measure per figure | outcome-specific sections"
+          ),
+          x = x_label, y = NULL, colour = NULL, shape = NULL,
+          caption = caption_text
+        ) +
+        theme_pub(8.5) +
+        ggplot2::theme(
+          axis.text.y = ggplot2::element_text(size = 6.5),
+          strip.text = ggplot2::element_text(hjust = 0, face = "bold", size = 8.5),
+          panel.spacing = grid::unit(0.55, "lines"),
+          legend.position = "bottom"
+        )
+      if (measure %in% c("RR", "HR")) p = p + ggplot2::scale_x_log10()
+
+      n_outcomes = dplyr::n_distinct(plot_data$Outcome_section)
+      height = min(32, max(6, 2.4 + 0.34 * nrow(plot_data) + 0.75 * n_outcomes))
+      filename = paste(lane, measure, safe_name(domain), "combined", sep = "_")
+      save_plot(p, filename, "004_Pooled Plot", width = 12.5, height = height)
+      plot_index[[length(plot_index) + 1L]] <<- data.frame(
+        Analysis_set = lane,
+        Outcome = paste(domain, "combined outcomes"),
+        Effect_measure = measure,
+        Definition_panels = n_outcomes,
+        Study_effects = sum(plot_data$Series == "Study"),
+        Pooled_estimates = sum(plot_data$Series == "Pooled"),
+        Figure_PNG = file.path("004_Pooled Plot", paste0(filename, ".png")),
+        Figure_PDF = file.path("004_Pooled Plot", paste0(filename, ".pdf")),
+        stringsAsFactors = FALSE
+      )
+      domain_plot_count <<- domain_plot_count + 1L
+    }
+  }
+  invisible(NULL)
+}
+
 model_results_df = if (length(model_results)) do.call(rbind, model_results) else data.frame()
 study_results_df = if (length(study_results)) do.call(rbind, study_results) else data.frame()
 crosscheck_df = if (length(crosscheck_results)) do.call(rbind, crosscheck_results) else data.frame()
@@ -973,12 +1568,18 @@ exploratory_pool_plot_rows = exploratory_pool_data
 exploratory_sens_plot_rows = exploratory_sens_data
 unpooled_plot_rows = effect_rows[effect_rows$Role %in% c("SINGLE", "DESC", "INDIRECT"), , drop = FALSE]
 primary_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "POOL", , drop = FALSE] else data.frame()
+broad_popf_summary = if (nrow(model_results_df)) {
+  model_results_df[model_results_df$Analysis_set == "BROAD_POPF", , drop = FALSE]
+} else data.frame()
 sens_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "SENS", , drop = FALSE] else data.frame()
 exploratory_pool_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "EXPLORATORY_POOL", , drop = FALSE] else data.frame()
 exploratory_sens_summary = if (nrow(model_results_df)) model_results_df[model_results_df$Analysis_set == "EXPLORATORY_SENS", , drop = FALSE] else data.frame()
+broad_popf_summary = if (nrow(model_results_df)) {
+  model_results_df[model_results_df$Analysis_set == "BROAD_POPF", , drop = FALSE]
+} else data.frame()
 
 popf_primary = primary_summary[
-  primary_summary$Outcome == "CR-POPF (ISGPS grade B/C)" &
+  primary_summary$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)" &
     primary_summary$Protocol_category == "Main", , drop = FALSE
 ]
 morbidity_primary = primary_summary[
@@ -1023,8 +1624,15 @@ write_outcome_figures("SENS", sens_plot_rows, sens_summary, "007_Additional")
 write_outcome_figures("EXPLORATORY_POOL", exploratory_pool_plot_rows, exploratory_pool_summary, "007_Additional")
 write_outcome_figures("EXPLORATORY_SENS", exploratory_sens_plot_rows, exploratory_sens_summary, "007_Additional")
 write_outcome_figures("SINGLE_DESC_INDIRECT", unpooled_plot_rows, data.frame(), "002_Study Level Output")
+write_outcome_figures("BROAD_POPF", broad_popf_data, broad_popf_summary, "004_Pooled Plot")
+write_domain_composite_figures("BROAD_POPF", broad_popf_data, broad_popf_summary)
+write_domain_composite_figures("POOL", pool_plot_rows, primary_summary)
+write_domain_composite_figures("SENS", sens_plot_rows, sens_summary)
+write_domain_composite_figures("EXPLORATORY_POOL", exploratory_pool_plot_rows, exploratory_pool_summary)
+write_domain_composite_figures("EXPLORATORY_SENS", exploratory_sens_plot_rows, exploratory_sens_summary)
+write_domain_composite_figures("SINGLE_DESC_INDIRECT", unpooled_plot_rows, data.frame())
 
-# ---- Data coverage figure ----------------------------------------------------
+# ---- 13 | Data coverage visualisation -------------------------------------
 role_levels = c("POOL", "SENS", "SINGLE", "DESC", "INDIRECT", "NODATA")
 coverage = dat %>%
   dplyr::mutate(Role_rank = match(Role, role_levels)) %>%
@@ -1059,7 +1667,7 @@ p_coverage = ggplot2::ggplot(coverage, ggplot2::aes(x = Study, y = Outcome_panel
 save_plot(p_coverage, "Fig1_outcome_coverage", "003_Forrest Plot", 10,
           max(7, 0.30 * nlevels(coverage$Outcome_panel) + 2))
 
-# ---- Additional analyses ----------------------------------------------------
+# ---- 14 | Additional statistical analyses ---------------------------------
 section("STEP 5  Sensitivity and robustness")
 
 leave_one_out = list()
@@ -1092,6 +1700,16 @@ loo_df = if (length(leave_one_out)) {
 save_tab(loo_df, "01_leave_one_out", "007_Additional")
 
 if (nrow(model_results_df)) {
+  popf_scope_comparison = dplyr::bind_rows(
+    primary_summary[primary_summary$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)", , drop = FALSE],
+    broad_popf_summary
+  )
+  if (nrow(popf_scope_comparison)) {
+    save_tab(popf_scope_comparison, "16_popf_strict_vs_broad_sensitivity", "006_Summary")
+  }
+  harmonized_current_results = model_results_df %>%
+    dplyr::arrange(Analysis_set, Protocol_category, Outcome, Effect_measure, Study_design)
+  save_tab(harmonized_current_results, "15_harmonized_outcome_results_all_lanes", "006_Summary")
   save_tab(model_results_df, "02_model_results_all_lanes", "006_Summary")
   save_tab(primary_summary, "03_primary_POOL_results", "006_Summary")
   save_tab(sens_summary, "04_recorded_SENS_results", "007_Additional")
@@ -1191,7 +1809,7 @@ publication_bias = if (length(publication_bias_rows)) do.call(rbind, publication
 save_tab(publication_bias, "10_publication_bias_eligibility", "005_Publication Bias")
 
 
-# ---- Protocol completion templates and narrative evidence -------------------
+# ---- 15 | Protocol completion and narrative synthesis ---------------------
 section("STEP 6  Protocol audit, narrative evidence and reviewer templates")
 
 narrative_rows = which(dat$Role %in% c("POOL", "SENS", "SINGLE", "DESC", "INDIRECT"))
@@ -1474,7 +2092,7 @@ sensitivity_feasibility = data.frame(
 )
 save_tab(sensitivity_feasibility, "09_sensitivity_analysis_feasibility", "008_Protocol Audit")
 
-# ---- Export ------------------------------------------------------------------
+# ---- 16 | Reporting, historical-source integration and export --------------
 section("STEP 7  Export and run summary")
 
 if (length(exclusion_log)) {
@@ -1524,7 +2142,11 @@ protocol_notes = c(
   paste0("Minimum arm size: ", min_arm_n, " participants in each arm."),
   "Roles POOL and SENS are kept in separate analysis lanes. SINGLE/DESC and INDIRECT evidence is retained and plotted without pooled estimates. NODATA is never recoded as zero.",
   "Models are stratified by study design, exact outcome, endpoint definition, protocol category, data type and, for mortality, follow-up window.",
-  "CR-POPF is harmonised only when the source explicitly identifies grade B/C. The grade-unspecified pancreatic fistula record remains a separate outcome.",
+  "Strict clinically significant POPF is the ISGPS/ISGPF grade B/C endpoint. A separate BROAD_POPF sensitivity combines all reported pancreatic fistula events in the comparative resected-PD cohorts; one included cohort has no grade stated. The broad estimate is a mixed-definition sensitivity, not a substitute for the grade B/C primary endpoint.",
+  "Study-level descriptive profiles combine the current maindata extraction with source-specific Claude and Gemini study inventory/modifier tables. Source-prefixed fields are retained independently to show differences rather than silently reconciling them.",
+  "Claude/Gemini descriptive arm sizes and current outcome-level arm denominators are not added together; matched, unmatched, intention-to-treat and as-treated cohorts may overlap.",
+  "Explicit grade-B/C endpoint labels are accepted as grade-defined binary endpoints even if the source table does not separately tabulate B and C. Grade-unspecified pancreatic fistula is excluded from the strict grade B/C pool and included only in the separately labelled broad POPF sensitivity.",
+  "Claude and Gemini legacy pooled-result tables are converted to one standardized reporting schema for comparison only. Their aggregate pooled estimates are never re-entered as observations; current models are recomputed only from independent source-level extraction records.",
   "Major morbidity is harmonised only as Clavien-Dindo grade III or higher when the extracted grades support that definition. Other definitions remain separate.",
   "Mortality is eligible for protocol synthesis only when the extraction identifies a 30-day or 90-day window. In-hospital-only and unclear-window mortality remain descriptive and are not pooled with 30-/90-day mortality.",
   "Binary outcomes are pooled as risk ratios using inverse-variance random effects, REML tau-squared, Hartung-Knapp confidence intervals and the ad hoc SE safeguard. A 0.5 continuity correction is applied only to zero cells; double-zero and double-all-event tables are not used to estimate RR.",
@@ -1534,6 +2156,7 @@ protocol_notes = c(
   "Prediction intervals are reported only when at least three independent studies contribute. Funnel plots and Egger tests are performed only when at least 10 independent studies contribute.",
   "Each outcome has its own forest figure. Panels separate endpoint definitions, study-design strata and protocol categories; protocol POOL/SENS and exploratory figures are kept in separate lanes.",
   "Exploratory outcomes outside the amended protocol are analyzed in separate EXPLORATORY_POOL and EXPLORATORY_SENS lanes and never enter the protocol primary summary. The extraction lacks device subtype, initial EUS indication, neoadjuvant-treatment, and geographic fields; these subgroup analyses are not inferred.",
+  "Dataset-level descriptive characteristics are exported by study and dataset. Arm N values are outcome-level denominators and are not summed because cohort structures can overlap.",
   "The dataset contains overlapping cohort structures and derived/caveated values. Review dataset comparability, eligibility, mortality-window, and strict-sensitivity tables before interpreting pooled estimates.",
   "Risk-of-bias, study-eligibility, PRISMA, GRADE, and missing-data author-contact templates are exported for independent reviewer completion; no reviewer judgements or certainty ratings are inferred from the outcome CSV.",
   "The current extraction does not contain adjusted ORs/effect estimates or the clinical covariates needed for the planned device, neoadjuvant, indication, and region subgroup analyses."
@@ -1541,25 +2164,792 @@ protocol_notes = c(
 writeLines(protocol_notes, file.path(output_path, "008_Protocol Audit", "methods_and_interpretation_notes.txt"), useBytes = TRUE)
 writeLines(capture.output(sessionInfo()), file.path(output_path, "sessionInfo.txt"))
 
+# Preserve every existing Claude and Gemini analysis deliverable verbatim.
+# These remain separate historical analyses rather than being silently
+# mixed into the current protocol-locked V1.3.0 estimates.
+copy_legacy_analysis = function(source_dir, target_dir, source_script) {
+  source_path = file.path(project_dir, source_dir)
+  if (!dir.exists(source_path)) stop("Legacy analysis folder is missing: ", source_path)
+  files = list.files(source_path, recursive = TRUE, full.names = TRUE,
+                     all.files = TRUE, no.. = TRUE)
+  files = files[!is.na(file.info(files)$isdir) & !file.info(files)$isdir]
+  if (!length(files)) stop("Legacy analysis folder contains no files: ", source_path)
+  for (src in files) {
+    rel = substring(src, nchar(source_path) + 2L)
+    dst = file.path(target_dir, rel)
+    dir.create(dirname(dst), recursive = TRUE, showWarnings = FALSE)
+    copied = file.copy(src, dst, overwrite = TRUE, copy.mode = FALSE, copy.date = TRUE)
+    if (!isTRUE(copied)) stop("Could not archive legacy analysis file: ", src)
+  }
+  script_src = file.path(project_dir, source_script)
+  if (!file.exists(script_src)) stop("Legacy analysis script is missing: ", script_src)
+  dir.create(target_dir, recursive = TRUE, showWarnings = FALSE)
+  script_dst = file.path(target_dir, basename(source_script))
+  if (!file.copy(script_src, script_dst, overwrite = TRUE, copy.mode = FALSE, copy.date = TRUE)) {
+    stop("Could not archive legacy analysis script: ", script_src)
+  }
+  archived_files = c(file.path(target_dir, substring(files, nchar(source_path) + 2L)), script_dst)
+  data.frame(
+    Source_analysis = if (grepl("claude", source_dir, ignore.case = TRUE)) "Claude" else "Gemini",
+    Original_folder = source_dir,
+    Archived_folder = substring(target_dir, nchar(output_path) + 2L),
+    Source_script = source_script,
+    Files_archived_including_script = length(archived_files),
+    CSV_files = sum(grepl("\\.csv$", archived_files, ignore.case = TRUE)),
+    PDF_files = sum(grepl("\\.pdf$", archived_files, ignore.case = TRUE)),
+    PNG_files = sum(grepl("\\.png$", archived_files, ignore.case = TRUE)),
+    Workbook_files = sum(grepl("\\.xlsx$", archived_files, ignore.case = TRUE)),
+    stringsAsFactors = FALSE
+  )
+}
+legacy_archive_root = file.path(output_path, "009_Previous AI Analyses")
+legacy_inventory = rbind(
+  copy_legacy_analysis("claude analysis", file.path(legacy_archive_root, "Claude"), "Claude.R"),
+  copy_legacy_analysis("gemini analysis", file.path(legacy_archive_root, "Gemini"), "gemini.R")
+)
+save_tab(legacy_inventory, "01_legacy_analysis_inventory", "009_Previous AI Analyses")
+legacy_readme = c(
+  "PREVIOUS CLAUDE AND GEMINI ANALYSES — PRESERVED SOURCE PACKAGE",
+  "",
+  "This directory contains verbatim copies of the complete existing Claude and Gemini analysis folders, including CSV tables, Excel workbooks, figures (PNG/PDF), session information, manifests, and R source scripts.",
+  "",
+  "These historical analyses are retained in full for auditability and review. They are not re-run by the V1.3.0 workflow and their numerical estimates are not silently combined with the current protocol-locked analysis.",
+  "The analyses use different outcome harmonisation, cohort selection, pooling eligibility, indirect-evidence inclusion, and/or interval choices. Study-level descriptive data from Claude and Gemini are consolidated with source columns below; disagreements are retained rather than silently reconciled. Compare original methods and tables before using a legacy estimate.",
+  "The current V1.3.0 primary analysis remains in 006_Summary. Current domain figures are separately labelled by analysis lane and effect measure.",
+  "",
+  "Archive inventory: 01_legacy_analysis_inventory.csv and the matching workbook sheet.",
+  "Original Claude folder: Claude/",
+  "Original Gemini folder: Gemini/"
+)
+writeLines(legacy_readme, file.path(legacy_archive_root, "README.txt"), useBytes = TRUE)
+
+# ---- Historical study-characteristics sources ------------------------------
+# Read the original descriptive tables from both historical analysis packages.
+# Preserve source-specific values in separate columns; do not overwrite
+# discrepancies with a falsely reconciled single value.
+read_archive_csv = function(path) {
+  if (!file.exists(path)) stop("Expected archived descriptive source is missing: ", path)
+  x = utils::read.csv(
+    path, stringsAsFactors = FALSE, check.names = FALSE,
+    na.strings = c("", "NA"), fileEncoding = "UTF-8"
+  )
+  x
+}
+source_column = function(x, name, default = "") {
+  if (name %in% names(x)) as.character(x[[name]]) else rep(default, nrow(x))
+}
+study_key = function(x) trimws(as.character(x))
+
+claude_study_source = read_archive_csv(file.path(
+  legacy_archive_root, "Claude", "tables", "1a_study_overview.csv"
+))
+claude_modifier_source = read_archive_csv(file.path(
+  legacy_archive_root, "Claude", "tables", "7e_study_level_modifiers.csv"
+))
+gemini_study_source = read_archive_csv(file.path(
+  legacy_archive_root, "Gemini", "01_tables", "Step1_Study_Paper_Inventory.csv"
+))
+gemini_metric_source = read_archive_csv(file.path(
+  legacy_archive_root, "Gemini", "01_tables", "Step2_All_Study_Level_Metrics.csv"
+))
+
+claude_study_source = claude_study_source[
+  !is.na(claude_study_source$Study) & nzchar(study_key(claude_study_source$Study)),
+  , drop = FALSE
+]
+claude_modifier_source = claude_modifier_source[
+  !is.na(claude_modifier_source$Study) & nzchar(study_key(claude_modifier_source$Study)),
+  , drop = FALSE
+]
+gemini_study_source = gemini_study_source[
+  !is.na(gemini_study_source$Study) & nzchar(study_key(gemini_study_source$Study)),
+  , drop = FALSE
+]
+gemini_metric_source = gemini_metric_source[
+  !is.na(gemini_metric_source$Study) & nzchar(study_key(gemini_metric_source$Study)),
+  , drop = FALSE
+]
+
+claude_study_descriptives = data.frame(
+  Study = study_key(claude_study_source$Study),
+  Claude_year = source_column(claude_study_source, "year"),
+  Claude_dataset_descriptions = source_column(claude_study_source, "datasets"),
+  Claude_max_EUS_CDS_n = parse_num(source_column(claude_study_source, "max_EUS_CDS_n")),
+  Claude_max_ERCP_n = parse_num(source_column(claude_study_source, "max_ERCP_n")),
+  Claude_primary_outcome_count = parse_num(source_column(claude_study_source, "outcomes_primary")),
+  Claude_outcomes_with_any_data = parse_num(source_column(claude_study_source, "outcomes_any_data")),
+  Claude_rows_not_reported = parse_num(source_column(claude_study_source, "rows_not_reported")),
+  Claude_contribution_status = source_column(claude_study_source, "contributes"),
+  stringsAsFactors = FALSE
+)
+claude_modifier_descriptives = data.frame(
+  Study = study_key(claude_modifier_source$Study),
+  Claude_design_description = source_column(claude_modifier_source, "design"),
+  Claude_rescue_EUS_CDS = source_column(claude_modifier_source, "rescue_EUS_CDS"),
+  Claude_complication_window = source_column(claude_modifier_source, "complication_window"),
+  Claude_mortality_window = source_column(claude_modifier_source, "mortality_window"),
+  Claude_fistula_grade_stated = source_column(claude_modifier_source, "fistula_grade_stated"),
+  stringsAsFactors = FALSE
+)
+gemini_study_descriptives = data.frame(
+  Study = study_key(gemini_study_source$Study),
+  Gemini_study_design = source_column(gemini_study_source, "Study_Design"),
+  Gemini_stent_type = source_column(gemini_study_source, "Stent_Type"),
+  Gemini_protocol_status = source_column(gemini_study_source, "Protocol_Status"),
+  Gemini_NODATA_records = parse_num(source_column(gemini_study_source, "NODATA")),
+  Gemini_DESC_records = parse_num(source_column(gemini_study_source, "DESC")),
+  Gemini_INDIRECT_records = parse_num(source_column(gemini_study_source, "INDIRECT")),
+  Gemini_POOL_records = parse_num(source_column(gemini_study_source, "POOL")),
+  Gemini_SENS_records = parse_num(source_column(gemini_study_source, "SENS")),
+  Gemini_SINGLE_records = parse_num(source_column(gemini_study_source, "SINGLE")),
+  Gemini_total_extracted_rows = parse_num(source_column(gemini_study_source, "Total_Extracted_Rows")),
+  stringsAsFactors = FALSE
+)
+gemini_metric_descriptives = gemini_metric_source %>%
+  dplyr::mutate(Study = study_key(Study)) %>%
+  dplyr::group_by(Study) %>%
+  dplyr::summarise(
+    Gemini_metric_rows = dplyr::n(),
+    Gemini_distinct_outcomes = dplyr::n_distinct(Outcome[nzchar(Outcome)]),
+    Gemini_outcomes = collapse_nonblank(Outcome),
+    Gemini_datasets = collapse_nonblank(Dataset),
+    Gemini_domains = collapse_nonblank(Domain),
+    Gemini_protocol_categories = collapse_nonblank(Protocol_category),
+    Gemini_data_types = collapse_nonblank(Data_type),
+    Gemini_metrics_EUS_CDS = collapse_nonblank(exp_arm_str),
+    Gemini_metrics_ERCP = collapse_nonblank(ctrl_arm_str),
+    .groups = "drop"
+  )
+
+current_study_descriptives = dat %>%
+  dplyr::filter(!is.na(Study), nzchar(Study)) %>%
+  dplyr::group_by(Study) %>%
+  dplyr::summarise(
+    Current_year = collapse_nonblank(Study_year),
+    Current_study_design = collapse_nonblank(Study_design),
+    Current_dataset_definitions = collapse_nonblank(Dataset),
+    Current_extraction_records = dplyr::n(),
+    Current_distinct_outcomes = dplyr::n_distinct(Outcome[nzchar(Outcome)]),
+    Current_outcomes = collapse_nonblank(Outcome),
+    Current_POOL_records = sum(Role == "POOL"),
+    Current_SENS_records = sum(Role == "SENS"),
+    Current_SINGLE_records = sum(Role == "SINGLE"),
+    Current_DESC_records = sum(Role == "DESC"),
+    Current_INDIRECT_records = sum(Role == "INDIRECT"),
+    Current_NODATA_records = sum(Role == "NODATA"),
+    Current_EUS_CDS_arm_N_values = collapse_numeric_values(Exp_n_num),
+    Current_ERCP_arm_N_values = collapse_numeric_values(Ctrl_n_num),
+    Current_EUS_CDS_max_outcome_N = if (any(is.finite(Exp_n_num))) max(Exp_n_num, na.rm = TRUE) else NA_real_,
+    Current_ERCP_max_outcome_N = if (any(is.finite(Ctrl_n_num))) max(Ctrl_n_num, na.rm = TRUE) else NA_real_,
+    .groups = "drop"
+  )
+
+# Source-specific tables are also delivered directly for transparent review.
+save_tab(claude_study_descriptives, "01_claude_study_descriptives", "002_Study Level Output")
+save_tab(claude_modifier_descriptives, "02_claude_clinical_modifiers", "002_Study Level Output")
+save_tab(gemini_study_descriptives, "03_gemini_study_inventory", "002_Study Level Output")
+save_tab(gemini_metric_descriptives, "04_gemini_outcome_metrics_p", "002_Study Level Output")
+
+integrated_study_descriptives = Reduce(
+  function(x, y) merge(x, y, by = "Study", all = TRUE, sort = FALSE),
+  list(
+    current_study_descriptives,
+    claude_study_descriptives,
+    claude_modifier_descriptives,
+    gemini_study_descriptives,
+    gemini_metric_descriptives
+  )
+)
+integrated_study_descriptives = integrated_study_descriptives[
+  order(integrated_study_descriptives$Study), , drop = FALSE
+]
+integrated_study_descriptives$Descriptive_source_coverage = vapply(
+  seq_len(nrow(integrated_study_descriptives)),
+  function(i) {
+    available = c(
+      if (!is.na(integrated_study_descriptives$Current_extraction_records[i]) && is.finite(integrated_study_descriptives$Current_extraction_records[i])) "Current maindata",
+      if (!is.na(integrated_study_descriptives$Claude_contribution_status[i]) &&
+          nzchar(integrated_study_descriptives$Claude_contribution_status[i])) "Claude",
+      if (!is.na(integrated_study_descriptives$Gemini_study_design[i]) &&
+          nzchar(integrated_study_descriptives$Gemini_study_design[i])) "Gemini"
+    )
+    paste(available, collapse = "; ")
+  },
+  character(1)
+)
+integrated_study_descriptives$Interpretation_note = paste(
+  "Fields prefixed Current, Claude and Gemini retain the value from that source.",
+  "Study-level arm N values are maxima or distinct outcome denominators, not additive participant totals.",
+  "Design, cohort and follow-up differences should be reviewed before subgroup pooling."
+)
+save_tab(integrated_study_descriptives, "05_integrated_study_descriptives", "002_Study Level Output")
+
+# Import every Claude/Gemini CSV table into the main workbook on separate,
+# source-prefixed sheets. Original folders (including the legacy workbooks,
+# all PNG/PDF figures, CSVs and R scripts) remain archived verbatim as well.
+legacy_csv_paths = c(
+  list.files(file.path(legacy_archive_root, "Claude", "tables"),
+             pattern = "\\.csv$", full.names = TRUE, ignore.case = TRUE),
+  list.files(file.path(legacy_archive_root, "Gemini", "01_tables"),
+             pattern = "\\.csv$", full.names = TRUE, ignore.case = TRUE)
+)
+if (!length(legacy_csv_paths)) stop("No Claude/Gemini legacy CSV tables were found to import.")
+LEGACY_TABLES = list()
+legacy_sheet_names = character(length(legacy_csv_paths))
+used_legacy_sheets = names(TABLES)
+for (i in seq_along(legacy_csv_paths)) {
+  source_name = if (grepl(
+    file.path(legacy_archive_root, "Claude"), legacy_csv_paths[i], fixed = TRUE
+  )) "Claude" else "Gemini"
+  stem = safe_name(sub("\\.csv$", "", basename(legacy_csv_paths[i]), ignore.case = TRUE))
+  base_name = paste(source_name, stem, sep = "_")
+  candidate = substr(base_name, 1, 31)
+  suffix_n = 2L
+  while (candidate %in% used_legacy_sheets) {
+    suffix = paste0("_", suffix_n)
+    candidate = paste0(substr(base_name, 1, 31 - nchar(suffix)), suffix)
+    suffix_n = suffix_n + 1L
+  }
+  legacy_sheet_names[i] = candidate
+  used_legacy_sheets = c(used_legacy_sheets, candidate)
+  LEGACY_TABLES[[candidate]] = utils::read.csv(
+    legacy_csv_paths[i], stringsAsFactors = FALSE, check.names = FALSE,
+    fileEncoding = "UTF-8"
+  )
+}
+legacy_table_sheet_map = data.frame(
+  Source_analysis = ifelse(
+    grepl(file.path(legacy_archive_root, "Claude"), legacy_csv_paths, fixed = TRUE),
+    "Claude", "Gemini"
+  ),
+  Archived_CSV = substring(legacy_csv_paths, nchar(output_path) + 2L),
+  Workbook_sheet = legacy_sheet_names,
+  stringsAsFactors = FALSE
+)
+save_tab(legacy_table_sheet_map, "02_legacy_table_sheet_map", "009_Previous AI Analyses")
+
+# ---- 11 | Integrate study-level descriptive evidence across all sources ----
+# Original CSVs remain archived and separate. This consolidated view keeps
+# source attribution in the column names and retains differences between tools.
+legacy_table = function(source, file_name) {
+  idx = which(
+    legacy_table_sheet_map$Source_analysis == source &
+      basename(legacy_table_sheet_map$Archived_CSV) == file_name
+  )
+  if (!length(idx)) return(data.frame())
+  LEGACY_TABLES[[legacy_table_sheet_map$Workbook_sheet[idx[1]]]]
+}
+
+claude_overview = legacy_table("Claude", "1a_study_overview.csv")
+claude_modifiers = legacy_table("Claude", "7e_study_level_modifiers.csv")
+gemini_inventory = legacy_table("Gemini", "Step1_Study_Paper_Inventory.csv")
+gemini_metrics = legacy_table("Gemini", "Step2_All_Study_Level_Metrics.csv")
+gemini_outcome_categories = legacy_table("Gemini", "Step1_Outcome_Metric_Categorization.csv")
+
+if (nrow(claude_overview)) {
+  claude_overview = claude_overview[nzchar(claude_overview$Study), , drop = FALSE]
+  names(claude_overview)[names(claude_overview) == "year"] = "Claude_year"
+  names(claude_overview)[names(claude_overview) == "datasets"] = "Claude_dataset_summary"
+  names(claude_overview)[names(claude_overview) == "max_EUS_CDS_n"] = "Claude_max_EUS_CDS_n"
+  names(claude_overview)[names(claude_overview) == "max_ERCP_n"] = "Claude_max_ERCP_n"
+  names(claude_overview)[names(claude_overview) == "outcomes_primary"] = "Claude_primary_outcomes"
+  names(claude_overview)[names(claude_overview) == "outcomes_any_data"] = "Claude_outcomes_with_any_data"
+  names(claude_overview)[names(claude_overview) == "rows_not_reported"] = "Claude_rows_not_reported"
+  names(claude_overview)[names(claude_overview) == "contributes"] = "Claude_analysis_contribution"
+  names(claude_overview)[names(claude_overview) == "Study"] = "Study"
+}
+if (nrow(claude_modifiers)) {
+  names(claude_modifiers)[names(claude_modifiers) == "design"] = "Claude_reported_design"
+  names(claude_modifiers)[names(claude_modifiers) == "rescue_EUS_CDS"] = "Claude_rescue_EUS_CDS"
+  names(claude_modifiers)[names(claude_modifiers) == "complication_window"] = "Claude_complication_window"
+  names(claude_modifiers)[names(claude_modifiers) == "mortality_window"] = "Claude_mortality_window"
+  names(claude_modifiers)[names(claude_modifiers) == "fistula_grade_stated"] = "Claude_fistula_grade_stated"
+}
+if (nrow(gemini_inventory)) {
+  names(gemini_inventory)[names(gemini_inventory) == "Study_Design"] = "Gemini_study_design"
+  names(gemini_inventory)[names(gemini_inventory) == "Stent_Type"] = "Gemini_stent_type"
+  names(gemini_inventory)[names(gemini_inventory) == "Protocol_Status"] = "Gemini_protocol_status"
+  for (nm in c("NODATA", "DESC", "INDIRECT", "POOL", "SENS", "SINGLE", "Total_Extracted_Rows")) {
+    if (nm %in% names(gemini_inventory)) names(gemini_inventory)[names(gemini_inventory) == nm] = paste0("Gemini_", nm)
+  }
+}
+if (nrow(gemini_metrics)) {
+  gemini_metrics = gemini_metrics[nzchar(gemini_metrics$Study), , drop = FALSE]
+  gemini_metric_summary = gemini_metrics %>%
+    dplyr::group_by(Study) %>%
+    dplyr::summarise(
+      Gemini_metric_records = dplyr::n(),
+      Gemini_metric_study_design = collapse_nonblank(Study_Design),
+      Gemini_dataset_labels = collapse_nonblank(Dataset),
+      Gemini_outcome_labels = collapse_nonblank(Outcome),
+      Gemini_data_types = collapse_nonblank(Data_type),
+      Gemini_metric_POOL_rows = sum(Role == "POOL"),
+      Gemini_metric_SENS_rows = sum(Role == "SENS"),
+      Gemini_metric_SINGLE_rows = sum(Role == "SINGLE"),
+      Gemini_metric_DESC_rows = sum(Role == "DESC"),
+      Gemini_metric_INDIRECT_rows = sum(Role == "INDIRECT"),
+      Gemini_metric_NODATA_rows = sum(Role == "NODATA"),
+      .groups = "drop"
+    )
+} else {
+  gemini_metric_summary = data.frame()
+}
+if (nrow(gemini_outcome_categories)) {
+  gemini_outcome_categories = gemini_outcome_categories[
+    nzchar(gemini_outcome_categories$Outcome), , drop = FALSE
+  ]
+  save_tab(gemini_outcome_categories, "10_gemini_outcome_category_descriptives", "009_Previous AI Analyses")
+}
+
+current_study_descriptives = dat %>%
+  dplyr::group_by(Study) %>%
+  dplyr::summarise(
+    Current_year = if (any(!is.na(Study_year))) max(Study_year, na.rm = TRUE) else NA_integer_,
+    Current_study_design = collapse_nonblank(Study_design),
+    Current_dataset_labels = collapse_nonblank(Dataset),
+    Current_extraction_records = dplyr::n(),
+    Current_distinct_outcomes = dplyr::n_distinct(Outcome[nzchar(Outcome)]),
+    Current_POOL_records = sum(Role == "POOL"),
+    Current_SENS_records = sum(Role == "SENS"),
+    Current_SINGLE_records = sum(Role == "SINGLE"),
+    Current_DESC_records = sum(Role == "DESC"),
+    Current_INDIRECT_records = sum(Role == "INDIRECT"),
+    Current_NODATA_records = sum(Role == "NODATA"),
+    Current_EUS_CDS_N_values = collapse_numeric_values(Exp_n_num),
+    Current_ERCP_N_values = collapse_numeric_values(Ctrl_n_num),
+    Current_sample_size_note = paste(
+      "Outcome-level denominators across cohort records;",
+      "not a unique participant count and not summed across datasets."
+    ),
+    .groups = "drop"
+  )
+
+integrated_study_descriptives = current_study_descriptives
+if (nrow(claude_overview)) {
+  integrated_study_descriptives = dplyr::full_join(
+    integrated_study_descriptives, claude_overview, by = "Study"
+  )
+}
+if (nrow(claude_modifiers)) {
+  integrated_study_descriptives = dplyr::full_join(
+    integrated_study_descriptives, claude_modifiers, by = "Study"
+  )
+}
+if (nrow(gemini_inventory)) {
+  integrated_study_descriptives = dplyr::full_join(
+    integrated_study_descriptives, gemini_inventory, by = "Study"
+  )
+}
+if (nrow(gemini_metric_summary)) {
+  integrated_study_descriptives = dplyr::full_join(
+    integrated_study_descriptives, gemini_metric_summary, by = "Study"
+  )
+}
+integrated_study_descriptives = integrated_study_descriptives %>%
+  dplyr::arrange(Current_year, Study)
+
+# Long-form provenance view makes every integrated descriptive value traceable.
+descriptor_columns = grep("^(Current|Claude|Gemini)_", names(integrated_study_descriptives), value = TRUE)
+source_value_rows = list()
+for (i in seq_len(nrow(integrated_study_descriptives))) {
+  for (column in descriptor_columns) {
+    value = as.character(integrated_study_descriptives[[column]][i])
+    if (!length(value) || is.na(value) || !nzchar(trimws(value))) next
+    source = if (startsWith(column, "Current_")) {
+      "Current maindata"
+    } else if (startsWith(column, "Claude_")) {
+      "Claude"
+    } else {
+      "Gemini"
+    }
+    source_table = if (source == "Current maindata") {
+      "maindata.csv"
+    } else if (source == "Claude") {
+      if (grepl("rescue|complication|mortality|fistula|design_description", column)) {
+        "7e_study_level_modifiers.csv"
+      } else {
+        "1a_study_overview.csv"
+      }
+    } else {
+      if (grepl("metric|outcomes|datasets|domains|protocol_categories|data_types", column)) {
+        "Step2_All_Study_Level_Metrics.csv"
+      } else {
+        "Step1_Study_Paper_Inventory.csv"
+      }
+    }
+    source_value_rows[[length(source_value_rows) + 1L]] = data.frame(
+      Study = integrated_study_descriptives$Study[i],
+      Source_analysis = source,
+      Source_table = source_table,
+      Characteristic = column,
+      Value = value,
+      stringsAsFactors = FALSE
+    )
+  }
+}
+study_descriptive_source_values = if (length(source_value_rows)) {
+  do.call(rbind, source_value_rows)
+} else {
+  data.frame()
+}
+save_tab(study_descriptive_source_values, "09_study_descriptive_source_values", "009_Previous AI Analyses")
+
+# Descriptive information absent from every provided source remains explicitly missing.
+descriptive_data_availability = data.frame(
+  Characteristic = c(
+    "Study design", "Study-specific cohort labels", "Stent type / platform",
+    "Rescue EUS-CDS proportion", "Complication follow-up window",
+    "Mortality follow-up window", "Fistula grading availability",
+    "Country / geographic region", "Recruitment period", "Mean/median age",
+    "Sex distribution", "BMI / ASA / comorbidity profile", "Neoadjuvant treatment",
+    "Overall follow-up duration"
+  ),
+  Current_extraction = c(
+    "Inferred from study identity", "Captured in Dataset", "Not captured",
+    "Not captured", "Partially captured in outcome comments",
+    "Partially captured", "Partially captured", "Not captured", "Not captured",
+    "Not captured", "Not captured", "Not captured", "Not captured", "Not captured"
+  ),
+  Claude = c(
+    "Reported", "Reported", "Not reported in located study-level descriptive tables",
+    "Reported for three comparative cohorts", "Reported for three comparative cohorts",
+    "Reported for three comparative cohorts", "Reported for three comparative cohorts",
+    rep("Not reported in located descriptive tables", 7)
+  ),
+  Gemini = c(
+    "Reported", "Reported", "Reported in Step1 study inventory",
+    "Not reported in located study-level descriptive tables",
+    "Not reported in located study-level descriptive tables",
+    "Not reported in located study-level descriptive tables",
+    "Not reported in located study-level descriptive tables",
+    rep("Not reported in located descriptive tables", 7)
+  ),
+  Interpretation = c(
+    "Keep all source-specific study-design labels visible; do not infer randomisation from cohort descriptors.",
+    "Keep cohort/dataset labels separate rather than summing matched, unmatched, ITT, as-treated or per-attempt populations.",
+    "Gemini's stent-type field is retained verbatim and should be verified against the papers.",
+    "Claude reports rescue proportions for Fritzsche, Janet and Belfil; source text is retained verbatim.",
+    "Windows are study-level summaries and can differ from endpoint-specific time windows.",
+    "In-hospital, 30-day and 90-day windows are not interchangeable.",
+    "A grade-stated field does not establish grade B/C unless the endpoint label or extraction explicitly gives B/C.",
+    "No country/region field was present in the inspected extraction or descriptive tables.",
+    "No recruitment dates were present in the inspected extraction or descriptive tables.",
+    "No age summaries were present in the inspected extraction or descriptive tables.",
+    "No sex summaries were present in the inspected extraction or descriptive tables.",
+    "No BMI/ASA/comorbidity profile was present in the inspected extraction or descriptive tables.",
+    "No structured neoadjuvant-treatment distribution was present in the inspected extraction or descriptive tables.",
+    "Study-level follow-up duration was not reported consistently; endpoint windows are not a substitute."
+  ),
+  stringsAsFactors = FALSE
+)
+save_tab(descriptive_data_availability, "11_integrated_descriptive_data_availability", "002_Study Level Output")
+
+# ---- 12 | Standardise legacy pooled estimates for side-by-side comparison ----
+parse_ci_bounds = function(x) {
+  z = as.character(x)
+  hit = regmatches(z, regexec("\\[\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)\\s*,\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)\\s*\\]", z, perl = TRUE))
+  lo = vapply(hit, function(a) if (length(a) >= 3L) as.numeric(a[2]) else NA_real_, numeric(1))
+  hi = vapply(hit, function(a) if (length(a) >= 3L) as.numeric(a[3]) else NA_real_, numeric(1))
+  data.frame(CI95_low = lo, CI95_high = hi, stringsAsFactors = FALSE)
+}
+canonical_legacy_outcome = function(x) {
+  z = tolower(clean_text(x))
+  z = sub("^harmonized:[[:space:]]*", "", z)
+  if (grepl("cr[- ]?popf|clinically significant popf|clinically relevant popf|postoperative pancreatic fistula.*grade b/c|postoperative pancreatic fistula grade b/c", z)) {
+    return("Clinically significant POPF (ISGPS/ISGPF grade B/C)")
+  }
+  if (grepl("clavien[- ]?dindo.*iii|major morbidity|major postoperative complication", z)) {
+    return("Major morbidity (Clavien-Dindo >= IIIa)")
+  }
+  if (grepl("perioperative mortality|postoperative mortality|postoperative death|perioperative death", z)) {
+    return("Postoperative mortality")
+  }
+  if (grepl("operative time", z)) return("Operative time (min)")
+  if (grepl("blood loss", z)) return("Blood loss (mL)")
+  if (grepl("recurrent biliary obstruction|stent dysfunction", z)) {
+    return("Recurrent biliary obstruction / stent dysfunction")
+  }
+  if (grepl("overall postoperative complications|overall surgical complications|any postoperative complication", z)) {
+    return("Any postoperative complication")
+  }
+  if (grepl("intra-abdominal infection|intra abdominal infection|collection", z)) {
+    return("Intra-abdominal infection or collection")
+  }
+  if (grepl("r0 resection", z)) return("R0 resection")
+  if (grepl("technical success", z)) return("Technical success")
+  if (grepl("clinical success", z)) return("Clinical success")
+  if (grepl("preoperative.*drainage-related|drainage-related adverse events", z)) {
+    return("Preoperative drainage-related adverse events")
+  }
+  if (grepl("post-drainage pancreatitis", z)) return("Post-drainage pancreatitis")
+  if (grepl("post-pancreatectomy haemorrhage|postpancreatectomy haemorrhage", z)) {
+    return("Post-pancreatectomy haemorrhage")
+  }
+  if (grepl("bile leak", z)) return("Bile leak")
+  if (grepl("chyle leak", z)) return("Chyle leak")
+  if (grepl("delayed gastric emptying", z)) return("Delayed gastric emptying")
+  if (grepl("reoperation|revision surgery", z)) return("Reoperation / revision surgery")
+  if (grepl("postoperative.*length of stay|postoperative los", z)) {
+    return("Postoperative length of stay (days)")
+  }
+  if (grepl("days from drainage to surgery|time to surgery", z)) {
+    return("Days from drainage to surgery")
+  }
+  if (grepl("cholangitis", z)) return("Cholangitis before surgery")
+  if (grepl("readmission", z)) return("Readmission")
+  if (grepl("pancreatic fistula", z)) return("Pancreatic fistula (grade not stated)")
+  clean_text(x)
+}
+legacy_definition_scope = function(x) {
+  z = tolower(clean_text(x))
+  if (grepl("cr[- ]?popf|pancreatic fistula.*grade b/c", z)) return("Explicit grade B/C")
+  if (grepl("pancreatic fistula", z)) return("Grade not stated")
+  if (grepl("clavien[- ]?dindo.*iii|major morbidity|major postoperative complication", z)) {
+    return("Clavien-Dindo III+ threshold reported in legacy label; verify source record")
+  }
+  if (grepl("postoperative mortality|perioperative mortality|postoperative death", z)) {
+    return("Mortality follow-up window not safely inferred from legacy summary label")
+  }
+  if (grepl("b/c|grade b/c", z)) return("Explicit grade B/C")
+  if (grepl("postoperative los|length of stay", z)) return("LOS endpoint; confirm identical postoperative measurement window")
+  "Definition retained as labelled in legacy result"
+}
+standardize_legacy_result = function(source_table, source_name, x) {
+  if (!nrow(x)) return(data.frame())
+  table_base = basename(source_table)
+  is_claude = identical(source_name, "Claude")
+  if (is_claude) {
+    outcome = if ("outcome" %in% names(x)) x$outcome else x$Outcome
+    measure = x$measure
+    est = suppressWarnings(as.numeric(x$estimate))
+    ci = parse_ci_bounds(x$modHK_CI)
+    lo = ci$CI95_low; hi = ci$CI95_high
+    k = suppressWarnings(as.integer(x$k))
+    study_index = which(
+      legacy_table_sheet_map$Source_analysis == "Claude" &
+        basename(legacy_csv_paths) == "2a_individual_effect_sizes.csv"
+    )
+    studies = rep("", nrow(x))
+    if (length(study_index)) {
+      individual = LEGACY_TABLES[[legacy_sheet_names[study_index[1]]]]
+      if (all(c("Study", "outcome", "Role", "measure") %in% names(individual))) {
+        individual_outcomes = vapply(
+          as.character(individual$outcome), canonical_legacy_outcome, character(1)
+        )
+        studies = vapply(seq_len(nrow(x)), function(i) {
+          keep = toupper(as.character(individual$Role)) == "POOL" &
+            individual_outcomes == canonical_legacy_outcome(as.character(outcome[i])) &
+            toupper(as.character(individual$measure)) == toupper(as.character(measure[i]))
+          paste(sort(unique(individual$Study[keep])), collapse = "; ")
+        }, character(1))
+      }
+    }
+    n_e = suppressWarnings(as.numeric(x$n_EUS_CDS))
+    n_c = suppressWarnings(as.numeric(x$n_ERCP))
+    events_e = suppressWarnings(as.numeric(x$events_EUS_CDS))
+    events_c = suppressWarnings(as.numeric(x$events_ERCP))
+    protocol = if ("category" %in% names(x)) as.character(x$category) else rep("", nrow(x))
+    ci_method = rep("Claude legacy modified Hartung-Knapp CI (source table)", nrow(x))
+    population_scope = rep("Claude legacy primary analysis; see archived methods and source table", nrow(x))
+  } else {
+    outcome = x$Outcome
+    measure = x$Measure
+    est = suppressWarnings(as.numeric(x$REML_Estimate))
+    if (all(c("Mod_HKSJ_95CI_Low", "Mod_HKSJ_95CI_High") %in% names(x))) {
+      lo = suppressWarnings(as.numeric(x$Mod_HKSJ_95CI_Low))
+      hi = suppressWarnings(as.numeric(x$Mod_HKSJ_95CI_High))
+      ci_method = rep("Gemini legacy modified Hartung-Knapp CI", nrow(x))
+    } else {
+      lo = suppressWarnings(as.numeric(x$HKSJ_95CI_Low))
+      hi = suppressWarnings(as.numeric(x$HKSJ_95CI_High))
+      ci_method = rep("Gemini legacy Hartung-Knapp CI", nrow(x))
+    }
+    k = suppressWarnings(as.integer(x$k_Studies))
+    studies = if ("Studies" %in% names(x)) as.character(x$Studies) else rep("", nrow(x))
+    parse_arm = function(z, which = c("n", "events")) {
+      which = match.arg(which)
+      z = as.character(z)
+      if (which == "events") {
+        hit = regmatches(z, regexec("^\\s*([0-9,]+)\\s*/", z, perl = TRUE))
+      } else {
+        hit = regmatches(z, regexec("/\\s*([0-9,]+)", z, perl = TRUE))
+      }
+      vapply(hit, function(a) if (length(a) >= 2L) as.numeric(gsub(",", "", a[2])) else NA_real_, numeric(1))
+    }
+    n_e = parse_arm(x$EUS_CDS_Pooled, "n")
+    n_c = parse_arm(x$ERCP_Pooled, "n")
+    events_e = parse_arm(x$EUS_CDS_Pooled, "events")
+    events_c = parse_arm(x$ERCP_Pooled, "events")
+    protocol = if ("Protocol_Category" %in% names(x)) as.character(x$Protocol_Category) else rep("", nrow(x))
+    clinical_group = if ("Clinical_Group" %in% names(x)) as.character(x$Clinical_Group) else rep("", nrow(x))
+    ci_method[grepl("Harmonized_Combined", table_base, fixed = TRUE)] =
+      "Gemini legacy modified Hartung-Knapp CI; combined PD/indirect cohort analysis"
+    population_scope = ifelse(
+      grepl("Harmonized_Combined", table_base, fixed = TRUE) |
+        grepl("Indirect RCT|Combined PD Cohorts", clinical_group, ignore.case = TRUE),
+      "Mixed or indirect cohort pool; separate from primary resected-PD population",
+      "Gemini legacy primary resected-PD table; validate against record-level extraction"
+    )
+  }
+  if (is_claude) clinical_group = rep("", nrow(x))
+  data.frame(
+    Source_analysis = source_name,
+    Source_table = table_base,
+    Legacy_outcome = as.character(outcome),
+    Harmonized_outcome = vapply(as.character(outcome), canonical_legacy_outcome, character(1)),
+    Definition_scope = vapply(as.character(outcome), legacy_definition_scope, character(1)),
+    Protocol_category = as.character(protocol),
+    Clinical_group = as.character(clinical_group),
+    Effect_measure = toupper(as.character(measure)),
+    k_studies = k,
+    Studies = as.character(studies),
+    n_EUS_CDS = n_e, events_EUS_CDS = events_e,
+    n_ERCP = n_c, events_ERCP = events_c,
+    Effect_estimate = est, CI95_low = lo, CI95_high = hi,
+    CI_method = ci_method,
+    Population_scope = population_scope,
+    Reanalysis_note = dplyr::case_when(
+      grepl("POPF|pancreatic fistula", vapply(as.character(outcome), canonical_legacy_outcome, character(1)), ignore.case = TRUE) &
+        source_name == "Gemini" & table_base == "Step4_Primary_Pooled_MetaAnalysis_21_Outcomes.csv" &
+        k >= 3L ~ paste(
+          "Not comparable with the current confirmed grade B/C pool: the Gemini k=3 contributor list includes Janet 2023",
+          "grade-unspecified pancreatic fistula. Current primary pool uses only the two explicit ISGPS/ISGPF grade B/C records."
+        ),
+      grepl("POPF|pancreatic fistula", vapply(as.character(outcome), canonical_legacy_outcome, character(1)), ignore.case = TRUE) &
+        grepl("grade not stated", vapply(as.character(outcome), legacy_definition_scope, character(1)), ignore.case = TRUE) ~
+          "Not compatible with explicit grade B/C CR-POPF pool.",
+      grepl("Harmonized_Combined", table_base, fixed = TRUE) |
+        grepl("Indirect RCT|Combined PD Cohorts", population_scope, ignore.case = TRUE) ~
+          "Do not add this legacy pooled estimate to current PD-only pools; it uses a different/mixed population.",
+      TRUE ~
+        "Legacy aggregate estimate retained for side-by-side audit only; current pooling is recalculated from source-level records."
+    ),
+    stringsAsFactors = FALSE
+  )
+}
+legacy_result_parts = list()
+for (i in seq_along(legacy_csv_paths)) {
+  base = basename(legacy_csv_paths[i])
+  source_name = legacy_table_sheet_map$Source_analysis[i]
+  selected = (
+    source_name == "Claude" && base == "4a_pooled_results_primary.csv"
+  ) || (
+    source_name == "Gemini" && base %in% c(
+      "Step4_Primary_Pooled_MetaAnalysis_21_Outcomes.csv",
+      "Step4_Harmonized_Combined_Outcomes.csv"
+    )
+  )
+  if (selected) {
+    legacy_result_parts[[length(legacy_result_parts) + 1L]] =
+      standardize_legacy_result(
+        legacy_csv_paths[i], source_name, LEGACY_TABLES[[legacy_sheet_names[i]]]
+      )
+  }
+}
+legacy_results_standardized = if (length(legacy_result_parts)) {
+  do.call(rbind, legacy_result_parts)
+} else {
+  data.frame()
+}
+if (!nrow(legacy_results_standardized)) stop("No Claude/Gemini legacy pooled result tables were standardized.")
+save_tab(legacy_results_standardized, "03_legacy_results_standardized", "009_Previous AI Analyses")
+
+# Unified reporting schema for current recalculated models and Claude/Gemini
+# aggregate summaries. Legacy pooled estimates are comparison-only and are
+# never added back into the source-level meta-analysis.
+current_studies_by_model = if (nrow(model_results_df)) {
+  vapply(seq_len(nrow(model_results_df)), function(i) {
+    expected_role = if (grepl("SENS", model_results_df$Analysis_set[i], fixed = TRUE)) "SENS" else "POOL"
+    z = study_results_df[
+      study_results_df$Outcome == model_results_df$Outcome[i] &
+        study_results_df$Definition_signature == model_results_df$Definition_signature[i] &
+        study_results_df$Study_design == model_results_df$Study_design[i] &
+        study_results_df$Protocol_category == model_results_df$Protocol_category[i] &
+        toupper(study_results_df$Role) == expected_role,
+      , drop = FALSE
+    ]
+    paste(sort(unique(z$Study)), collapse = "; ")
+  }, character(1))
+} else {
+  character()
+}
+current_standardized_results = if (nrow(model_results_df)) {
+  data.frame(
+    Source_analysis = "Current V1.3.0",
+    Source_table = "Recalculated from maindata.csv",
+    Analysis_set = model_results_df$Analysis_set,
+    Outcome = model_results_df$Outcome,
+    Definition_scope = model_results_df$Definition_label,
+    Protocol_category = model_results_df$Protocol_category,
+    Clinical_group = "",
+    Effect_measure = model_results_df$Effect_measure,
+    k_studies = model_results_df$k_studies,
+    Studies = current_studies_by_model,
+    n_EUS_CDS = model_results_df$n_EUS_CDS,
+    events_EUS_CDS = model_results_df$events_EUS_CDS,
+    n_ERCP = model_results_df$n_ERCP,
+    events_ERCP = model_results_df$events_ERCP,
+    Effect_estimate = model_results_df$Random_effect_estimate,
+    CI95_low = model_results_df$CI95_low,
+    CI95_high = model_results_df$CI95_high,
+    CI_method = model_results_df$Method,
+    Population_scope = model_results_df$Study_design,
+    Reanalysis_note = "Recalculated from independent source-level extraction records under current protocol; historical aggregate estimates excluded from model fitting.",
+    stringsAsFactors = FALSE
+  )
+} else {
+  data.frame()
+}
+legacy_standardized_results = data.frame(
+  Source_analysis = legacy_results_standardized$Source_analysis,
+  Source_table = legacy_results_standardized$Source_table,
+  Analysis_set = "Legacy pooled result",
+  Outcome = legacy_results_standardized$Harmonized_outcome,
+  Definition_scope = legacy_results_standardized$Definition_scope,
+  Protocol_category = legacy_results_standardized$Protocol_category,
+  Clinical_group = legacy_results_standardized$Clinical_group,
+  Effect_measure = legacy_results_standardized$Effect_measure,
+  k_studies = legacy_results_standardized$k_studies,
+  Studies = legacy_results_standardized$Studies,
+  n_EUS_CDS = legacy_results_standardized$n_EUS_CDS,
+  events_EUS_CDS = legacy_results_standardized$events_EUS_CDS,
+  n_ERCP = legacy_results_standardized$n_ERCP,
+  events_ERCP = legacy_results_standardized$events_ERCP,
+  Effect_estimate = legacy_results_standardized$Effect_estimate,
+  CI95_low = legacy_results_standardized$CI95_low,
+  CI95_high = legacy_results_standardized$CI95_high,
+  CI_method = legacy_results_standardized$CI_method,
+  Population_scope = legacy_results_standardized$Population_scope,
+  Reanalysis_note = legacy_results_standardized$Reanalysis_note,
+  stringsAsFactors = FALSE
+)
+current_legacy_comparison = dplyr::bind_rows(
+  current_standardized_results, legacy_standardized_results
+) %>%
+  dplyr::arrange(Outcome, Effect_measure, Source_analysis, Analysis_set)
+save_tab(current_legacy_comparison, "04_current_vs_legacy_standardized", "009_Previous AI Analyses")
+
 run_summary = data.frame(
   Metric = c(
     "Input rows", "Studies", "Outcome labels after conservative harmonisation",
     "Valid binary rows", "Valid continuous rows", "Valid time-to-event rows",
     "POOL protocol-eligible rows", "SENS protocol-eligible rows",
-    "Primary pooled models", "Exploratory pooled models", "Metafor cross-checks",
-    "Outcome-specific figure files", "Excluded mortality rows"
+    "Primary pooled models", "Exploratory pooled models", "Broad reported POPF sensitivity models", "Metafor cross-checks",
+    "Figure files (individual + composite)", "Domain composite figure files", "Claude/Gemini legacy files archived", "Claude/Gemini CSV tables imported", "Studies with integrated current/Claude/Gemini descriptives", "Standardized current and legacy effect rows", "Excluded mortality rows"
   ),
   Value = c(
     nrow(dat), dplyr::n_distinct(dat$Study), dplyr::n_distinct(dat$Outcome),
     sum(dat$Binary_informative), sum(dat$Continuous_valid), sum(dat$HR_valid),
     nrow(pool_data), nrow(sens_data), nrow(primary_summary),
-    sum(model_results_df$Analysis_set == "EXPLORATORY_POOL"), nrow(crosscheck_df),
-    length(plot_index), sum(mortality_rows & !dat$Mortality_window_eligible)
+    sum(model_results_df$Analysis_set == "EXPLORATORY_POOL"),
+    sum(model_results_df$Analysis_set == "BROAD_POPF"), nrow(crosscheck_df),
+    length(plot_index), domain_plot_count, sum(legacy_inventory$Files_archived_including_script), length(legacy_csv_paths), nrow(integrated_study_descriptives), nrow(current_legacy_comparison), sum(mortality_rows & !dat$Mortality_window_eligible)
   ),
   stringsAsFactors = FALSE
 )
 save_tab(run_summary, "13_run_summary", "006_Summary")
 if (length(plot_index)) save_tab(do.call(rbind, plot_index), "14_figure_index", "006_Summary")
+
 
 wb = openxlsx::createWorkbook()
 header_style = openxlsx::createStyle(
@@ -1571,6 +2961,15 @@ for (nm in names(TABLES)) {
   openxlsx::writeData(wb, nm, TABLES[[nm]], headerStyle = header_style)
   if (ncol(TABLES[[nm]]) > 0) {
     openxlsx::setColWidths(wb, nm, cols = seq_len(ncol(TABLES[[nm]])), widths = "auto")
+  }
+  openxlsx::freezePane(wb, nm, firstRow = TRUE)
+}
+for (nm in names(LEGACY_TABLES)) {
+  legacy_data = LEGACY_TABLES[[nm]]
+  openxlsx::addWorksheet(wb, nm)
+  openxlsx::writeData(wb, nm, legacy_data, headerStyle = header_style)
+  if (ncol(legacy_data) > 0) {
+    openxlsx::setColWidths(wb, nm, cols = seq_len(ncol(legacy_data)), widths = "auto")
   }
   openxlsx::freezePane(wb, nm, firstRow = TRUE)
 }
