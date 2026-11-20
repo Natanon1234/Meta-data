@@ -1816,26 +1816,6 @@ protocol_notes = c(
 writeLines(protocol_notes, file.path(output_path, "008_Protocol Audit", "methods_and_interpretation_notes.txt"), useBytes = TRUE)
 writeLines(capture.output(sessionInfo()), file.path(output_path, "sessionInfo.txt"))
 
-run_summary = data.frame(
-  Metric = c(
-    "Input rows", "Studies", "Outcome labels after conservative harmonisation",
-    "Valid binary rows", "Valid continuous rows", "Valid time-to-event rows",
-    "POOL protocol-eligible rows", "SENS protocol-eligible rows",
-    "Primary pooled models", "Exploratory pooled models", "Metafor cross-checks",
-    "Figure files (individual + composite)", "Domain composite figure files", "Claude/Gemini legacy files archived", "Excluded mortality rows"
-  ),
-  Value = c(
-    nrow(dat), dplyr::n_distinct(dat$Study), dplyr::n_distinct(dat$Outcome),
-    sum(dat$Binary_informative), sum(dat$Continuous_valid), sum(dat$HR_valid),
-    nrow(pool_data), nrow(sens_data), nrow(primary_summary),
-    sum(model_results_df$Analysis_set == "EXPLORATORY_POOL"), nrow(crosscheck_df),
-    length(plot_index), domain_plot_count, sum(legacy_inventory$Files_archived_including_script), sum(mortality_rows & !dat$Mortality_window_eligible)
-  ),
-  stringsAsFactors = FALSE
-)
-save_tab(run_summary, "13_run_summary", "006_Summary")
-if (length(plot_index)) save_tab(do.call(rbind, plot_index), "14_figure_index", "006_Summary")
-
 # Preserve every existing Claude and Gemini analysis deliverable verbatim.
 # These remain separate historical analyses rather than being silently
 # mixed into the current protocol-locked V1.3.0 estimates.
@@ -1894,6 +1874,28 @@ legacy_readme = c(
   "Original Gemini folder: Gemini/"
 )
 writeLines(legacy_readme, file.path(legacy_archive_root, "README.txt"), useBytes = TRUE)
+
+
+run_summary = data.frame(
+  Metric = c(
+    "Input rows", "Studies", "Outcome labels after conservative harmonisation",
+    "Valid binary rows", "Valid continuous rows", "Valid time-to-event rows",
+    "POOL protocol-eligible rows", "SENS protocol-eligible rows",
+    "Primary pooled models", "Exploratory pooled models", "Metafor cross-checks",
+    "Figure files (individual + composite)", "Domain composite figure files", "Claude/Gemini legacy files archived", "Excluded mortality rows"
+  ),
+  Value = c(
+    nrow(dat), dplyr::n_distinct(dat$Study), dplyr::n_distinct(dat$Outcome),
+    sum(dat$Binary_informative), sum(dat$Continuous_valid), sum(dat$HR_valid),
+    nrow(pool_data), nrow(sens_data), nrow(primary_summary),
+    sum(model_results_df$Analysis_set == "EXPLORATORY_POOL"), nrow(crosscheck_df),
+    length(plot_index), domain_plot_count, sum(legacy_inventory$Files_archived_including_script), sum(mortality_rows & !dat$Mortality_window_eligible)
+  ),
+  stringsAsFactors = FALSE
+)
+save_tab(run_summary, "13_run_summary", "006_Summary")
+if (length(plot_index)) save_tab(do.call(rbind, plot_index), "14_figure_index", "006_Summary")
+
 
 wb = openxlsx::createWorkbook()
 header_style = openxlsx::createStyle(
