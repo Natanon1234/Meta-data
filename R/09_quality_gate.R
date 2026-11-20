@@ -659,12 +659,8 @@ if (file.exists(workbook_path)) {
     openxlsx::removeWorksheet(wb_qa, sheet)
   }
   for (sheet in names(workbook_updates)) {
-    if (!(sheet %in% names(wb_qa))) openxlsx::addWorksheet(wb_qa, sheet)
-    openxlsx::deleteData(
-      wb_qa, sheet, cols = seq_len(ncol(workbook_updates[[sheet]])),
-      rows = seq_len(max(openxlsx::getSheetDims(wb_qa, sheet)[1], 1L)),
-      gridExpand = TRUE
-    )
+    if (sheet %in% names(wb_qa)) openxlsx::removeWorksheet(wb_qa, sheet)
+    openxlsx::addWorksheet(wb_qa, sheet)
     openxlsx::writeData(
       wb_qa, sheet, workbook_updates[[sheet]],
       headerStyle = openxlsx::createStyle(textDecoration = "bold"),
