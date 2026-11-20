@@ -2183,6 +2183,167 @@ legacy_readme = c(
 )
 writeLines(legacy_readme, file.path(legacy_archive_root, "README.txt"), useBytes = TRUE)
 
+# ---- Historical study-characteristics sources ------------------------------
+# Read the original descriptive tables from both historical analysis packages.
+# Preserve source-specific values in separate columns; do not overwrite
+# discrepancies with a falsely reconciled single value.
+read_archive_csv = function(path) {
+  if (!file.exists(path)) stop("Expected archived descriptive source is missing: ", path)
+  x = utils::read.csv(
+    path, stringsAsFactors = FALSE, check.names = FALSE,
+    na.strings = c("", "NA"), fileEncoding = "UTF-8"
+  )
+  x
+}
+source_column = function(x, name, default = "") {
+  if (name %in% names(x)) as.character(x[[name]]) else rep(default, nrow(x))
+}
+study_key = function(x) trimws(as.character(x))
+
+claude_study_source = read_archive_csv(file.path(
+  legacy_archive_root, "Claude", "tables", "1a_study_overview.csv"
+))
+claude_modifier_source = read_archive_csv(file.path(
+  legacy_archive_root, "Claude", "tables", "7e_study_level_modifiers.csv"
+))
+gemini_study_source = read_archive_csv(file.path(
+  legacy_archive_root, "Gemini", "01_tables", "Step1_Study_Paper_Inventory.csv"
+))
+gemini_metric_source = read_archive_csv(file.path(
+  legacy_archive_root, "Gemini", "01_tables", "Step2_All_Study_Level_Metrics.csv"
+))
+
+claude_study_source = claude_study_source[
+  !is.na(claude_study_source$Study) & nzchar(study_key(claude_study_source$Study)),
+  , drop = FALSE
+]
+claude_modifier_source = claude_modifier_source[
+  !is.na(claude_modifier_source$Study) & nzchar(study_key(claude_modifier_source$Study)),
+  , drop = FALSE
+]
+gemini_study_source = gemini_study_source[
+  !is.na(gemini_study_source$Study) & nzchar(study_key(gemini_study_source$Study)),
+  , drop = FALSE
+]
+gemini_metric_source = gemini_metric_source[
+  !is.na(gemini_metric_source$Study) & nzchar(study_key(gemini_metric_source$Study)),
+  , drop = FALSE
+]
+
+claude_study_descriptives = data.frame(
+  Study = study_key(claude_study_source$Study),
+  Claude_year = source_column(claude_study_source, "year"),
+  Claude_dataset_descriptions = source_column(claude_study_source, "datasets"),
+  Claude_max_EUS_CDS_n = parse_num(source_column(claude_study_source, "max_EUS_CDS_n")),
+  Claude_max_ERCP_n = parse_num(source_column(claude_study_source, "max_ERCP_n")),
+  Claude_primary_outcome_count = parse_num(source_column(claude_study_source, "outcomes_primary")),
+  Claude_outcomes_with_any_data = parse_num(source_column(claude_study_source, "outcomes_any_data")),
+  Claude_rows_not_reported = parse_num(source_column(claude_study_source, "rows_not_reported")),
+  Claude_contribution_status = source_column(claude_study_source, "contributes"),
+  stringsAsFactors = FALSE
+)
+claude_modifier_descriptives = data.frame(
+  Study = study_key(claude_modifier_source$Study),
+  Claude_design_description = source_column(claude_modifier_source, "design"),
+  Claude_rescue_EUS_CDS = source_column(claude_modifier_source, "rescue_EUS_CDS"),
+  Claude_complication_window = source_column(claude_modifier_source, "complication_window"),
+  Claude_mortality_window = source_column(claude_modifier_source, "mortality_window"),
+  Claude_fistula_grade_stated = source_column(claude_modifier_source, "fistula_grade_stated"),
+  stringsAsFactors = FALSE
+)
+gemini_study_descriptives = data.frame(
+  Study = study_key(gemini_study_source$Study),
+  Gemini_study_design = source_column(gemini_study_source, "Study_Design"),
+  Gemini_stent_type = source_column(gemini_study_source, "Stent_Type"),
+  Gemini_protocol_status = source_column(gemini_study_source, "Protocol_Status"),
+  Gemini_NODATA_records = parse_num(source_column(gemini_study_source, "NODATA")),
+  Gemini_DESC_records = parse_num(source_column(gemini_study_source, "DESC")),
+  Gemini_INDIRECT_records = parse_num(source_column(gemini_study_source, "INDIRECT")),
+  Gemini_POOL_records = parse_num(source_column(gemini_study_source, "POOL")),
+  Gemini_SENS_records = parse_num(source_column(gemini_study_source, "SENS")),
+  Gemini_SINGLE_records = parse_num(source_column(gemini_study_source, "SINGLE")),
+  Gemini_total_extracted_rows = parse_num(source_column(gemini_study_source, "Total_Extracted_Rows")),
+  stringsAsFactors = FALSE
+)
+gemini_metric_descriptives = gemini_metric_source %>%
+  dplyr::mutate(Study = study_key(Study)) %>%
+  dplyr::group_by(Study) %>%
+  dplyr::summarise(
+    Gemini_metric_rows = dplyr::n(),
+    Gemini_distinct_outcomes = dplyr::n_distinct(Outcome[nzchar(Outcome)]),
+    Gemini_outcomes = collapse_nonblank(Outcome),
+    Gemini_datasets = collapse_nonblank(Dataset),
+    Gemini_domains = collapse_nonblank(Domain),
+    Gemini_protocol_categories = collapse_nonblank(Protocol_category),
+    Gemini_data_types = collapse_nonblank(Data_type),
+    Gemini_metrics_EUS_CDS = collapse_nonblank(exp_arm_str),
+    Gemini_metrics_ERCP = collapse_nonblank(ctrl_arm_str),
+    .groups = "drop"
+  )
+
+current_study_descriptives = dat %>%
+  dplyr::filter(!is.na(Study), nzchar(Study)) %>%
+  dplyr::group_by(Study) %>%
+  dplyr::summarise(
+    Current_year = collapse_nonblank(Study_year),
+    Current_study_design = collapse_nonblank(Study_design),
+    Current_dataset_definitions = collapse_nonblank(Dataset),
+    Current_extraction_records = dplyr::n(),
+    Current_distinct_outcomes = dplyr::n_distinct(Outcome[nzchar(Outcome)]),
+    Current_outcomes = collapse_nonblank(Outcome),
+    Current_POOL_records = sum(Role == "POOL"),
+    Current_SENS_records = sum(Role == "SENS"),
+    Current_SINGLE_records = sum(Role == "SINGLE"),
+    Current_DESC_records = sum(Role == "DESC"),
+    Current_INDIRECT_records = sum(Role == "INDIRECT"),
+    Current_NODATA_records = sum(Role == "NODATA"),
+    Current_EUS_CDS_arm_N_values = collapse_numeric_values(Exp_n_num),
+    Current_ERCP_arm_N_values = collapse_numeric_values(Ctrl_n_num),
+    Current_EUS_CDS_max_outcome_N = if (any(is.finite(Exp_n_num))) max(Exp_n_num, na.rm = TRUE) else NA_real_,
+    Current_ERCP_max_outcome_N = if (any(is.finite(Ctrl_n_num))) max(Ctrl_n_num, na.rm = TRUE) else NA_real_,
+    .groups = "drop"
+  )
+
+# Source-specific tables are also delivered directly for transparent review.
+save_tab(claude_study_descriptives, "01_claude_study_descriptives", "002_Study Level Output")
+save_tab(claude_modifier_descriptives, "02_claude_clinical_modifiers", "002_Study Level Output")
+save_tab(gemini_study_descriptives, "03_gemini_study_inventory", "002_Study Level Output")
+save_tab(gemini_metric_descriptives, "04_gemini_outcome_metrics_profile", "002_Study Level Output")
+
+integrated_study_descriptives = Reduce(
+  function(x, y) merge(x, y, by = "Study", all = TRUE, sort = FALSE),
+  list(
+    current_study_descriptives,
+    claude_study_descriptives,
+    claude_modifier_descriptives,
+    gemini_study_descriptives,
+    gemini_metric_descriptives
+  )
+)
+integrated_study_descriptives = integrated_study_descriptives[
+  order(integrated_study_descriptives$Study), , drop = FALSE
+]
+integrated_study_descriptives$Descriptive_source_coverage = vapply(
+  seq_len(nrow(integrated_study_descriptives)),
+  function(i) {
+    available = c(
+      if (is.finite(integrated_study_descriptives$Current_extraction_records[i])) "Current maindata",
+      if (!is.na(integrated_study_descriptives$Claude_contribution_status[i]) &&
+          nzchar(integrated_study_descriptives$Claude_contribution_status[i])) "Claude",
+      if (!is.na(integrated_study_descriptives$Gemini_study_design[i]) &&
+          nzchar(integrated_study_descriptives$Gemini_study_design[i])) "Gemini"
+    )
+    paste(available, collapse = "; ")
+  },
+  character(1)
+)
+integrated_study_descriptives$Interpretation_note = paste(
+  "Fields prefixed Current, Claude and Gemini retain the value from that source.",
+  "Study-level arm N values are maxima or distinct outcome denominators, not additive participant totals.",
+  "Design, cohort and follow-up differences should be reviewed before subgroup pooling."
+)
+save_tab(integrated_study_descriptives, "05_integrated_study_descriptives", "002_Study Level Output")
+
 # Import every Claude/Gemini CSV table into the main workbook on separate,
 # source-prefixed sheets. Original folders (including the legacy workbooks,
 # all PNG/PDF figures, CSVs and R scripts) remain archived verbatim as well.
@@ -2517,7 +2678,7 @@ run_summary = data.frame(
     "Valid binary rows", "Valid continuous rows", "Valid time-to-event rows",
     "POOL protocol-eligible rows", "SENS protocol-eligible rows",
     "Primary pooled models", "Exploratory pooled models", "Broad reported POPF sensitivity models", "Metafor cross-checks",
-    "Figure files (individual + composite)", "Domain composite figure files", "Claude/Gemini legacy files archived", "Claude/Gemini CSV tables imported", "Standardized current and legacy effect rows", "Excluded mortality rows"
+    "Figure files (individual + composite)", "Domain composite figure files", "Claude/Gemini legacy files archived", "Claude/Gemini CSV tables imported", "Studies with integrated current/Claude/Gemini descriptives", "Standardized current and legacy effect rows", "Excluded mortality rows"
   ),
   Value = c(
     nrow(dat), dplyr::n_distinct(dat$Study), dplyr::n_distinct(dat$Outcome),
@@ -2525,7 +2686,7 @@ run_summary = data.frame(
     nrow(pool_data), nrow(sens_data), nrow(primary_summary),
     sum(model_results_df$Analysis_set == "EXPLORATORY_POOL"),
     sum(model_results_df$Analysis_set == "BROAD_POPF"), nrow(crosscheck_df),
-    length(plot_index), domain_plot_count, sum(legacy_inventory$Files_archived_including_script), length(legacy_csv_paths), nrow(current_legacy_comparison), sum(mortality_rows & !dat$Mortality_window_eligible)
+    length(plot_index), domain_plot_count, sum(legacy_inventory$Files_archived_including_script), length(legacy_csv_paths), nrow(integrated_study_descriptives), nrow(current_legacy_comparison), sum(mortality_rows & !dat$Mortality_window_eligible)
   ),
   stringsAsFactors = FALSE
 )
