@@ -34,6 +34,14 @@ forest_direction_caption = function(measure, outcome = NULL, composite = FALSE) 
 }
 forest_ci_caption = "Squares show individual studies; diamonds mark pooled estimates with thicker 95% CIs. The dashed line marks no effect."
 
+wrap_forest_strip = function(x, width = 34) {
+  vapply(strsplit(as.character(x), "\n", fixed = TRUE), function(parts) {
+    paste(vapply(parts, function(z) {
+      paste(strwrap(z, width = width), collapse = "\n")
+    }, character(1)), collapse = "\n")
+  }, character(1))
+}
+
 make_summary_diamonds = function(x, panel_field, half_height = 0.30) {
   if (!nrow(x)) {
     out = data.frame(
@@ -289,7 +297,8 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
 
       plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
       plot_data$Outcome_section = factor(
-        plot_data$Outcome_section, levels = sort(unique(plot_data$Outcome_section))
+        wrap_forest_strip(plot_data$Outcome_section, 34),
+        levels = wrap_forest_strip(sort(unique(plot_data$Outcome_section)), 34)
       )
       plot_data$Study_label = factor(
         plot_data$Study_label, levels = rev(unique(plot_data$Study_label))
@@ -322,7 +331,11 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
           data = pooled_diamonds,
           size = 3.2, shape = 18
         ) +
-        ggplot2::scale_y_discrete(drop = TRUE, expand = ggplot2::expansion(add = 0.35)) +
+        ggplot2::scale_y_discrete(
+          limits = rev(levels(plot_data$Study_label)),
+          drop = TRUE,
+          expand = ggplot2::expansion(add = 0.35)
+        ) +
         ggplot2::scale_colour_manual(
           values = c("Study" = col_eus, "Pooled" = col_pool),
           labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
@@ -475,8 +488,8 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
     levels = unique(c(study_levels, pooled_levels))
   )
   plot_data$Endpoint_panel = factor(
-    plot_data$Endpoint_panel,
-    levels = unique(study_plot$Endpoint_panel)
+    wrap_forest_strip(plot_data$Endpoint_panel, 52),
+    levels = wrap_forest_strip(unique(study_plot$Endpoint_panel), 52)
   )
   plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
 
