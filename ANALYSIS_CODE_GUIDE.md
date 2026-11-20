@@ -52,11 +52,11 @@ Arm denominators shown in descriptive summaries are outcome-level values or maxi
 - `008_Protocol Audit`: record-level eligibility, pooling trace, harmonization crosswalk and protocol templates.
 - `009_Previous AI Analyses`: verbatim Claude/Gemini archives and standardized legacy/current comparisons.
 
-The master workbook `all_tables.xlsx` contains current tables plus separately named Claude/Gemini source tables. Forest plots use short titles, compact lane labels and concise axes. Definition/design strata appear once as panel headers, not repeatedly beside every study. Individual studies use squares; pooled estimates use filled diamonds spanning the pooled 95% CI. Funnel and coverage plots omit explanatory captions when the displayed axes and legend already provide the needed context.
+The master workbook `all_tables.xlsx` contains current tables plus separately named Claude/Gemini source tables. Forest plots use shorter titles, compact lane labels and concise axes. Definition/design strata appear once as panel headers rather than being repeated beside every study. Individual studies use squares; pooled estimates use filled diamonds spanning the pooled 95% CI. Shared captions retain the no-effect reference and the direction-of-effect guidance for RR, HR and continuous outcomes; the coverage plot also states that POOL and SENS records are not combined.
 
 ## Code simplification and figure conventions
 
-The legacy CSV loader caches each file so descriptive summaries and workbook sheets reuse the same import. Legacy outcome names and definition scopes are canonicalized once per result row. A shared forest-diamond helper and shared axis-label function keep individual and composite forest plots consistent. Repeated subtitles and captions have been removed; clinical caveats remain in the methods notes and audit tables.
+The legacy CSV loader caches each file so descriptive summaries and workbook sheets reuse the same import. Blank-cell normalisation happens on a copy, preserving the imported table used in the workbook. Legacy outcome names and definition scopes are canonicalized once per result row and reused in output fields and comparability notes. A shared forest-diamond helper, axis-label function and caption helpers keep individual and composite forest plots consistent. The code changes remove repeated reads and repeated calculations without changing input records, model strata or pooled model settings.
 
 ## Reproducibility and checks
 
