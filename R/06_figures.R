@@ -13,16 +13,39 @@ forest_axis_label = function(measure) {
   if (measure == "SMD") return("Hedges' g (standardised mean difference)")
   "Mean difference (EUS-CDS − ERCP; outcome-specific units)"
 }
-forest_direction_label = function(outcome) {
+forest_direction_label = function(outcome, measure = "RR") {
+  outcome_text = as.character(outcome)
   success_outcome = grepl(
     "success|r0 resection|successful drainage|patency",
-    as.character(outcome), ignore.case = TRUE
+    outcome_text, ignore.case = TRUE
   )
-  if (success_outcome) {
-    "Left RR < 1: favours ERCP | Right RR > 1: favours EUS-CDS"
-  } else {
-    "Left RR < 1: favours EUS-CDS | Right RR > 1: favours ERCP"
+  lower_is_better = grepl(
+    "operative time|operation time|blood loss|length of stay|hospital stay",
+    outcome_text, ignore.case = TRUE
+  )
+
+  if (measure == "RR") {
+    if (success_outcome) {
+      return("LEFT: RR < 1 favours ERCP  |  RIGHT: RR > 1 favours EUS-CDS")
+    }
+    return("LEFT: RR < 1 favours EUS-CDS  |  RIGHT: RR > 1 favours ERCP")
   }
+  if (measure == "HR") {
+    return("LEFT: HR < 1 means lower event hazard with EUS-CDS  |  RIGHT: HR > 1 means lower event hazard with ERCP")
+  }
+  if (measure %in% c("MD", "SMD")) {
+    if (lower_is_better) {
+      return("LEFT: negative MD = lower with EUS-CDS (favours EUS-CDS)  |  RIGHT: positive MD = lower with ERCP (favours ERCP)")
+    }
+    return("LEFT: negative MD = lower with EUS-CDS  |  RIGHT: positive MD = lower with ERCP (clinical benefit is outcome-specific)")
+  }
+  ""
+}
+
+forest_panel_label = function(base_label, outcome, measure) {
+  direction = forest_direction_label(outcome, measure)
+  if (!nzchar(direction)) return(base_label)
+  paste(base_label, direction, sep = "\n")
 }
 
 forest_direction_caption = function(measure, outcome = NULL, composite = FALSE) {
@@ -269,11 +292,12 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
     measure = unique(x$Analysis_measure)[1]
     if (length(measure) != 1L || is.na(measure)) next
     plot_data = data.frame(
-      Panel_label = paste(
-        x$Definition_label, x$Study_design,
-        if (measure == "RR") vapply(x$Outcome, forest_direction_label, character(1)) else "",
-        sep = "\n"
-      ),
+      Panel_label = vapply(seq_len(nrow(x)), function(i) {
+        forest_panel_label(
+          paste(x$Definition_label[i], x$Study_design[i], sep = "\n"),
+          x$Outcome[i], measure
+        )
+      }, character(1)),
       Study_label = compact_study_label(x$Study, x$Dataset_class),
       Estimate = x$Estimate, CI_low = x$CI95_low_calc, CI_high = x$CI95_high_calc,
       Series = "Study", stringsAsFactors = FALSE
@@ -294,7 +318,10 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
       ]
       if (!nrow(pooled)) return(NULL)
       data.frame(
-        Panel_label = paste(g$Definition_label, g$Study_design, sep = "\n"),
+        Panel_label = forest_panel_label(
+          paste(g$Definition_label, g$Study_design, sep = "\n"),
+          outcome, measure
+        ),
         Study_label = "Pooled estimate",
         Estimate = pooled$Random_effect_estimate[1],
         CI_low = pooled$CI95_low[1], CI_high = pooled$CI95_high[1],
@@ -454,8 +481,10 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
       if (!nrow(x)) next
 
       x$Outcome_section = compact_outcome_panel(x)
-      if (measure == "RR") {
-        direction_by_outcome = vapply(x$Outcome, forest_direction_label, character(1))
+      if (measure %in% c("RR", "HR", "MD", "SMD")) {
+        direction_by_outcome = vapply(
+          x$Outcome, function(z) forest_direction_label(z, measure), character(1)
+        )
         x$Outcome_section = paste(x$Outcome_section, direction_by_outcome, sep = "\n")
       }
       study_plot = data.frame(
@@ -645,7 +674,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
 
   x$Endpoint_panel = paste(
     compact_outcome_panel(x),
-    vapply(x$Outcome, forest_direction_label, character(1)),
+    vapply(x$Outcome, function(z) forest_direction_label(z, "RR"), character(1)),
     sep = "\n"
   )
 
@@ -857,12 +886,11 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
                                          ncol = 1L) {
   if (is.null(rows) || !nrow(rows)) return(invisible(NULL))
   if (!"Protocol_panel" %in% names(rows)) rows$Protocol_panel = rows$Outcome
-  if (measure == "RR") {
-    rows$Protocol_panel = paste(
-      rows$Protocol_panel,
-      vapply(rows$Outcome, forest_direction_label, character(1)),
-      sep = "\n"
+  if (measure %in% c("RR", "HR", "MD", "SMD")) {
+    direction_by_outcome = vapply(
+      rows$Outcome, function(z) forest_direction_label(z, measure), character(1)
     )
+    rows$Protocol_panel = paste(rows$Protocol_panel, direction_by_outcome, sep = "\n")
   }
   study_plot = data.frame(
     Panel = rows$Protocol_panel,

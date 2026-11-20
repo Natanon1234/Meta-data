@@ -591,6 +591,9 @@ jobs:
             "refactor/simplify-analysis-pipeline"
             "improve/single-pipeline-publication-figures-2026-11"
             "add-input-summary-graphs-2026-11"
+            "fix/visible-pooled-diamonds-and-main-outcome-coverage-2026-11"
+            "fix/publication-review-validation-and-figure-directions-2026-11"
+            "refine-forest-direction-labels-2026-11"
           )
           for branch in "${merged_branches[@]}"; do
             if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
