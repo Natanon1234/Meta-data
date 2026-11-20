@@ -331,9 +331,11 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
           values = c("Study" = 15, "Pooled" = 18),
           labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
         ) +
-        ggplot2::facet_grid(
-          Outcome_section ~ ., scales = scale_mode, space = "free_y",
-          drop = TRUE, switch = "y"
+        ggplot2::facet_wrap(
+          ~Outcome_section,
+          ncol = 2,
+          scales = "free",
+          strip.position = "top"
         ) +
         ggplot2::labs(
           title = paste(domain, "outcomes"),
@@ -343,15 +345,16 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary) {
         ) +
         theme_pub(8.5) +
         ggplot2::theme(
-          axis.text.y = ggplot2::element_text(size = 6.5),
+          axis.text.y = ggplot2::element_text(size = 7.0),
           strip.text = ggplot2::element_text(hjust = 0, face = "bold", size = 8.5),
-          panel.spacing = grid::unit(0.55, "lines"),
+          panel.spacing = grid::unit(0.9, "lines"),
           legend.position = "bottom"
         )
       if (measure %in% c("RR", "HR")) p = p + ggplot2::scale_x_log10()
 
       n_sections = dplyr::n_distinct(plot_data$Outcome_section)
-      height = min(32, max(6, 2.4 + 0.34 * nrow(plot_data) + 0.75 * n_sections))
+      n_rows_per_col = ceiling(n_sections / 2),
+      height = min(20, max(6.5, 2.6 + 0.62 * n_rows_per_col + 0.32 * nrow(plot_data)))
       filename = paste(lane, measure, safe_name(domain), "combined", sep = "_")
       save_plot(p, filename, "004_Pooled Plot", width = 12.5, height = height)
       plot_index[[length(plot_index) + 1L]] <<- data.frame(
@@ -469,7 +472,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
   pooled_levels = unique(pooled_parts[[1]]$Study_label)
   plot_data$Study_label = factor(
     plot_data$Study_label,
-    levels = rev(unique(c(study_levels, pooled_levels)))
+    levels = unique(c(study_levels, pooled_levels))
   )
   plot_data$Endpoint_panel = factor(
     plot_data$Endpoint_panel,
@@ -514,12 +517,11 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
       size = 3.5,
       shape = 18
     ) +
-    ggplot2::facet_grid(
-      Endpoint_panel ~ .,
+    ggplot2::facet_wrap(
+      ~Endpoint_panel,
+      ncol = 1,
       scales = "free_y",
-      space = "free_y",
-      drop = TRUE,
-      switch = "y"
+      strip.position = "top"
     ) +
     ggplot2::scale_x_log10(
       breaks = c(0.25, 0.5, 1, 2, 4, 8),
@@ -561,8 +563,7 @@ write_primary_outcomes_figure = function(lane_rows, lane_summary) {
     ) +
     theme_pub(9) +
     ggplot2::theme(
-      strip.placement = "outside",
-      strip.text.y.left = ggplot2::element_text(
+      strip.text = ggplot2::element_text(
         hjust = 0,
         face = "bold",
         size = 8.5
