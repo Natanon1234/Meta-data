@@ -191,7 +191,7 @@ if (nrow(publication_bias_summaries)) {
       } else {
         paste(summary_row$Outcome, "funnel plot")
       }
-      funnel_title = paste(strwrap(funnel_title, width = 52), collapse = "\\n")
+      funnel_title = paste(strwrap(funnel_title, width = 52), collapse = "\n")
       p_funnel = ggplot2::ggplot(z, ggplot2::aes(x = TE, y = seTE)) +
         ggplot2::geom_line(
           data = funnel_band,
