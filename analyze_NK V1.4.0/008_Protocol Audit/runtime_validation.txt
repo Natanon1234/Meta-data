@@ -5,7 +5,7 @@ Dataset descriptive-characteristic rows: 20
 Integrated Claude/Gemini/current study profiles: 7
 Broad reported POPF sensitivity studies: 3
 Broad reported POPF denominators/events: 26/118 vs 80/316
-Domain composite figures validated: 29
+Domain composite figures validated: 4
 Historical Claude/Gemini result files archived (R source excluded): 192
 Claude/Gemini CSV tables copied into workbook: 23
 Legacy pooled result rows standardized: 70
@@ -20,8 +20,8 @@ Major morbidity studies: 2
 Median audit rows with Wan-derived estimates: 0/16
 Median audit rows retaining extracted analysis mean/SDs: 15/16
 Median audit rows not converted: 1/16
-PNG figures validated: 188
-PDF figures validated: 188
+PNG figures validated: 118
+PDF figures validated: 118
 600-dpi primary-outcomes TIFF validated: Fig2_primary_outcomes_combined.tiff
 Workbook worksheets: 81
 
