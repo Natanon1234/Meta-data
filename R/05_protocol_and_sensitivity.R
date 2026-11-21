@@ -151,7 +151,7 @@ focused_secondary_data = dplyr::bind_rows(
   ),
   harmonise_focus_rows(
     focus_pool_rows(grepl(
-      "bile leak|biliary fistula",
+      "bile leak|biliary leak|biliary fistula",
       tolower(paste(effect_rows$Outcome_source, effect_rows$Outcome)), perl = TRUE
     )),
     "Biliary leak / fistula (mixed grading sensitivity)",
@@ -232,6 +232,18 @@ if (nrow(focused_secondary_data)) {
 # Broad composites retain each source's reported definition and are labelled
 # as sensitivity analyses; the three outcome constructs remain separate.
 focused_preoperative_data = dplyr::bind_rows(
+  harmonise_focus_rows(
+    focus_pool_rows(effect_rows$Outcome == "Stent obstruction before surgery"),
+    "Stent obstruction before surgery",
+    "Stent obstruction only; migration remains separate because patient-level overlap is unavailable",
+    caution = TRUE
+  ),
+  harmonise_focus_rows(
+    focus_pool_rows(effect_rows$Outcome == "Stent migration before surgery"),
+    "Stent migration before surgery",
+    "Migration component only; obstruction is analysed separately because patient-level overlap is unavailable",
+    caution = TRUE
+  ),
   harmonise_focus_rows(
     focus_pool_rows(effect_rows$Outcome %in% c(
       "Overall endoscopic complications",

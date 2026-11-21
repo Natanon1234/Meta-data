@@ -113,7 +113,8 @@ jobs:
 
           summary <- openxlsx::read.xlsx(xlsx, sheet = "13_run_summary")
           metric <- setNames(summary$Value, summary$Metric)
-          stopifnot(as.numeric(metric[["Input rows"]]) == 122)
+          expected_input_rows <- 125L
+          stopifnot(as.numeric(metric[["Input rows"]]) == expected_input_rows)
           stopifnot(as.numeric(metric[["Studies"]]) == 7)
 
           descriptive_path <- file.path(out, "002_Study Level Output", "06_dataset_descriptive_characteristics.csv")
@@ -222,8 +223,12 @@ jobs:
             file.path(out, "008_Protocol Audit", "02_source_record_pooling_audit.csv"),
             stringsAsFactors = FALSE, check.names = FALSE
           )
-          if (nrow(pool_audit) != 122L || anyDuplicated(pool_audit$ES_number)) {
+          if (nrow(pool_audit) != expected_input_rows || anyDuplicated(pool_audit$ES_number)) {
             stop("Source-record pooling audit is incomplete or contains duplicate extraction IDs.")
+          }
+          required_new_records <- c("123", "124", "125")
+          if (!all(required_new_records %in% as.character(pool_audit$ES_number))) {
+            stop("Separate Janet/Belfil stent-migration source records are missing from the pooling audit.")
           }
           required_pool_fields <- c(
             "ES_number", "Study", "Outcome_source", "Outcome", "Definition_label",
@@ -302,14 +307,18 @@ jobs:
             , drop = FALSE
           ]
           preoperative_expected <- c(
+            "Stent obstruction before surgery",
+            "Stent migration before surgery",
             "Preoperative drainage-related adverse events (broad composite)",
             "Preoperative cholangitis / sepsis",
             "Post-drainage pancreatitis"
           )
-          if (nrow(focused_preoperative) != 3L ||
+          if (nrow(focused_preoperative) != length(preoperative_expected) ||
               !all(preoperative_expected %in% focused_preoperative$Outcome) ||
-              any(focused_preoperative$k_studies != 2L)) {
-            stop("Three separate preoperative sensitivity pools must each contain two independent cohorts.")
+              any(focused_preoperative$k_studies[
+                match(preoperative_expected, focused_preoperative$Outcome)
+              ] != 2L)) {
+            stop("Five separate preoperative sensitivity pools (obstruction, migration, drainage composite, cholangitis/sepsis, pancreatitis) must each contain two independent cohorts.")
           }
           focused_mortality <- model_all[
             model_all$Analysis_set == "BROAD_MORTALITY" &
@@ -358,7 +367,21 @@ jobs:
             stop("CR-POPF grade B/C pool does not match the two compatible source cohorts.")
           }
           if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 2L) stop("Major morbidity primary pool did not contain exactly two studies.")
-          if (any(primary$Outcome == "Postoperative mortality")) stop("Single-study 90-day mortality was incorrectly pooled.")
+          strict_mortality <- primary[
+            primary$Outcome == "Postoperative mortality" &
+              primary$Mortality_window == "90-day",
+            , drop = FALSE
+          ]
+          if (nrow(strict_mortality) != 1L ||
+              strict_mortality$k_studies[1] != 2L ||
+              strict_mortality$n_EUS_CDS[1] != 75 ||
+              strict_mortality$n_ERCP[1] != 190) {
+            stop("Protocol 90-day mortality must pool exactly the two eligible cohorts (Janet and Belfil).")
+          }
+          if (any(primary$Outcome == "Postoperative mortality" &
+                  !primary$Mortality_window %in% c("30-day", "90-day"))) {
+            stop("Mortality with an ineligible follow-up window entered the primary pool.")
+          }
           protocol_folder <- file.path(out, "010_Protocol Outcomes")
           expected_protocol_files <- c(
             "01_Data/00_protocol_outcome_status.csv",
@@ -560,6 +583,8 @@ jobs:
             paste0("Protocol-focused reoperation studies pooled: ", focused_reoperation$k_studies[1]),
             paste0("Protocol-focused hospital length-of-stay studies pooled: ", focused_los$k_studies[1]),
             paste0("Separate preoperative sensitivity models: ", nrow(focused_preoperative)),
+            paste0("Preoperative stent-obstruction studies pooled: ", focused_preoperative$k_studies[focused_preoperative$Outcome == "Stent obstruction before surgery"][1]),
+            paste0("Preoperative stent-migration studies pooled: ", focused_preoperative$k_studies[focused_preoperative$Outcome == "Stent migration before surgery"][1]),
             paste0("Preoperative drainage-related adverse-event studies pooled: ", focused_preoperative$k_studies[focused_preoperative$Outcome == "Preoperative drainage-related adverse events (broad composite)"][1]),
             paste0("Preoperative cholangitis/sepsis studies pooled: ", focused_preoperative$k_studies[focused_preoperative$Outcome == "Preoperative cholangitis / sepsis"][1]),
             paste0("Post-drainage pancreatitis studies pooled: ", focused_preoperative$k_studies[focused_preoperative$Outcome == "Post-drainage pancreatitis"][1]),
@@ -567,6 +592,7 @@ jobs:
             paste0("Primary pooled models: ", nrow(primary)),
             paste0("Strict clinically significant POPF studies: ", popf$k_studies[1]),
             paste0("Major morbidity studies: ", morbidity$k_studies[1]),
+            paste0("Protocol 90-day mortality studies pooled: ", strict_mortality$k_studies[1]),
             paste0("Median audit rows with Wan-derived estimates: ", sum(converted, na.rm = TRUE), "/", nrow(median_audit)),
             paste0("Median audit rows retaining extracted analysis mean/SDs: ", sum(source_retained, na.rm = TRUE), "/", nrow(median_audit)),
             paste0("Median audit rows not converted: ", sum(not_converted, na.rm = TRUE), "/", nrow(median_audit)),

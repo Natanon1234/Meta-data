@@ -603,9 +603,11 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
       if (!nrow(plot_data)) next
 
       plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
+      wrapped_sections = wrap_forest_strip(plot_data$Outcome_section, 34)
+      wrapped_levels = unique(wrap_forest_strip(sort(unique(plot_data$Outcome_section)), 34))
       plot_data$Outcome_section = factor(
-        wrap_forest_strip(plot_data$Outcome_section, 34),
-        levels = wrap_forest_strip(sort(unique(plot_data$Outcome_section)), 34)
+        wrapped_sections,
+        levels = wrapped_levels
       )
       plot_data = add_forest_y_positions(plot_data, "Outcome_section")
       y_breaks = plot_data$Y_position
@@ -780,7 +782,7 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
       "Major morbidity (Clavien-Dindo >= IIIa)" = "Major morbidity (CD III+)",
       "Reported POPF (mixed grading certainty)" = "Reported POPF (mixed grading)",
       "Postoperative mortality (mixed reported follow-up)" = "Mortality (mixed follow-up)",
-      "Postoperative mortality" = "90-day mortality (1 study)",
+      "Postoperative mortality" = "90-day mortality",
       "R0 resection" = "R0 resection†",
       "Reoperation / revision surgery" = "Reoperation / revision",
       "Intra-abdominal infection / abscess / collection" = "Abscess/collection*",
@@ -793,6 +795,8 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
       "Hospital length of stay (days; mixed reporting)" = "Hospital length of stay†",
       "Operative time (minutes)" = "Operative time†",
       "Intraoperative blood loss (mL)" = "Blood loss†",
+      "Stent obstruction before surgery" = "Stent obstruction†",
+      "Stent migration before surgery" = "Stent migration†",
       "Preoperative drainage-related adverse events (broad composite)" = "Preoperative adverse events*",
       "Preoperative cholangitis / sepsis" = "Cholangitis/sepsis*",
       "Post-drainage pancreatitis" = "Post-drainage pancreatitis"
@@ -842,6 +846,7 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
   rows$Panel = short_panel(as.character(rows$Outcome))
   panel_names = unique(rows$Panel)
   table_rows = list()
+  table_rule_rows = list()
   plot_rows = list()
   diamond_rows = list()
   null_rows = list()
@@ -923,11 +928,11 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
       }
       table_rows[[length(table_rows) + 1L]] = data.frame(
         Panel = panel, Y_position = 0,
-        Study_text = "Random effects",
+        Study_text = "Random-effects model",
         EUS_text = pooled_eus,
         ERCP_text = pooled_ercp,
         Effect_text = fmt_effect(pooled_est, pooled_low, pooled_high, measure),
-        Header = FALSE, stringsAsFactors = FALSE
+        Header = TRUE, stringsAsFactors = FALSE
       )
       plot_rows[[length(plot_rows) + 1L]] = data.frame(
         Panel = panel, Y_position = 0,
@@ -997,6 +1002,23 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
       Header = TRUE, stringsAsFactors = FALSE
     )
 
+    # Publication-style source-data table rules: top/header rules, subtle
+    # separators between study rows, and a clear bracket around the pooled row.
+    rule_y = c(
+      nrow(z) + 1.62, nrow(z) + 0.62,
+      if (nrow(z) > 1L) seq(1.5, nrow(z) - 0.5, by = 1) else numeric(),
+      if (nrow(pooled)) c(0.48, -0.48) else numeric()
+    )
+    rule_type = c(
+      "major", "major",
+      if (nrow(z) > 1L) rep("minor", nrow(z) - 1L) else character(),
+      if (nrow(pooled)) c("major", "major") else character()
+    )
+    table_rule_rows[[length(table_rule_rows) + 1L]] = data.frame(
+      Panel = panel, X_start = x_study - 0.08, X_end = x_ercp + 0.62,
+      Y = rule_y, Rule_type = rule_type, stringsAsFactors = FALSE
+    )
+
     null_rows[[length(null_rows) + 1L]] = data.frame(
       Panel = panel, X_null = x_null,
       Y_min = -0.30, Y_max = nrow(z) + 0.75
@@ -1045,10 +1067,21 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
   tick_data = do.call(rbind, tick_rows)
   direction_data = do.call(rbind, direction_rows)
   diamond_data = if (length(diamond_rows)) do.call(rbind, diamond_rows) else data.frame()
+  table_rule_data = do.call(rbind, table_rule_rows)
 
   study_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
   pooled_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
   p = ggplot2::ggplot() +
+    ggplot2::geom_segment(
+      data = table_rule_data[table_rule_data$Rule_type == "major", , drop = FALSE],
+      ggplot2::aes(x = X_start, xend = X_end, y = Y, yend = Y),
+      inherit.aes = FALSE, colour = col_grey, linewidth = 0.52
+    ) +
+    ggplot2::geom_segment(
+      data = table_rule_data[table_rule_data$Rule_type == "minor", , drop = FALSE],
+      ggplot2::aes(x = X_start, xend = X_end, y = Y, yend = Y),
+      inherit.aes = FALSE, colour = "grey82", linewidth = 0.30
+    ) +
     ggplot2::geom_vline(
       data = null_data,
       ggplot2::aes(xintercept = X_null),
@@ -1224,6 +1257,28 @@ morbidity_primary = primary_summary[
   primary_summary$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)" &
     primary_summary$Protocol_category == "Main", , drop = FALSE
 ]
+# A mortality estimate is pooled only when at least two independent cohorts
+# report a protocol-eligible 30-/90-day window. If only one eligible cohort is
+# available, retain it as a single-study result and do not create a pooled row.
+eligible_mortality_pool_rows = pool_data[
+  pool_data$Outcome == "Postoperative mortality" &
+    pool_data$Protocol_category == "Main" &
+    pool_data$Mortality_window_eligible,
+  , drop = FALSE
+]
+eligible_mortality_k = dplyr::n_distinct(eligible_mortality_pool_rows$Study)
+mortality_primary = primary_summary[
+  primary_summary$Outcome == "Postoperative mortality" &
+    primary_summary$Protocol_category == "Main" &
+    primary_summary$Mortality_window %in% c("30-day", "90-day"),
+  , drop = FALSE
+]
+mortality_pool_ok = if (eligible_mortality_k >= 2L) {
+  nrow(mortality_primary) == 1L &&
+    mortality_primary$k_studies[1] == eligible_mortality_k
+} else {
+  nrow(mortality_primary) == 0L
+}
 runtime_invariants = data.frame(
   Check = c(
     "Source record identifiers are present and unique",
@@ -1231,7 +1286,7 @@ runtime_invariants = data.frame(
     "Protocol mortality models use 30- or 90-day follow-up only",
     "CR-POPF main outcome has two independent contributing studies",
     "Major morbidity main outcome has two independent contributing studies",
-    "Single-study 90-day mortality is not pooled",
+    "Eligible 30-/90-day mortality is pooled only when at least two independent cohorts are available",
     "Pooled model records are independent by study",
     "All pooled estimates and confidence limits are finite"
   ),
@@ -1241,7 +1296,7 @@ runtime_invariants = data.frame(
     if (!any(pool_data$Outcome == "Postoperative mortality" & !pool_data$Mortality_window_eligible)) "PASS" else "FAIL",
     if (nrow(popf_primary) == 1L && popf_primary$k_studies[1] == 2L) "PASS" else "FAIL",
     if (nrow(morbidity_primary) == 1L && morbidity_primary$k_studies[1] == 2L) "PASS" else "FAIL",
-    if (!any(primary_summary$Outcome == "Postoperative mortality")) "PASS" else "FAIL",
+    if (mortality_pool_ok) "PASS" else "FAIL",
     if (!nrow(model_results_df) || all(model_results_df$k_records == model_results_df$k_studies)) "PASS" else "FAIL",
     if (!nrow(model_results_df) || all(
       is.finite(model_results_df$Random_effect_estimate) &
@@ -1346,7 +1401,7 @@ primary_focus_rows_all = dplyr::bind_rows(
 )
 primary_focus_summary = dplyr::bind_rows(
   primary_summary[
-    primary_summary$Outcome %in% primary_outcome_names[1:2] &
+    primary_summary$Outcome %in% primary_outcome_names &
       primary_summary$Protocol_category == "Main", , drop = FALSE
   ],
   broad_popf_summary,
@@ -1621,9 +1676,10 @@ coverage = dat %>%
   dplyr::ungroup() %>%
   dplyr::mutate(Role = factor(Role, levels = role_levels),
                 Outcome_panel = Outcome_panel)
+wrapped_coverage = wrap_forest_strip(coverage$Outcome_panel, 40)
 coverage$Outcome_panel = factor(
-  wrap_forest_strip(coverage$Outcome_panel, 40),
-  levels = rev(wrap_forest_strip(unique(coverage$Outcome_panel), 40))
+  wrapped_coverage,
+  levels = rev(unique(wrapped_coverage))
 )
 p_coverage = ggplot2::ggplot(coverage, ggplot2::aes(x = Study, y = Outcome_panel, fill = Role)) +
   ggplot2::geom_tile(colour = "white", linewidth = 0.7) +
@@ -1712,9 +1768,9 @@ dataset_n_long = dplyr::bind_rows(
   dataset_plot_data %>%
     dplyr::transmute(Dataset_label, Study, Arm = "ERCP", N = ERCP_N_max)
 ) %>% dplyr::filter(is.finite(N), N > 0)
-dataset_n_levels = rev(dataset_plot_data$Dataset_label[
+dataset_n_levels = rev(unique(dataset_plot_data$Dataset_label[
   dataset_plot_data$Dataset_label %in% unique(as.character(dataset_n_long$Dataset_label))
-])
+]))
 dataset_n_long$Dataset_label = factor(dataset_n_long$Dataset_label, levels = dataset_n_levels)
 p_dataset_n = ggplot2::ggplot(
   dataset_n_long,
