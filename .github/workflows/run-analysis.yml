@@ -99,6 +99,10 @@ jobs:
             "07_outcome_harmonization_crosswalk",
             "15_harmonized_outcome_results_all_lanes",
             "16_popf_strict_vs_broad_sensitivity",
+            "17_model_CI_comparison",
+            "18_summary_findings_abs_effect",
+            "19_exploratory_RD_sensitivity",
+            "20_optimal_information_size",
             "01_claude_study_descriptives",
             "02_claude_clinical_modifiers",
             "03_gemini_study_inventory",
@@ -110,6 +114,21 @@ jobs:
           ), 1, 31)
           missing_sheets <- setdiff(required_sheets, sheets)
           if (length(missing_sheets)) stop("Workbook sheets missing: ", paste(missing_sheets, collapse = ", "))
+
+          model_ci <- openxlsx::read.xlsx(xlsx, sheet = "17_model_CI_comparison")
+          if (!nrow(model_ci) || !any(model_ci$Primary_method)) {
+            stop("Supplementary estimator/CI comparison table is missing its primary-method reference.")
+          }
+          sof_abs <- openxlsx::read.xlsx(xlsx, sheet = "18_summary_findings_abs_effect")
+          if (nrow(sof_abs) < 2L || any(!grepl("Not yet assessed", sof_abs$GRADE_certainty))) {
+            stop("Absolute-effects Summary-of-Findings table is missing or overstates GRADE completion.")
+          }
+          rd_sens <- openxlsx::read.xlsx(xlsx, sheet = "19_exploratory_RD_sensitivity")
+          if (nrow(rd_sens) < 2L) stop("Exploratory risk-difference sensitivity table is incomplete.")
+          ois <- openxlsx::read.xlsx(xlsx, sheet = "20_optimal_information_size")
+          if (nrow(ois) < 2L || any(!grepl("not a formal", ois$Status, ignore.case = TRUE))) {
+            stop("Exploratory OIS table must be marked as non-GRADE planning information.")
+          }
 
           summary <- openxlsx::read.xlsx(xlsx, sheet = "13_run_summary")
           metric <- setNames(summary$Value, summary$Metric)

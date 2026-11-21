@@ -693,6 +693,36 @@ if (object_ok) {
   )
 }
 
+# Supplementary Claude-inspired outputs are required for this run; these
+# do not alter protocol primary estimands or GRADE judgements.
+expected_primary_comparison_groups = sum(
+  model_results_df$Analysis_set == "POOL" & model_results_df$k_studies >= 2L
+)
+add_qa(
+  "Supplementary estimator/CI comparison table",
+  if (nrow(model_ci_comparison) >= expected_primary_comparison_groups * 5L &&
+      any(model_ci_comparison$Primary_method)) "PASS" else "FAIL",
+  paste0("Rows: ", nrow(model_ci_comparison), "; expected at least ",
+         expected_primary_comparison_groups * 5L, " (five methods per pooled primary group).")
+)
+add_qa(
+  "Absolute-effects Summary-of-Findings table",
+  if (nrow(summary_of_findings_absolute) >= 2L &&
+      all(grepl("Not yet assessed", summary_of_findings_absolute$GRADE_certainty))) "PASS" else "FAIL",
+  "Uses crude aggregate ERCP risk as illustrative baseline; GRADE certainty remains reviewer-assessed."
+)
+add_qa(
+  "Exploratory pooled risk-difference sensitivity",
+  if (nrow(risk_difference_sensitivity) >= 2L) "PASS" else "FAIL",
+  "Separate additive-scale sensitivity; the protocol primary binary estimand remains RR."
+)
+add_qa(
+  "Exploratory optimal information size table",
+  if (nrow(optimal_information_size) >= 2L &&
+      all(grepl("not a formal", optimal_information_size$Status, ignore.case = TRUE))) "PASS" else "FAIL",
+  "Planning diagnostic only; not a formal protocol or GRADE OIS calculation."
+)
+
 qa_failures = qa_checks[qa_checks$Status == "FAIL", , drop = FALSE]
 qa_review = qa_checks[qa_checks$Status == "REVIEW", , drop = FALSE]
 save_tab(qa_checks, "99_quality_gate", "008_Protocol Audit")

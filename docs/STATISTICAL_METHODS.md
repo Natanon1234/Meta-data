@@ -74,3 +74,15 @@ For preoperative stent dysfunction, stent obstruction and stent migration are an
 
 
 Source-specific outcome denominators must supersede cohort arm sizes when a table footnote identifies missing outcome data. In particular, Fritzsche 2025 hospital LOS uses n=40 EUS-CDS and n=121 ERCP in the matched cohort and n=40 EUS-CDS and n=863 ERCP in the unmatched cohort. Janet 2023 postoperative death is assigned to the 90-day postoperative window based on the Methods definition (post-PD complications through day 90 and postoperative morbidity before discharge or within 90 days); the PP mortality text/table percentage mismatch remains a data-quality note.
+
+
+## Supplementary robustness and absolute-effects outputs (21 November 2026)
+
+The pipeline now exports four supplementary tables inspired by the supplied Claude analysis:
+
+- **Estimator and confidence-interval comparison**: REML with the primary modified/ad hoc Hartung–Knapp interval, REML with unmodified Hartung–Knapp, REML with Wald intervals, DerSimonian–Laird with modified Hartung–Knapp intervals, and common-effect inverse-variance estimates. All methods reuse the same study-level effect sizes and variances within each outcome stratum. The registered REML + modified Hartung–Knapp result remains primary.
+- **Absolute-effects Summary-of-Findings table**: converts pooled RR to illustrative events per 1,000 using the crude aggregate ERCP risk in included cohorts. This is an unadjusted baseline, not a standardized estimate. GRADE certainty remains unassessed until independent reviewers complete the protocol assessment.
+- **Exploratory risk-difference sensitivity**: additive-scale pooled risk differences are reported separately from the protocol primary RR.
+- **Exploratory optimal information size**: estimates the sample needed to detect a 25% relative risk reduction with 80% power and two-sided alpha 0.05 at crude ERCP risk. This is a planning diagnostic only, not specified in V1.0.1 and not a formal GRADE OIS judgement.
+
+The SMD forest approach in the supplied Claude script was not adopted for operative time, blood loss or length of stay because these outcomes are measured in common units and remain pooled as mean differences (MD). Automatic package installation and output-directory deletion were also not adopted; the repository's controlled GitHub Actions pipeline remains the execution environment.
