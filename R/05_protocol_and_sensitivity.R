@@ -233,6 +233,12 @@ if (nrow(focused_secondary_data)) {
 # as sensitivity analyses; the three outcome constructs remain separate.
 focused_preoperative_data = dplyr::bind_rows(
   harmonise_focus_rows(
+    focus_pool_rows(effect_rows$Outcome == "Stent obstruction before surgery"),
+    "Stent obstruction before surgery",
+    "Stent obstruction only; migration remains separate because patient-level overlap is unavailable",
+    caution = TRUE
+  ),
+  harmonise_focus_rows(
     focus_pool_rows(effect_rows$Outcome %in% c(
       "Overall endoscopic complications",
       "Preoperative (drainage-related) adverse events"

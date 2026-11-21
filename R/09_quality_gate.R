@@ -351,6 +351,7 @@ if (object_ok) {
     , drop = FALSE
   ]
   focused_preop_expected = c(
+    "Stent obstruction before surgery",
     "Preoperative drainage-related adverse events (broad composite)",
     "Preoperative cholangitis / sepsis",
     "Post-drainage pancreatitis"

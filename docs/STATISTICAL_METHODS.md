@@ -62,6 +62,9 @@ Clavien-Dindo III+ morbidity and CR-POPF are displayed as separate outcomes, not
 
 Continuous outcomes are kept in their original units and pooled as mean differences only when units match. Filled diamonds span the fitted pooled 95% confidence intervals. The protocol-focused forest figures use a compact source-data table on the left (study, EUS-CDS n/N or mean/SD, ERCP n/N or mean/SD), study and pooled estimates, and short outcome-specific direction labels below the effect axis. Adverse outcomes and success outcomes (such as R0 resection) use the correct, reversed favour directions.
 
+
+Preoperative recurrent biliary obstruction is not treated as a single composite when its components are reported separately. Stent obstruction and stent migration are retained as distinct endpoints unless the source provides a patient-level de-duplicated composite. In the Janet 2023 and Belfil 2026 tables, obstruction and migration are separate rows; adding them could double-count patients. The currently analyzable stent-obstruction pool uses obstruction events only. Janet migration denominators cannot be uniquely recovered from the rounded percentages and are retained descriptively; Belfil migration is a single-study descriptive result.
+
 ## 13. Reproducibility
 
 All current estimates are recalculated from `maindata.csv`. Historical Claude/Gemini aggregate estimates are comparison material only and are never entered into current statistical models as study-level observations.

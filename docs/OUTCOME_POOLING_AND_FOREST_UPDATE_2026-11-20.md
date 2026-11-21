@@ -18,3 +18,12 @@ Focused primary, secondary postoperative, and preoperative forest figures now pl
 ## Interpretation
 
 Every pooled endpoint remains a distinct estimand. Two- and three-study estimates are exploratory/sparse and should be interpreted cautiously. Risk-of-bias, GRADE, continuous-outcome sample-size provenance, and derived R0 denominators remain review tasks; this update does not imply publication readiness.
+
+
+## Verified extraction corrections — 21 November 2026
+
+A source-level verification against Julien Janet's 2022 thesis version of the ACHBT–FRENCH–SFED comparative cohort corrected outcome-level denominators for available-case endoscopic outcomes (technical success, clinical success, DGE, pancreatitis, cholangitis/sepsis, and endoscopic complications), corrected the mislabeled ITT bleeding row, and corrected the PP ERCP denominator for postoperative length of stay. Postoperative death is interpreted within the stated postoperative complication window (before discharge or within 90 days). The source has internal discrepancies for the ITT overall endoscopic-complication percentage and PP mortality percentage; these are explicitly retained as source caveats.
+
+The recurrent stent-dysfunction extraction was revised to keep stent obstruction separate from stent migration. The source tables report these components independently, and no information establishes that a patient could not have both. Therefore, the composite sum is not a valid patient-level event count. Stent obstruction (Janet PP and Belfil unmatched) is synthesized separately; migration remains descriptive where denominators are unavailable or only one independent study contributes.
+
+Belfil postoperative biliary leak, delayed gastric emptying, and bleeding are no longer labelled as confirmed grade B/C because the respective outcome table does not state the grade threshold. These rows remain eligible only for explicitly broad secondary sensitivity analyses. The Fritzsche unmatched R0 denominators are derived from the printed percentages (38 and 798), not the full arm sizes.
