@@ -1257,6 +1257,28 @@ morbidity_primary = primary_summary[
   primary_summary$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)" &
     primary_summary$Protocol_category == "Main", , drop = FALSE
 ]
+# A mortality estimate is pooled only when at least two independent cohorts
+# report a protocol-eligible 30-/90-day window. If only one eligible cohort is
+# available, retain it as a single-study result and do not create a pooled row.
+eligible_mortality_pool_rows = pool_data[
+  pool_data$Outcome == "Postoperative mortality" &
+    pool_data$Protocol_category == "Main" &
+    pool_data$Mortality_window_eligible,
+  , drop = FALSE
+]
+eligible_mortality_k = dplyr::n_distinct(eligible_mortality_pool_rows$Study)
+mortality_primary = primary_summary[
+  primary_summary$Outcome == "Postoperative mortality" &
+    primary_summary$Protocol_category == "Main" &
+    primary_summary$Mortality_window %in% c("30-day", "90-day"),
+  , drop = FALSE
+]
+mortality_pool_ok = if (eligible_mortality_k >= 2L) {
+  nrow(mortality_primary) == 1L &&
+    mortality_primary$k_studies[1] == eligible_mortality_k
+} else {
+  nrow(mortality_primary) == 0L
+}
 runtime_invariants = data.frame(
   Check = c(
     "Source record identifiers are present and unique",
@@ -1264,7 +1286,7 @@ runtime_invariants = data.frame(
     "Protocol mortality models use 30- or 90-day follow-up only",
     "CR-POPF main outcome has two independent contributing studies",
     "Major morbidity main outcome has two independent contributing studies",
-    "Single-study 90-day mortality is not pooled",
+    "Eligible 30-/90-day mortality is pooled only when at least two independent cohorts are available",
     "Pooled model records are independent by study",
     "All pooled estimates and confidence limits are finite"
   ),
@@ -1274,7 +1296,7 @@ runtime_invariants = data.frame(
     if (!any(pool_data$Outcome == "Postoperative mortality" & !pool_data$Mortality_window_eligible)) "PASS" else "FAIL",
     if (nrow(popf_primary) == 1L && popf_primary$k_studies[1] == 2L) "PASS" else "FAIL",
     if (nrow(morbidity_primary) == 1L && morbidity_primary$k_studies[1] == 2L) "PASS" else "FAIL",
-    if (!any(primary_summary$Outcome == "Postoperative mortality")) "PASS" else "FAIL",
+    if (mortality_pool_ok) "PASS" else "FAIL",
     if (!nrow(model_results_df) || all(model_results_df$k_records == model_results_df$k_studies)) "PASS" else "FAIL",
     if (!nrow(model_results_df) || all(
       is.finite(model_results_df$Random_effect_estimate) &
