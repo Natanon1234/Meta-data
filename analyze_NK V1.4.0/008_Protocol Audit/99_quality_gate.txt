@@ -44,3 +44,7 @@ Publication-bias funnel plots and sparse-evidence warning | PASS | 17 funnel plo
 Independent risk-of-bias and GRADE assessments | REVIEW | Do not submit yet: two-reviewer RoB and/or GRADE assessments are still incomplete.
 Continuous-outcome denominator provenance | REVIEW | ES records 32, 34, 83, 104, 105, 106, 107 assume arm Ns where outcome-specific sample sizes were not printed; verify before relying on pooled MDs.
 Derived binary-outcome denominator provenance | REVIEW | ES records 19, 20, 96 use derived denominators (not printed in the source extraction); verify before treating R0 resection as definitive.
+Supplementary estimator/CI comparison table | PASS | Rows: 50; expected at least 50 (five methods per pooled primary group).
+Absolute-effects Summary-of-Findings table | PASS | Uses crude aggregate ERCP risk as illustrative baseline; GRADE certainty remains reviewer-assessed.
+Exploratory pooled risk-difference sensitivity | PASS | Separate additive-scale sensitivity; the protocol primary binary estimand remains RR.
+Exploratory optimal information size table | PASS | Planning diagnostic only; not a formal protocol or GRADE OIS calculation.

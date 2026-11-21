@@ -34,7 +34,7 @@ Median audit rows not converted: 1/16
 PNG figures validated: 128
 PDF figures validated: 128
 600-dpi primary-outcomes TIFF validated: Fig2_primary_outcomes_combined.tiff
-Workbook worksheets: 86
+Workbook worksheets: 90
 
 Package versions:
 meta 9.0.0

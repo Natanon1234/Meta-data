@@ -1,0 +1,4 @@
+"Outcome","Definition_label","k_studies","Risk_difference","CI95_low","CI95_high","Difference_per_1000","Difference_95CI_per_1000","Method","Interpretation"
+"Clinically significant POPF (ISGPS/ISGPF grade B/C)","ISGPS grade B/C",2,-0.0506284640491761,-0.701628382884145,0.600371454785793,-51,"[-702, 600]","REML random effects; modified Hartung-Knapp; exploratory","Negative values indicate fewer events with EUS-CDS"
+"Major morbidity (Clavien-Dindo >= IIIa)","Clavien-Dindo grade III or higher",2,-0.0178979438559645,-1.52679609088699,1.49100020317507,-18,"[-1527, 1491]","REML random effects; modified Hartung-Knapp; exploratory","Negative values indicate fewer events with EUS-CDS"
+"Postoperative mortality","90-day mortality",2,0.040265792550533,-0.392263869414228,0.472795454515294,40,"[-392, 473]","REML random effects; modified Hartung-Knapp; exploratory","Negative values indicate fewer events with EUS-CDS"

@@ -1,0 +1,4 @@
+"Outcome","k_studies","Assumed_ERCP_risk","Assumed_RR","Power","Alpha_two_sided","OIS_per_arm","OIS_total","Participants_available","Information_fraction","OIS_met","Status"
+"Clinically significant POPF (ISGPS/ISGPF grade B/C)",2,0.225490196078431,0.75,0.8,0.05,782,1564,278,0.177749360613811,FALSE,"Exploratory planning diagnostic; not a formal protocol/GRADE OIS"
+"Major morbidity (Clavien-Dindo >= IIIa)",2,0.308823529411765,0.75,0.8,0.05,519,1038,278,0.267822736030829,FALSE,"Exploratory planning diagnostic; not a formal protocol/GRADE OIS"
+"Postoperative mortality",2,0.0368421052631579,0.75,0.8,0.05,5772,11544,265,0.022955647955648,FALSE,"Exploratory planning diagnostic; not a formal protocol/GRADE OIS"
