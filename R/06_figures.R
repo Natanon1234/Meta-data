@@ -603,9 +603,11 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
       if (!nrow(plot_data)) next
 
       plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
+      wrapped_sections = wrap_forest_strip(plot_data$Outcome_section, 34)
+      wrapped_levels = unique(wrap_forest_strip(sort(unique(plot_data$Outcome_section)), 34))
       plot_data$Outcome_section = factor(
-        wrap_forest_strip(plot_data$Outcome_section, 34),
-        levels = wrap_forest_strip(sort(unique(plot_data$Outcome_section)), 34)
+        wrapped_sections,
+        levels = wrapped_levels
       )
       plot_data = add_forest_y_positions(plot_data, "Outcome_section")
       y_breaks = plot_data$Y_position
@@ -1652,9 +1654,10 @@ coverage = dat %>%
   dplyr::ungroup() %>%
   dplyr::mutate(Role = factor(Role, levels = role_levels),
                 Outcome_panel = Outcome_panel)
+wrapped_coverage = wrap_forest_strip(coverage$Outcome_panel, 40)
 coverage$Outcome_panel = factor(
-  wrap_forest_strip(coverage$Outcome_panel, 40),
-  levels = rev(wrap_forest_strip(unique(coverage$Outcome_panel), 40))
+  wrapped_coverage,
+  levels = rev(unique(wrapped_coverage))
 )
 p_coverage = ggplot2::ggplot(coverage, ggplot2::aes(x = Study, y = Outcome_panel, fill = Role)) +
   ggplot2::geom_tile(colour = "white", linewidth = 0.7) +
@@ -1743,9 +1746,9 @@ dataset_n_long = dplyr::bind_rows(
   dataset_plot_data %>%
     dplyr::transmute(Dataset_label, Study, Arm = "ERCP", N = ERCP_N_max)
 ) %>% dplyr::filter(is.finite(N), N > 0)
-dataset_n_levels = rev(dataset_plot_data$Dataset_label[
+dataset_n_levels = rev(unique(dataset_plot_data$Dataset_label[
   dataset_plot_data$Dataset_label %in% unique(as.character(dataset_n_long$Dataset_label))
-])
+]))
 dataset_n_long$Dataset_label = factor(dataset_n_long$Dataset_label, levels = dataset_n_levels)
 p_dataset_n = ggplot2::ggplot(
   dataset_n_long,
