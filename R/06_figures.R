@@ -1523,7 +1523,7 @@ intraop_comp_records = dat[
 protocol_outcome_status = data.frame(
   Priority = c(
     "Primary", "Primary sensitivity", "Primary", "Primary sensitivity",
-    rep("Secondary", 12)
+    "Primary", rep("Secondary", 13)
   ),
   Outcome = c(
     "CR-POPF, grade B/C (strict)",
@@ -1531,7 +1531,9 @@ protocol_outcome_status = data.frame(
     "Major morbidity, Clavien-Dindo III+",
     "Postoperative mortality (all reported follow-up windows)",
     "Postoperative mortality (protocol 30/90-day window)",
-    "Recurrent biliary obstruction / stent dysfunction",
+    "Recurrent biliary obstruction / stent dysfunction composite (components may overlap)",
+    "Stent obstruction (separate component)",
+    "Stent migration (separate component)",
     "Operation time",
     "Intraoperative blood loss",
     "Intraoperative complications",
@@ -1550,6 +1552,8 @@ protocol_outcome_status = data.frame(
     count_focus_studies(broad_mortality_data),
     count_focus_studies(protocol_mortality_rows),
     dplyr::n_distinct(obstruction_records$Study),
+    count_focus_studies(focused_preoperative_data[focused_preoperative_data$Outcome == "Stent obstruction before surgery", , drop = FALSE]),
+    count_focus_studies(focused_preoperative_data[focused_preoperative_data$Outcome == "Stent migration before surgery", , drop = FALSE]),
     count_focus_studies(focused_secondary_data[focused_secondary_data$Outcome == "Operative time (minutes)", ]),
     count_focus_studies(focused_secondary_data[focused_secondary_data$Outcome == "Intraoperative blood loss (mL)", ]),
     dplyr::n_distinct(intraop_comp_records$Study),
@@ -1566,8 +1570,10 @@ protocol_outcome_status = data.frame(
     if (nrow(broad_popf_summary)) broad_popf_summary$k_studies[1] else 0L,
     if (nrow(morbidity_primary)) morbidity_primary$k_studies[1] else 0L,
     if (nrow(broad_mortality_summary)) broad_mortality_summary$k_studies[1] else 0L,
+    if (nrow(mortality_primary)) mortality_primary$k_studies[1] else 0L,
     0L,
-    0L,
+    if (any(focused_preoperative_summary$Outcome == "Stent obstruction before surgery")) focused_preoperative_summary$k_studies[focused_preoperative_summary$Outcome == "Stent obstruction before surgery"][1] else 0L,
+    if (any(focused_preoperative_summary$Outcome == "Stent migration before surgery")) focused_preoperative_summary$k_studies[focused_preoperative_summary$Outcome == "Stent migration before surgery"][1] else 0L,
     if (any(focused_secondary_summary$Outcome == "Operative time (minutes)")) focused_secondary_summary$k_studies[focused_secondary_summary$Outcome == "Operative time (minutes)"][1] else 0L,
     if (any(focused_secondary_summary$Outcome == "Intraoperative blood loss (mL)")) focused_secondary_summary$k_studies[focused_secondary_summary$Outcome == "Intraoperative blood loss (mL)"][1] else 0L,
     0L,
@@ -1584,8 +1590,10 @@ protocol_outcome_status = data.frame(
     "Pool separately; do not relabel as strict CR-POPF",
     "Pool strict Clavien-Dindo III+",
     "Pool as sensitivity only; mixed in-hospital / unknown / 90-day follow-up",
-    "Only one qualifying 90-day cohort; retain study-level estimate",
-    "Do not pool: Janet composite adds obstruction and migration without overlap data",
+    "Pool protocol 90-day mortality; two independent cohorts contribute",
+    "Do not pool as a single composite: obstruction and migration may overlap at patient level",
+    "Pool the obstruction component separately; do not add migration events",
+    "Pool the migration component separately; do not add obstruction events",
     "Pool MD in minutes; medians converted to means/SDs",
     "Pool MD in mL; medians converted to means/SDs",
     "Not poolable: no comparative event counts extracted",
