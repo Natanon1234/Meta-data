@@ -3,7 +3,7 @@
 "Primary sensitivity","Reported POPF, all available grades (broad sensitivity)",3,3,"Pool separately; do not relabel as strict CR-POPF"
 "Primary","Major morbidity, Clavien-Dindo III+",2,2,"Pool strict Clavien-Dindo III+"
 "Primary sensitivity","Postoperative mortality (all reported follow-up windows)",3,3,"Pool as sensitivity only; mixed in-hospital / unknown / 90-day follow-up"
-"Secondary","Postoperative mortality (protocol 30/90-day window)",1,0,"Only one qualifying 90-day cohort; retain study-level estimate"
+"Secondary","Postoperative mortality (protocol 30/90-day window)",2,0,"Only one qualifying 90-day cohort; retain study-level estimate"
 "Secondary","Recurrent biliary obstruction / stent dysfunction",3,0,"Do not pool: Janet composite adds obstruction and migration without overlap data"
 "Secondary","Operation time",2,2,"Pool MD in minutes; medians converted to means/SDs"
 "Secondary","Intraoperative blood loss",2,2,"Pool MD in mL; medians converted to means/SDs"
