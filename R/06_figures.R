@@ -42,6 +42,67 @@ forest_direction_label = function(outcome, measure = "RR") {
   ""
 }
 
+# Concise directional labels are drawn beneath each pooled diamond, within
+# the corresponding outcome/definition panel. Keep explanatory text out of
+# the facet strips so it cannot appear as a random second title at the top.
+forest_direction_sides = function(outcome, measure) {
+  success_outcome = grepl(
+    "success|r0 resection|successful drainage|patency",
+    outcome, ignore.case = TRUE
+  )
+  lower_is_better = grepl(
+    "operative time|operation time|blood loss|length of stay|hospital stay",
+    outcome, ignore.case = TRUE
+  )
+  if (measure == "RR") {
+    if (success_outcome) return(c(left = "Favours ERCP", right = "Favours EUS-CDS"))
+    return(c(left = "Favours EUS-CDS", right = "Favours ERCP"))
+  }
+  if (measure == "HR") {
+    return(c(left = "Lower hazard with EUS-CDS", right = "Lower hazard with ERCP"))
+  }
+  if (measure %in% c("MD", "SMD") && lower_is_better) {
+    return(c(left = "Favours EUS-CDS", right = "Favours ERCP"))
+  }
+  if (measure %in% c("MD", "SMD")) {
+    return(c(left = "Lower with EUS-CDS", right = "Lower with ERCP"))
+  }
+  c(left = "EUS-CDS", right = "ERCP")
+}
+
+make_forest_direction_data = function(plot_data, panel_field, panel_outcomes, measure) {
+  if (!nrow(plot_data)) return(data.frame())
+  panels = unique(as.character(plot_data[[panel_field]]))
+  parts = lapply(panels, function(panel) {
+    z = plot_data[as.character(plot_data[[panel_field]]) == panel, , drop = FALSE]
+    outcome = as.character(panel_outcomes$Outcome[
+      match(panel, as.character(panel_outcomes[[panel_field]]))
+    ])[1]
+    if (!length(outcome) || is.na(outcome) || !nzchar(outcome)) return(NULL)
+    sides = forest_direction_sides(outcome, measure)
+    xmin = min(z$CI_low, na.rm = TRUE)
+    xmax = max(z$CI_high, na.rm = TRUE)
+    if (!is.finite(xmin) || !is.finite(xmax)) return(NULL)
+    data.frame(
+      Panel_key = panel,
+      X = c(xmin, xmax),
+      Y = min(z$Y_position, na.rm = TRUE) - 1.15,
+      Label = c(paste0("\u2190 ", sides["left"]), paste0(sides["right"], " \u2192")),
+      Hjust = c(0, 1),
+      stringsAsFactors = FALSE
+    )
+  })
+  parts = Filter(function(z) !is.null(z) && nrow(z), parts)
+  if (!length(parts)) return(data.frame())
+  out = do.call(rbind, parts)
+  names(out)[names(out) == "Panel_key"] = panel_field
+  panel_values = plot_data[[panel_field]]
+  if (is.factor(panel_values)) {
+    out[[panel_field]] = factor(out[[panel_field]], levels = levels(panel_values))
+  }
+  out
+}
+
 forest_panel_label = function(base_label, outcome, measure) {
   direction = forest_direction_label(outcome, measure)
   if (!nzchar(direction)) return(base_label)
@@ -292,12 +353,8 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
     measure = unique(x$Analysis_measure)[1]
     if (length(measure) != 1L || is.na(measure)) next
     plot_data = data.frame(
-      Panel_label = vapply(seq_len(nrow(x)), function(i) {
-        forest_panel_label(
-          paste(x$Definition_label[i], x$Study_design[i], sep = "\n"),
-          x$Outcome[i], measure
-        )
-      }, character(1)),
+      Panel_label = paste(x$Definition_label, x$Study_design, sep = "\n"),
+      Outcome = x$Outcome,
       Study_label = compact_study_label(x$Study, x$Dataset_class),
       Estimate = x$Estimate, CI_low = x$CI95_low_calc, CI_high = x$CI95_high_calc,
       Series = "Study", stringsAsFactors = FALSE
@@ -318,10 +375,8 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
       ]
       if (!nrow(pooled)) return(NULL)
       data.frame(
-        Panel_label = forest_panel_label(
-          paste(g$Definition_label, g$Study_design, sep = "\n"),
-          outcome, measure
-        ),
+        Panel_label = paste(g$Definition_label, g$Study_design, sep = "\n"),
+        Outcome = outcome,
         Study_label = "Pooled estimate",
         Estimate = pooled$Random_effect_estimate[1],
         CI_low = pooled$CI95_low[1], CI_high = pooled$CI95_high[1],
@@ -343,6 +398,9 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
     study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
     pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
     diamond_data = make_forest_ci_diamonds(plot_data, "Panel_label")
+    direction_data = make_forest_direction_data(
+      plot_data, "Panel_label", unique(plot_data[, c("Panel_label", "Outcome")]), measure
+    )
     null_value = if (measure %in% c("RR", "HR")) 1 else 0
 
     p = ggplot2::ggplot(
@@ -360,6 +418,11 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
         data = diamond_data,
         ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
         inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.7
+      ) +
+      ggplot2::geom_text(
+        data = direction_data,
+        ggplot2::aes(x = X, y = Y, label = Label, hjust = Hjust),
+        inherit.aes = FALSE, size = 2.55, colour = "black"
       ) +
       ggplot2::geom_point(
         data = pooled_plot_data,
@@ -387,7 +450,7 @@ write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
         subtitle = NULL,
         x = forest_axis_label(measure),
         y = NULL,
-        caption = paste(forest_direction_caption(measure, outcome), forest_ci_caption),
+        caption = forest_ci_caption,
         colour = NULL, shape = NULL
       ) +
       theme_pub(9) +
@@ -481,14 +544,9 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
       if (!nrow(x)) next
 
       x$Outcome_section = compact_outcome_panel(x)
-      if (measure %in% c("RR", "HR", "MD", "SMD")) {
-        direction_by_outcome = vapply(
-          x$Outcome, function(z) forest_direction_label(z, measure), character(1)
-        )
-        x$Outcome_section = paste(x$Outcome_section, direction_by_outcome, sep = "\n")
-      }
       study_plot = data.frame(
         Outcome_section = x$Outcome_section,
+        Outcome = x$Outcome,
         Study_label = compact_study_label(x$Study, x$Dataset_class),
         Estimate = x$Estimate,
         CI_low = x$CI95_low_calc,
@@ -517,6 +575,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
           if (!nrow(pooled)) next
           pooled_parts[[length(pooled_parts) + 1L]] = data.frame(
             Outcome_section = g$Outcome_section,
+            Outcome = g$Outcome,
             Study_label = "Pooled estimate",
             Estimate = pooled$Random_effect_estimate[1],
             CI_low = pooled$CI95_low[1],
@@ -555,6 +614,9 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
       study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
       pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
       diamond_data = make_forest_ci_diamonds(plot_data, "Outcome_section")
+      direction_data = make_forest_direction_data(
+        plot_data, "Outcome_section", unique(plot_data[, c("Outcome_section", "Outcome")]), measure
+      )
 
       null_value = if (measure %in% c("RR", "HR")) 1 else 0
       p = ggplot2::ggplot(
@@ -574,6 +636,11 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
           data = diamond_data,
           ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
           inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.7
+        ) +
+        ggplot2::geom_text(
+          data = direction_data,
+          ggplot2::aes(x = X, y = Y, label = Label, hjust = Hjust),
+          inherit.aes = FALSE, size = 2.35, colour = "black"
         ) +
         ggplot2::geom_point(
           data = pooled_plot_data,
@@ -607,14 +674,11 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
             paste(domain, "outcomes", ifelse(lane == "POOL", "", paste0("— ", tolower(lane), " analysis")))
           },
           x = forest_axis_label(measure), y = NULL, colour = NULL, shape = NULL,
-          caption = paste(
-            forest_direction_caption(measure, composite = TRUE),
-            if (lane == "INDIVIDUAL_EVIDENCE") {
-              "Squares = study estimates; dashed line = no effect."
-            } else {
-              forest_ci_caption
-            }
-          )
+          caption = if (lane == "INDIVIDUAL_EVIDENCE") {
+            "Squares = individual study estimates; dashed line = no effect."
+          } else {
+            forest_ci_caption
+          }
         ) +
         theme_pub(8.5) +
         ggplot2::theme(
