@@ -36,3 +36,10 @@ Source-level corrections to Janet 2023 include available-case denominators for p
 Stent obstruction and stent migration are extracted separately. Obstruction: Janet PP 1/44 vs 10/110, Janet ITT 1/28 vs 10/126, Belfil 0/32 vs 3/78. Migration: Janet PP 0/44 vs 7/110, Janet ITT 0/28 vs 7/126, Belfil 0/32 vs 2/78. Janet migration denominators are derived from the corresponding table-level stent event denominator and flagged. The composite is not reconstructed because patient-level overlap is unknown.
 
 Belfil biliary leak, delayed gastric emptying and postoperative bleeding are grade-unspecified because the outcome table does not confirm B/C. Fritzsche unmatched R0 denominators were corrected to 38 and 798 from the printed percentages.
+
+
+## Further source checks — 21 November 2026
+
+Janet 2023 postoperative mortality rows are classified as 90-day because the thesis Methods define post-PD complications (grades I–V) through day 90 and postoperative morbidity before discharge or within 90 days. The PP mortality discrepancy (4/43=9.3% in Table 8 vs 9.9% in text) is flagged; ITT is 2/28 vs 5/128.
+
+The final Janet journal paper abstract reports ITT overall endoscopic complication rate 30.5% (39/128). The 2022 thesis Table 5 has an inconsistent 40.0% printed percentage for these same 39 events, so the final-paper numerator/denominator is retained and the discrepancy logged. Fritzsche 2025 LOS outcome-specific sample sizes from the Table 3 footnote are now 40/121 (matched) and 40/863 (unmatched), replacing full-cohort N assumptions.

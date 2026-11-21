@@ -71,3 +71,6 @@ All current estimates are recalculated from `maindata.csv`. Historical Claude/Ge
 
 
 For preoperative stent dysfunction, stent obstruction and stent migration are analysed as separate outcomes when source tables report separate rows. They are not summed into a composite unless a patient-level de-duplicated count is supplied. Janet 2023 migration denominators use the corresponding table-level available-case denominators (ITT 126; per-protocol 110) and are flagged as derived. Belfil 2026 reports migration as 2/78. The per-protocol Janet and unmatched Belfil data form the main two-study migration comparison; Janet ITT is sensitivity.
+
+
+Source-specific outcome denominators must supersede cohort arm sizes when a table footnote identifies missing outcome data. In particular, Fritzsche 2025 hospital LOS uses n=40 EUS-CDS and n=121 ERCP in the matched cohort and n=40 EUS-CDS and n=863 ERCP in the unmatched cohort. Janet 2023 postoperative death is assigned to the 90-day postoperative window based on the Methods definition (post-PD complications through day 90 and postoperative morbidity before discharge or within 90 days); the PP mortality text/table percentage mismatch remains a data-quality note.

@@ -10,10 +10,10 @@ This audit checked the source-table consistency of the 122 original rows in `mai
 |---|---|---|
 | Janet 2023 / 64–65 | DGE denominators: PP 20/43 vs 51/111; ITT 14/27 vs 57/127. | Reproduces printed percentages; grade not stated, broad sensitivity only. |
 | Janet 2023 / 67 | Label corrected from Ampulla adenoma to Bleeding. | Source table row label and verbatim snippet say Bleeding. |
-| Janet 2023 / 70–71 | Mortality window retained as not stated. | Do not infer strict 90-day mortality from general postoperative morbidity follow-up. |
+| Janet 2023 / 70–71 | Mortality classified as 90-day. | The Methods specify postoperative complications (grades I–V) until day 90 and postoperative morbidity before discharge or within 90 days; the postoperative death rows sit within this outcome set. PP text/table percentage discrepancy is retained. |
 | Janet 2023 / 72–73 | Obstruction only: PP 1/44 vs 10/110; ITT 1/28 vs 10/126. | Migration no longer added to obstruction; potential patient overlap is unknown. |
 | Janet 2023 / 74–75 | ERCP pancreatitis denominator corrected to PP 110 and ITT 126. | Reproduces percentages. |
-| Janet 2023 / 76–77 | PP endoscopic complications ERCP N=110; ITT 39/128 retained with source percentage conflict flagged. | Table 5 prints 40.0%; abstract/text report 30.5%. |
+| Janet 2023 / 76–77 | PP endoscopic complications ERCP N=110; ITT 39/128 retained. | The thesis Table 5 percentage 40.0% conflicts with the final journal abstract (30.5%); 39/128=30.5% retained from the final published paper, discrepancy noted. |
 | Janet 2023 / 78–81 | ERCP technical-success N=111 PP, 127 ITT; clinical-success N=98 PP, 114 ITT. | Reproduces percentages. |
 | Janet 2023 / 82 | PP postoperative LOS ERCP denominator corrected to 112. | PP group size, not ITT 128. |
 | Janet 2023 / 110–111 | Cholangitis/sepsis ERCP N=110 PP and 126 ITT. | Reproduces percentages. |
@@ -21,7 +21,8 @@ This audit checked the source-table consistency of the 122 original rows in `mai
 | Belfil 2026 / 92–94 | Biliary leak, DGE and bleeding relabelled as grade unspecified. | Source table does not state B/C threshold. Broad secondary sensitivity only. |
 | Belfil 2026 / 98 | Obstruction corrected to 0/32 vs 3/78. | Excludes separate migration events. |
 | Belfil 2026 / 125 (new) | Migration extracted as 0/32 vs 2/78. | Separate Table 4 outcome; not combined with obstruction. |
-| Fritzsche 2025 / 20 | Unmatched R0 denominator corrected to 38 and 798. | Derived from 15 (39.5%) and 443 (55.5%). |
+| Fritzsche 2025 / 20 | Unmatched R0 denominator corrected to 38 and 798. | Derived from 15 (39.5%) and 443 (55.5%); Table 2 footnote states percentages exclude missing values. |
+| Fritzsche 2025 / 37–39 | Hospital LOS sample sizes corrected to 40/121 matched and 40/863 unmatched. | Table 3 footnote explicitly gives outcome-specific denominators; previous full-arm assumptions were incorrect. |
 
 ## Stent dysfunction
 
@@ -49,3 +50,10 @@ Stent obstruction and migration are pooled separately because summing the separa
 ## Primary Janet source
 
 Janet J et al. *Pancreatoduodenectomy Following Preoperative Biliary Drainage Using Endoscopic Ultrasound-Guided Choledochoduodenostomy Versus a Transpapillary Stent: A Multicenter Comparative Cohort Study of the ACHBT-FRENCH-SFED Intergroup*. Ann Surg Oncol. 2023;30(8):5036–5046. DOI: 10.1245/s10434-023-13466-8. Tables 4–8 and Methods.
+
+
+## Additional original-source checks
+
+- Janet 2023 thesis Methods (PDF pp. 92–93) state that post-PD complications (Clavien–Dindo grades I–V) were followed until day 90 and define postoperative morbidity as complications before discharge or within 90 days. Accordingly, the postoperative-death rows are assigned a 90-day window.
+- The thesis Table 5 prints 39 (40.0%) for ITT endoscopic complications, but the final published article abstract reports 30.5% for the same 39 first-cannulation events in the 128-patient group. The extraction retains 39/128 and logs the thesis/final-paper discrepancy.
+- Fritzsche 2025 Table 3 footnote explicitly states outcome-specific LOS Ns: unmatched EUS-CDS 40, ERCP 863; matched ERCP 121 (matched EUS-CDS also 40 based on the reported non-missing cohort). These replace full-arm assumptions in ES 37–39.
