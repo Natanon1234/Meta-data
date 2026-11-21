@@ -113,7 +113,8 @@ jobs:
 
           summary <- openxlsx::read.xlsx(xlsx, sheet = "13_run_summary")
           metric <- setNames(summary$Value, summary$Metric)
-          stopifnot(as.numeric(metric[["Input rows"]]) == 122)
+          expected_input_rows <- 125L
+          stopifnot(as.numeric(metric[["Input rows"]]) == expected_input_rows)
           stopifnot(as.numeric(metric[["Studies"]]) == 7)
 
           descriptive_path <- file.path(out, "002_Study Level Output", "06_dataset_descriptive_characteristics.csv")
@@ -222,8 +223,12 @@ jobs:
             file.path(out, "008_Protocol Audit", "02_source_record_pooling_audit.csv"),
             stringsAsFactors = FALSE, check.names = FALSE
           )
-          if (nrow(pool_audit) != 122L || anyDuplicated(pool_audit$ES_number)) {
+          if (nrow(pool_audit) != expected_input_rows || anyDuplicated(pool_audit$ES_number)) {
             stop("Source-record pooling audit is incomplete or contains duplicate extraction IDs.")
+          }
+          required_new_records <- c("123", "124", "125")
+          if (!all(required_new_records %in% as.character(pool_audit$ES_number))) {
+            stop("Separate Janet/Belfil stent-migration source records are missing from the pooling audit.")
           }
           required_pool_fields <- c(
             "ES_number", "Study", "Outcome_source", "Outcome", "Definition_label",
