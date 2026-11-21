@@ -37,6 +37,205 @@ loo_df = if (length(leave_one_out)) {
 }
 save_tab(loo_df, "01_leave_one_out", "007_Additional")
 
+# Model-method sensitivity: compare the prespecified REML/ad hoc HKSJ model
+# with unmodified HKSJ, Wald, DerSimonian-Laird and common-effect estimators.
+# These are diagnostic comparisons only; the prespecified model remains primary.
+model_comparison_rows = list()
+if (nrow(pool_data)) {
+  method_groups = split(seq_len(nrow(pool_data)), analysis_key(pool_data))
+  for (ii in method_groups) {
+    x = order_studies(pool_data[ii, , drop = FALSE])
+    k = dplyr::n_distinct(x$Study)
+    measure = unique(x$Analysis_measure)
+    if (k < 2L || length(measure) != 1L || anyDuplicated(x$Study)) next
+    measure = measure[1]
+    add_method_row = function(method_label, fit, fit_type = "rma") {
+      if (is.null(fit)) {
+        return(data.frame(
+          Outcome = x$Outcome[1], Definition_label = x$Definition_label[1],
+          Protocol_category = x$Protocol_category[1], Study_design = x$Study_design[1],
+          Mortality_window = x$Mortality_window[1], Effect_measure = measure,
+          k_studies = k, Method = method_label, Fit_status = "Failed",
+          Estimate = NA_real_, CI95_low = NA_real_, CI95_high = NA_real_,
+          tau2 = NA_real_, stringsAsFactors = FALSE
+        ))
+      }
+      if (fit_type == "meta") {
+        est = extract_value(fit, "TE.random")
+        lo = extract_value(fit, "lower.random")
+        hi = extract_value(fit, "upper.random")
+        tau = extract_value(fit, "tau2")
+      } else {
+        est = suppressWarnings(as.numeric(fit$b[1]))
+        lo = extract_value(fit, "ci.lb")
+        hi = extract_value(fit, "ci.ub")
+        tau = extract_value(fit, "tau2")
+      }
+      data.frame(
+        Outcome = x$Outcome[1], Definition_label = x$Definition_label[1],
+        Protocol_category = x$Protocol_category[1], Study_design = x$Study_design[1],
+        Mortality_window = x$Mortality_window[1], Effect_measure = measure,
+        k_studies = k, Method = method_label, Fit_status = "PASS",
+        Estimate = to_natural(est, measure),
+        CI95_low = to_natural(lo, measure), CI95_high = to_natural(hi, measure),
+        tau2 = tau, stringsAsFactors = FALSE
+      )
+    }
+    primary_fit = tryCatch(fit_model(x, measure, "REML"), error = function(e) NULL)
+    model_comparison_rows[[length(model_comparison_rows) + 1L]] =
+      add_method_row("REML + modified Hartung-Knapp (primary)", primary_fit, "meta")
+    variants = list(
+      "REML + unmodified Hartung-Knapp" = list(method = "REML", test = "knha"),
+      "REML + Wald" = list(method = "REML", test = "z"),
+      "DerSimonian-Laird + Wald" = list(method = "DL", test = "z"),
+      "Common-effect inverse variance" = list(method = "FE", test = "z")
+    )
+    for (variant_name in names(variants)) {
+      spec = variants[[variant_name]]
+      fit = tryCatch(
+        metafor::rma.uni(yi = x$TE, vi = x$Variance,
+                         method = spec$method, test = spec$test),
+        error = function(e) NULL
+      )
+      model_comparison_rows[[length(model_comparison_rows) + 1L]] =
+        add_method_row(variant_name, fit, "rma")
+    }
+  }
+}
+model_comparison_df = if (length(model_comparison_rows)) {
+  do.call(rbind, model_comparison_rows)
+} else {
+  data.frame()
+}
+if (nrow(model_comparison_df)) {
+  model_comparison_df = model_comparison_df[
+    order(model_comparison_df$Protocol_category, model_comparison_df$Outcome,
+          model_comparison_df$Study_design, model_comparison_df$Method), , drop = FALSE
+  ]
+}
+save_tab(model_comparison_df, "03_model_method_comparison", "007_Additional")
+
+# Supplementary absolute-scale synthesis for binary outcomes. Risk differences
+# retain the event-count scale and use no continuity correction; the protocol
+# risk ratio remains the principal relative effect measure.
+risk_difference_rows = list()
+binary_pool_data = pool_data[pool_data$Data_type == "binary", , drop = FALSE]
+if (nrow(binary_pool_data)) {
+  rd_groups = split(seq_len(nrow(binary_pool_data)), analysis_key(binary_pool_data))
+  for (ii in rd_groups) {
+    x = order_studies(binary_pool_data[ii, , drop = FALSE])
+    k = dplyr::n_distinct(x$Study)
+    if (k < 2L || anyDuplicated(x$Study)) next
+    rd_es = tryCatch(
+      metafor::escalc(
+        measure = "RD", ai = x$Exp_value_num, n1i = x$Exp_n_num,
+        ci = x$Ctrl_value_num, n2i = x$Ctrl_n_num
+      ),
+      error = function(e) NULL
+    )
+    if (is.null(rd_es)) next
+    usable_rd = is.finite(rd_es$yi) & is.finite(rd_es$vi) & rd_es$vi > 0
+    rd_es = rd_es[usable_rd, , drop = FALSE]
+    x_rd = x[usable_rd, , drop = FALSE]
+    if (nrow(rd_es) < 2L || dplyr::n_distinct(x_rd$Study) < 2L) next
+    rd_fit = tryCatch(
+      metafor::rma.uni(yi = rd_es$yi, vi = rd_es$vi, method = "REML", test = "adhoc"),
+      error = function(e) NULL
+    )
+    if (is.null(rd_fit)) next
+    rd_est = as.numeric(rd_fit$b[1])
+    rd_low = extract_value(rd_fit, "ci.lb")
+    rd_high = extract_value(rd_fit, "ci.ub")
+    higher_is_better = grepl(
+      "r0 resection|technical success|clinical success|successful",
+      x_rd$Outcome[1], ignore.case = TRUE
+    )
+    direction = if (higher_is_better) {
+      "Higher event rate is favourable"
+    } else {
+      "Lower event rate is favourable"
+    }
+    interpretation = if (rd_low > 0) {
+      if (higher_is_better) "Favours EUS-CDS" else "Favours ERCP"
+    } else if (rd_high < 0) {
+      if (higher_is_better) "Favours ERCP" else "Favours EUS-CDS"
+    } else {
+      "CI includes no difference"
+    }
+    risk_difference_rows[[length(risk_difference_rows) + 1L]] = data.frame(
+      Outcome = x_rd$Outcome[1], Definition_label = x_rd$Definition_label[1],
+      Definition_signature = x_rd$Definition_signature[1],
+      Protocol_category = x_rd$Protocol_category[1], Study_design = x_rd$Study_design[1],
+      Mortality_window = x_rd$Mortality_window[1], k_studies = dplyr::n_distinct(x_rd$Study),
+      n_EUS_CDS = sum(x_rd$Exp_n_num, na.rm = TRUE),
+      events_EUS_CDS = sum(x_rd$Exp_value_num, na.rm = TRUE),
+      n_ERCP = sum(x_rd$Ctrl_n_num, na.rm = TRUE),
+      events_ERCP = sum(x_rd$Ctrl_value_num, na.rm = TRUE),
+      EUS_CDS_crude_risk_per_1000 = 1000 * sum(x_rd$Exp_value_num, na.rm = TRUE) / sum(x_rd$Exp_n_num, na.rm = TRUE),
+      ERCP_crude_risk_per_1000 = 1000 * sum(x_rd$Ctrl_value_num, na.rm = TRUE) / sum(x_rd$Ctrl_n_num, na.rm = TRUE),
+      Risk_difference_per_1000 = 1000 * rd_est,
+      CI95_low_per_1000 = 1000 * rd_low,
+      CI95_high_per_1000 = 1000 * rd_high,
+      tau2 = extract_value(rd_fit, "tau2"),
+      I2_pct = extract_value(rd_fit, "I2"),
+      Outcome_direction = direction, Interpretation = interpretation,
+      CI_method = "REML random effects; ad hoc Hartung-Knapp; no continuity correction",
+      stringsAsFactors = FALSE
+    )
+  }
+}
+risk_difference_df = if (length(risk_difference_rows)) {
+  do.call(rbind, risk_difference_rows)
+} else {
+  data.frame()
+}
+if (nrow(risk_difference_df)) {
+  risk_difference_df = risk_difference_df[
+    order(risk_difference_df$Protocol_category, risk_difference_df$Outcome), , drop = FALSE
+  ]
+}
+save_tab(risk_difference_df, "04_risk_difference_absolute", "007_Additional")
+
+# Protocol main-outcome summary of findings with an absolute event scale.
+# These are effect/absolute-risk summaries only; certainty is deliberately not
+# auto-rated and remains for independent two-reviewer GRADE assessment.
+sof_source = primary_summary[
+  primary_summary$Protocol_category == "Main" &
+    primary_summary$Data_type == "binary", , drop = FALSE
+]
+if (nrow(sof_source) && nrow(risk_difference_df)) {
+  sof_rd = risk_difference_df[
+    risk_difference_df$Protocol_category == "Main", , drop = FALSE
+  ]
+  sof_key = c("Outcome", "Definition_signature", "Study_design", "Mortality_window")
+  sof = merge(
+    sof_source, sof_rd,
+    by = sof_key, all.x = TRUE, suffixes = c("_RR", "_RD")
+  )
+  summary_of_findings_absolute = data.frame(
+    Outcome = sof$Outcome, Definition = sof$Definition_label_RR,
+    Mortality_window = sof$Mortality_window,
+    k_studies = sof$k_studies_RR,
+    Participants_EUS_CDS = sof$n_EUS_CDS_RR,
+    Participants_ERCP = sof$n_ERCP_RR,
+    RR = sof$Random_effect_estimate,
+    RR_CI95_low = sof$CI95_low,
+    RR_CI95_high = sof$CI95_high,
+    EUS_CDS_observed_events = sof$events_EUS_CDS_RR,
+    EUS_CDS_observed_risk_per_1000 = round(1000 * sof$events_EUS_CDS_RR / sof$n_EUS_CDS_RR, 1),
+    ERCP_observed_events = sof$events_ERCP_RR,
+    ERCP_observed_risk_per_1000 = round(1000 * sof$events_ERCP_RR / sof$n_ERCP_RR, 1),
+    RD_per_1000 = sof$Risk_difference_per_1000,
+    RD_CI95_low_per_1000 = sof$CI95_low_per_1000,
+    RD_CI95_high_per_1000 = sof$CI95_high_per_1000,
+    Certainty_GRADE = "Not rated: independent reviewer assessment pending",
+    stringsAsFactors = FALSE
+  )
+} else {
+  summary_of_findings_absolute = data.frame()
+}
+save_tab(summary_of_findings_absolute, "05_summary_of_findings_absolute", "006_Summary")
+
 if (nrow(model_results_df)) {
   popf_scope_comparison = dplyr::bind_rows(
     primary_summary[primary_summary$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)", , drop = FALSE],

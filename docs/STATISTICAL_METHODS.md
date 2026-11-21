@@ -74,3 +74,12 @@ For preoperative stent dysfunction, stent obstruction and stent migration are an
 
 
 Source-specific outcome denominators must supersede cohort arm sizes when a table footnote identifies missing outcome data. In particular, Fritzsche 2025 hospital LOS uses n=40 EUS-CDS and n=121 ERCP in the matched cohort and n=40 EUS-CDS and n=863 ERCP in the unmatched cohort. Janet 2023 postoperative death is assigned to the 90-day postoperative window based on the Methods definition (post-PD complications through day 90 and postoperative morbidity before discharge or within 90 days); the PP mortality text/table percentage mismatch remains a data-quality note.
+
+
+## Supplementary estimator and absolute-effect analyses
+
+The prespecified pooled effects remain risk ratios for binary outcomes and mean differences for continuous outcomes, using generic inverse-variance random effects with REML and the ad hoc Hartung–Knapp confidence interval. In addition, the pipeline exports a method-comparison table for each pooled stratum comparing the primary REML/ad hoc Hartung–Knapp interval with REML/unmodified Hartung–Knapp, REML/Wald, DerSimonian–Laird/Wald, and common-effect inverse-variance estimates. These are robustness diagnostics and do not replace the prespecified model.
+
+For pooled binary strata, supplementary random-effects risk differences are reported per 1,000 participants with an ad hoc Hartung–Knapp interval and no continuity correction. Crude observed arm risks are shown separately. A main-outcome absolute-effects table is exported, but no GRADE certainty rating is inferred; certainty remains for independent reviewer assessment. These absolute-scale results are supplementary because risk differences are sensitive to baseline risk and may vary more across settings than risk ratios.
+
+The Claude-derived optimal-information-size calculation based on an assumed 25% relative risk reduction was not adopted automatically. The protocol does not specify that minimally important effect, and OIS should be set with clinical input before it is used to rate imprecision. The pipeline retains a GRADE evidence-profile template for this reviewer decision.

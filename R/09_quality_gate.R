@@ -162,6 +162,51 @@ if (object_ok) {
     )
   }
 
+  # Claude-derived supplementary methods and absolute-scale tables are
+  # expected in the reproducible output package. These do not replace the
+  # prespecified RR/MD models or auto-grade the evidence.
+  method_table_path = file.path(output_path, "007_Additional", "03_model_method_comparison.csv")
+  rd_table_path = file.path(output_path, "007_Additional", "04_risk_difference_absolute.csv")
+  sof_table_path = file.path(output_path, "006_Summary", "05_summary_of_findings_absolute.csv")
+  method_table_ok = file.exists(method_table_path) &&
+    tryCatch(nrow(utils::read.csv(method_table_path)) > 0L, error = function(e) FALSE)
+  rd_table_ok = file.exists(rd_table_path) &&
+    tryCatch(nrow(utils::read.csv(rd_table_path)) > 0L, error = function(e) FALSE)
+  sof_table_ok = file.exists(sof_table_path) &&
+    tryCatch(nrow(utils::read.csv(sof_table_path)) >= 2L, error = function(e) FALSE)
+  add_qa(
+    "Claude-derived model-method comparison and absolute effects",
+    if (method_table_ok && rd_table_ok && sof_table_ok) "PASS" else "FAIL",
+    if (method_table_ok && rd_table_ok && sof_table_ok) {
+      "REML/ad hoc HK primary compared with unmodified HK, Wald, DL and common-effect models; supplementary risk differences and a non-graded main-outcome absolute-effects table are exported."
+    } else {
+      "One or more supplementary model comparison, risk-difference or summary-of-findings tables is missing/empty."
+    }
+  )
+
+  protocol_status_path = file.path(
+    output_path, "010_Protocol Outcomes/01_Data/00_protocol_outcome_status.csv"
+  )
+  protocol_status_ok = FALSE
+  if (file.exists(protocol_status_path)) {
+    status_data = tryCatch(utils::read.csv(protocol_status_path, stringsAsFactors = FALSE), error = function(e) data.frame())
+    mortality_status = status_data[status_data$Outcome == "Postoperative mortality (protocol 30/90-day window)", , drop = FALSE]
+    obstruction_status = status_data[status_data$Outcome == "Stent obstruction (separate component)", , drop = FALSE]
+    migration_status = status_data[status_data$Outcome == "Stent migration (separate component)", , drop = FALSE]
+    protocol_status_ok = nrow(mortality_status) == 1L && mortality_status$Studies_in_pooled_model[1] == 2L &&
+      nrow(obstruction_status) == 1L && obstruction_status$Studies_in_pooled_model[1] == 2L &&
+      nrow(migration_status) == 1L && migration_status$Studies_in_pooled_model[1] == 2L
+  }
+  add_qa(
+    "Protocol outcome inventory matches fitted mortality and stent models",
+    if (protocol_status_ok) "PASS" else "FAIL",
+    if (protocol_status_ok) {
+      "90-day mortality, stent obstruction and stent migration each show the two fitted independent cohorts; the combined stent-dysfunction composite remains unpooled."
+    } else {
+      "The protocol status table does not match the fitted two-study mortality/obstruction/migration models."
+    }
+  )
+
   primary_figure_base = file.path(
     output_path, "004_Pooled Plot", "Fig2_primary_outcomes_combined"
   )
@@ -400,7 +445,7 @@ if (object_ok) {
     "Exploratory preoperative drainage-outcome pooling",
     if (focused_preop_ok) "PASS" else "FAIL",
     if (focused_preop_ok) {
-      "Three separate two-study models: overall drainage-related adverse events, cholangitis/sepsis and post-drainage pancreatitis."
+      "Five separate two-study models: stent obstruction, stent migration, overall drainage-related adverse events, cholangitis/sepsis and post-drainage pancreatitis."
     } else {
       "Each preoperative construct must remain separate and contain two independent study contributions."
     }
