@@ -307,14 +307,18 @@ jobs:
             , drop = FALSE
           ]
           preoperative_expected <- c(
+            "Stent obstruction before surgery",
+            "Stent migration before surgery",
             "Preoperative drainage-related adverse events (broad composite)",
             "Preoperative cholangitis / sepsis",
             "Post-drainage pancreatitis"
           )
-          if (nrow(focused_preoperative) != 3L ||
+          if (nrow(focused_preoperative) != length(preoperative_expected) ||
               !all(preoperative_expected %in% focused_preoperative$Outcome) ||
-              any(focused_preoperative$k_studies != 2L)) {
-            stop("Three separate preoperative sensitivity pools must each contain two independent cohorts.")
+              any(focused_preoperative$k_studies[
+                match(preoperative_expected, focused_preoperative$Outcome)
+              ] != 2L)) {
+            stop("Five separate preoperative sensitivity pools (obstruction, migration, drainage composite, cholangitis/sepsis, pancreatitis) must each contain two independent cohorts.")
           }
           focused_mortality <- model_all[
             model_all$Analysis_set == "BROAD_MORTALITY" &
@@ -565,6 +569,8 @@ jobs:
             paste0("Protocol-focused reoperation studies pooled: ", focused_reoperation$k_studies[1]),
             paste0("Protocol-focused hospital length-of-stay studies pooled: ", focused_los$k_studies[1]),
             paste0("Separate preoperative sensitivity models: ", nrow(focused_preoperative)),
+            paste0("Preoperative stent-obstruction studies pooled: ", focused_preoperative$k_studies[focused_preoperative$Outcome == "Stent obstruction before surgery"][1]),
+            paste0("Preoperative stent-migration studies pooled: ", focused_preoperative$k_studies[focused_preoperative$Outcome == "Stent migration before surgery"][1]),
             paste0("Preoperative drainage-related adverse-event studies pooled: ", focused_preoperative$k_studies[focused_preoperative$Outcome == "Preoperative drainage-related adverse events (broad composite)"][1]),
             paste0("Preoperative cholangitis/sepsis studies pooled: ", focused_preoperative$k_studies[focused_preoperative$Outcome == "Preoperative cholangitis / sepsis"][1]),
             paste0("Post-drainage pancreatitis studies pooled: ", focused_preoperative$k_studies[focused_preoperative$Outcome == "Post-drainage pancreatitis"][1]),
