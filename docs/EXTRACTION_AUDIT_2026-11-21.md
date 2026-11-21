@@ -57,3 +57,6 @@ Janet J et al. *Pancreatoduodenectomy Following Preoperative Biliary Drainage Us
 - Janet 2023 thesis Methods (PDF pp. 92–93) state that post-PD complications (Clavien–Dindo grades I–V) were followed until day 90 and define postoperative morbidity as complications before discharge or within 90 days. Accordingly, the postoperative-death rows are assigned a 90-day window.
 - The thesis Table 5 prints 39 (40.0%) for ITT endoscopic complications, but the final published article abstract reports 30.5% for the same 39 first-cannulation events in the 128-patient group. The extraction retains 39/128 and logs the thesis/final-paper discrepancy.
 - Fritzsche 2025 Table 3 footnote explicitly states outcome-specific LOS Ns: unmatched EUS-CDS 40, ERCP 863; matched ERCP 121 (matched EUS-CDS also 40 based on the reported non-missing cohort). These replace full-arm assumptions in ES 37–39.
+
+
+The grade-unspecified Belfil row label “Biliary leak” is included in the broad biliary leak/fistula sensitivity through an explicit “biliary leak” source-label match; it is not moved into a strict B/C pool.

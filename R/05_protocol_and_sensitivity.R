@@ -151,7 +151,7 @@ focused_secondary_data = dplyr::bind_rows(
   ),
   harmonise_focus_rows(
     focus_pool_rows(grepl(
-      "bile leak|biliary fistula",
+      "bile leak|biliary leak|biliary fistula",
       tolower(paste(effect_rows$Outcome_source, effect_rows$Outcome)), perl = TRUE
     )),
     "Biliary leak / fistula (mixed grading sensitivity)",
