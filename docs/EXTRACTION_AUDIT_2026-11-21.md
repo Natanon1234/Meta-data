@@ -60,3 +60,6 @@ Janet J et al. *Pancreatoduodenectomy Following Preoperative Biliary Drainage Us
 
 
 The grade-unspecified Belfil row label “Biliary leak” is included in the broad biliary leak/fistula sensitivity through an explicit “biliary leak” source-label match; it is not moved into a strict B/C pool.
+
+
+The strict 90-day mortality model is now supported by two eligible independent observational cohorts (Janet 2023 and Belfil 2026) and is shown as a pooled model in the primary focused forest. The mixed-follow-up mortality sensitivity remains a separate three-cohort analysis; Fritzsche in-hospital mortality is not included in the strict 90-day model.

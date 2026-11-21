@@ -1401,7 +1401,7 @@ primary_focus_rows_all = dplyr::bind_rows(
 )
 primary_focus_summary = dplyr::bind_rows(
   primary_summary[
-    primary_summary$Outcome %in% primary_outcome_names[1:2] &
+    primary_summary$Outcome %in% primary_outcome_names &
       primary_summary$Protocol_category == "Main", , drop = FALSE
   ],
   broad_popf_summary,
