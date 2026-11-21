@@ -27,3 +27,12 @@ A source-level verification against Julien Janet's 2022 thesis version of the AC
 The recurrent stent-dysfunction extraction was revised to keep stent obstruction separate from stent migration. The source tables report these components independently, and no information establishes that a patient could not have both. Therefore, the composite sum is not a valid patient-level event count. Stent obstruction (Janet PP and Belfil unmatched) is synthesized separately; migration remains descriptive where denominators are unavailable or only one independent study contributes.
 
 Belfil postoperative biliary leak, delayed gastric emptying, and bleeding are no longer labelled as confirmed grade B/C because the respective outcome table does not state the grade threshold. These rows remain eligible only for explicitly broad secondary sensitivity analyses. The Fritzsche unmatched R0 denominators are derived from the printed percentages (38 and 798), not the full arm sizes.
+
+
+## Source verification corrections — 21 November 2026
+
+Source-level corrections to Janet 2023 include available-case denominators for postoperative delayed gastric emptying (PP 20/43 vs 51/111; ITT 14/27 vs 57/127), pancreatitis (ERCP N=110 PP; N=126 ITT), endoscopic complications (ERCP N=110 PP; ITT 39/128 retained with source percentage discrepancy), technical success (ERCP N=111 PP; N=127 ITT), clinical success (ERCP N=98 PP; N=114 ITT), cholangitis/sepsis (ERCP N=110 PP; N=126 ITT), and postoperative LOS (PP ERCP N=112). The ITT bleeding row was corrected from a mislabel. The mortality-specific window remains unclear and is not treated as strict 90-day mortality.
+
+Stent obstruction and stent migration are extracted separately. Obstruction: Janet PP 1/44 vs 10/110, Janet ITT 1/28 vs 10/126, Belfil 0/32 vs 3/78. Migration: Janet PP 0/44 vs 7/110, Janet ITT 0/28 vs 7/126, Belfil 0/32 vs 2/78. Janet migration denominators are derived from the corresponding table-level stent event denominator and flagged. The composite is not reconstructed because patient-level overlap is unknown.
+
+Belfil biliary leak, delayed gastric emptying and postoperative bleeding are grade-unspecified because the outcome table does not confirm B/C. Fritzsche unmatched R0 denominators were corrected to 38 and 798 from the printed percentages.

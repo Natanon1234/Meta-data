@@ -239,6 +239,12 @@ focused_preoperative_data = dplyr::bind_rows(
     caution = TRUE
   ),
   harmonise_focus_rows(
+    focus_pool_rows(effect_rows$Outcome == "Stent migration before surgery"),
+    "Stent migration before surgery",
+    "Migration component only; obstruction is analysed separately because patient-level overlap is unavailable",
+    caution = TRUE
+  ),
+  harmonise_focus_rows(
     focus_pool_rows(effect_rows$Outcome %in% c(
       "Overall endoscopic complications",
       "Preoperative (drainage-related) adverse events"

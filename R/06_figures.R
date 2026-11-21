@@ -780,7 +780,7 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
       "Major morbidity (Clavien-Dindo >= IIIa)" = "Major morbidity (CD III+)",
       "Reported POPF (mixed grading certainty)" = "Reported POPF (mixed grading)",
       "Postoperative mortality (mixed reported follow-up)" = "Mortality (mixed follow-up)",
-      "Postoperative mortality" = "90-day mortality (1 study)",
+      "Postoperative mortality" = "Mortality (window unclear; 1 study)",
       "R0 resection" = "R0 resection†",
       "Reoperation / revision surgery" = "Reoperation / revision",
       "Intra-abdominal infection / abscess / collection" = "Abscess/collection*",
@@ -793,6 +793,8 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
       "Hospital length of stay (days; mixed reporting)" = "Hospital length of stay†",
       "Operative time (minutes)" = "Operative time†",
       "Intraoperative blood loss (mL)" = "Blood loss†",
+      "Stent obstruction before surgery" = "Stent obstruction†",
+      "Stent migration before surgery" = "Stent migration†",
       "Preoperative drainage-related adverse events (broad composite)" = "Preoperative adverse events*",
       "Preoperative cholangitis / sepsis" = "Cholangitis/sepsis*",
       "Post-drainage pancreatitis" = "Post-drainage pancreatitis"
@@ -842,6 +844,7 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
   rows$Panel = short_panel(as.character(rows$Outcome))
   panel_names = unique(rows$Panel)
   table_rows = list()
+  table_rule_rows = list()
   plot_rows = list()
   diamond_rows = list()
   null_rows = list()
@@ -923,11 +926,11 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
       }
       table_rows[[length(table_rows) + 1L]] = data.frame(
         Panel = panel, Y_position = 0,
-        Study_text = "Random effects",
+        Study_text = "Random-effects model",
         EUS_text = pooled_eus,
         ERCP_text = pooled_ercp,
         Effect_text = fmt_effect(pooled_est, pooled_low, pooled_high, measure),
-        Header = FALSE, stringsAsFactors = FALSE
+        Header = TRUE, stringsAsFactors = FALSE
       )
       plot_rows[[length(plot_rows) + 1L]] = data.frame(
         Panel = panel, Y_position = 0,
@@ -997,6 +1000,23 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
       Header = TRUE, stringsAsFactors = FALSE
     )
 
+    # Publication-style source-data table rules: top/header rules, subtle
+    # separators between study rows, and a clear bracket around the pooled row.
+    rule_y = c(
+      nrow(z) + 1.62, nrow(z) + 0.62,
+      if (nrow(z) > 1L) seq(1.5, nrow(z) - 0.5, by = 1) else numeric(),
+      if (nrow(pooled)) c(0.48, -0.48) else numeric()
+    )
+    rule_type = c(
+      "major", "major",
+      if (nrow(z) > 1L) rep("minor", nrow(z) - 1L) else character(),
+      if (nrow(pooled)) c("major", "major") else character()
+    )
+    table_rule_rows[[length(table_rule_rows) + 1L]] = data.frame(
+      Panel = panel, X_start = x_study - 0.08, X_end = x_ercp + 0.62,
+      Y = rule_y, Rule_type = rule_type, stringsAsFactors = FALSE
+    )
+
     null_rows[[length(null_rows) + 1L]] = data.frame(
       Panel = panel, X_null = x_null,
       Y_min = -0.30, Y_max = nrow(z) + 0.75
@@ -1045,10 +1065,21 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
   tick_data = do.call(rbind, tick_rows)
   direction_data = do.call(rbind, direction_rows)
   diamond_data = if (length(diamond_rows)) do.call(rbind, diamond_rows) else data.frame()
+  table_rule_data = do.call(rbind, table_rule_rows)
 
   study_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
   pooled_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
   p = ggplot2::ggplot() +
+    ggplot2::geom_segment(
+      data = table_rule_data[table_rule_data$Rule_type == "major", , drop = FALSE],
+      ggplot2::aes(x = X_start, xend = X_end, y = Y, yend = Y),
+      inherit.aes = FALSE, colour = col_grey, linewidth = 0.52
+    ) +
+    ggplot2::geom_segment(
+      data = table_rule_data[table_rule_data$Rule_type == "minor", , drop = FALSE],
+      ggplot2::aes(x = X_start, xend = X_end, y = Y, yend = Y),
+      inherit.aes = FALSE, colour = "grey82", linewidth = 0.30
+    ) +
     ggplot2::geom_vline(
       data = null_data,
       ggplot2::aes(xintercept = X_null),
