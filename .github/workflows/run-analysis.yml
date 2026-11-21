@@ -367,7 +367,21 @@ jobs:
             stop("CR-POPF grade B/C pool does not match the two compatible source cohorts.")
           }
           if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 2L) stop("Major morbidity primary pool did not contain exactly two studies.")
-          if (any(primary$Outcome == "Postoperative mortality")) stop("Single-study 90-day mortality was incorrectly pooled.")
+          strict_mortality <- primary[
+            primary$Outcome == "Postoperative mortality" &
+              primary$Mortality_window == "90-day",
+            , drop = FALSE
+          ]
+          if (nrow(strict_mortality) != 1L ||
+              strict_mortality$k_studies[1] != 2L ||
+              strict_mortality$n_EUS_CDS[1] != 75 ||
+              strict_mortality$n_ERCP[1] != 190) {
+            stop("Protocol 90-day mortality must pool exactly the two eligible cohorts (Janet and Belfil).")
+          }
+          if (any(primary$Outcome == "Postoperative mortality" &
+                  !primary$Mortality_window %in% c("30-day", "90-day"))) {
+            stop("Mortality with an ineligible follow-up window entered the primary pool.")
+          }
           protocol_folder <- file.path(out, "010_Protocol Outcomes")
           expected_protocol_files <- c(
             "01_Data/00_protocol_outcome_status.csv",
@@ -578,6 +592,7 @@ jobs:
             paste0("Primary pooled models: ", nrow(primary)),
             paste0("Strict clinically significant POPF studies: ", popf$k_studies[1]),
             paste0("Major morbidity studies: ", morbidity$k_studies[1]),
+            paste0("Protocol 90-day mortality studies pooled: ", strict_mortality$k_studies[1]),
             paste0("Median audit rows with Wan-derived estimates: ", sum(converted, na.rm = TRUE), "/", nrow(median_audit)),
             paste0("Median audit rows retaining extracted analysis mean/SDs: ", sum(source_retained, na.rm = TRUE), "/", nrow(median_audit)),
             paste0("Median audit rows not converted: ", sum(not_converted, na.rm = TRUE), "/", nrow(median_audit)),
