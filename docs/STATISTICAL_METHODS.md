@@ -86,3 +86,6 @@ The pipeline now exports four supplementary tables inspired by the supplied Clau
 - **Exploratory optimal information size**: estimates the sample needed to detect a 25% relative risk reduction with 80% power and two-sided alpha 0.05 at crude ERCP risk. This is a planning diagnostic only, not specified in V1.0.1 and not a formal GRADE OIS judgement.
 
 The SMD forest approach in the supplied Claude script was not adopted for operative time, blood loss or length of stay because these outcomes are measured in common units and remain pooled as mean differences (MD). Automatic package installation and output-directory deletion were also not adopted; the repository's controlled GitHub Actions pipeline remains the execution environment.
+
+
+The protocol outcome availability table now reports the two-cohort 90-day mortality pool. Preoperative stent obstruction and stent migration are displayed as separate pooled components (two studies each); the combined recurrent biliary obstruction/stent dysfunction composite remains unpooled because patient-level overlap is unknown.

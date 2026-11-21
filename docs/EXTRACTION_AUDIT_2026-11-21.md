@@ -63,3 +63,8 @@ The grade-unspecified Belfil row label “Biliary leak” is included in the bro
 
 
 The strict 90-day mortality model is now supported by two eligible independent observational cohorts (Janet 2023 and Belfil 2026) and is shown as a pooled model in the primary focused forest. The mixed-follow-up mortality sensitivity remains a separate three-cohort analysis; Fritzsche in-hospital mortality is not included in the strict 90-day model.
+
+
+## Final inventory and denominator-comment consistency correction
+
+The ITT Janet mortality source record uses 2/27 (7.4%) for the EUS-CDS group, not 2/28; the row comment has been aligned to the stored outcome denominator. The protocol outcome inventory now lists the protocol-eligible 90-day mortality pool as two studies and separates stent obstruction and migration as individual two-study component pools. The combined recurrent-obstruction/stent-dysfunction composite remains explicitly unpooled because patient-level overlap is unknown.

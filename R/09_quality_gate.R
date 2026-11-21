@@ -400,7 +400,7 @@ if (object_ok) {
     "Exploratory preoperative drainage-outcome pooling",
     if (focused_preop_ok) "PASS" else "FAIL",
     if (focused_preop_ok) {
-      "Three separate two-study models: overall drainage-related adverse events, cholangitis/sepsis and post-drainage pancreatitis."
+      "Five separate two-study models: stent obstruction, stent migration, overall drainage-related adverse events, cholangitis/sepsis and post-drainage pancreatitis."
     } else {
       "Each preoperative construct must remain separate and contain two independent study contributions."
     }
@@ -416,6 +416,43 @@ if (object_ok) {
       "Primary, secondary and separate exploratory preoperative outcomes include explicit pooling decisions and reasons."
     } else {
       "Protocol outcome status inventory is missing."
+    }
+  )
+
+  # Verify that the protocol inventory mirrors the fitted 90-day mortality,
+  # obstruction and migration models rather than stale hard-coded availability.
+  protocol_status_path = file.path(
+    output_path, "010_Protocol Outcomes/01_Data/00_protocol_outcome_status.csv"
+  )
+  protocol_status_ok = FALSE
+  if (file.exists(protocol_status_path)) {
+    status_data = tryCatch(
+      utils::read.csv(protocol_status_path, stringsAsFactors = FALSE),
+      error = function(e) data.frame()
+    )
+    mortality_status = status_data[
+      status_data$Outcome == "Postoperative mortality (protocol 30/90-day window)", , drop = FALSE
+    ]
+    obstruction_status = status_data[
+      status_data$Outcome == "Stent obstruction (separate component)", , drop = FALSE
+    ]
+    migration_status = status_data[
+      status_data$Outcome == "Stent migration (separate component)", , drop = FALSE
+    ]
+    protocol_status_ok = nrow(mortality_status) == 1L &&
+      mortality_status$Studies_in_pooled_model[1] == 2L &&
+      nrow(obstruction_status) == 1L &&
+      obstruction_status$Studies_in_pooled_model[1] == 2L &&
+      nrow(migration_status) == 1L &&
+      migration_status$Studies_in_pooled_model[1] == 2L
+  }
+  add_qa(
+    "Protocol inventory agrees with fitted 90-day mortality and stent components",
+    if (protocol_status_ok) "PASS" else "FAIL",
+    if (protocol_status_ok) {
+      "90-day mortality, stent obstruction and stent migration each show two fitted independent cohorts; the combined composite remains unpooled."
+    } else {
+      "Protocol outcome inventory does not match the fitted mortality/obstruction/migration models."
     }
   )
 
