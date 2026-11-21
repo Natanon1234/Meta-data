@@ -83,3 +83,8 @@ The prespecified pooled effects remain risk ratios for binary outcomes and mean 
 For pooled binary strata, supplementary random-effects risk differences are reported per 1,000 participants with an ad hoc Hartung–Knapp interval and no continuity correction. Crude observed arm risks are shown separately. A main-outcome absolute-effects table is exported, but no GRADE certainty rating is inferred; certainty remains for independent reviewer assessment. These absolute-scale results are supplementary because risk differences are sensitive to baseline risk and may vary more across settings than risk ratios.
 
 The Claude-derived optimal-information-size calculation based on an assumed 25% relative risk reduction was not adopted automatically. The protocol does not specify that minimally important effect, and OIS should be set with clinical input before it is used to rate imprecision. The pipeline retains a GRADE evidence-profile template for this reviewer decision.
+
+
+## Interpretation of the supplementary absolute-effects table
+
+The summary-of-findings export reports the protocol RR beside crude observed arm risks and a separately modelled risk difference per 1,000. The crude risks are descriptive aggregates across the included arms; they should not be interpreted as a standardized baseline risk. The pooled risk difference is a supplementary random-effects estimate and is not algebraically derived from the pooled RR. The GRADE certainty field remains explicitly unrated pending independent reviewers.

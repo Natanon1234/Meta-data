@@ -63,3 +63,14 @@ The grade-unspecified Belfil row label “Biliary leak” is included in the bro
 
 
 The strict 90-day mortality model is now supported by two eligible independent observational cohorts (Janet 2023 and Belfil 2026) and is shown as a pooled model in the primary focused forest. The mixed-follow-up mortality sensitivity remains a separate three-cohort analysis; Fritzsche in-hospital mortality is not included in the strict 90-day model.
+
+
+## Analysis enhancements adopted from the Claude script review
+
+The current canonical pipeline retains its existing study overview, outcome-by-study availability matrix, record-level eligibility and data-quality audits, independent leave-one-out analyses (when k>=3), prediction intervals (when k>=3), REML/Hartung-Knapp primary models, DL sensitivity, metafor cross-checks, and funnel-plot/formal-test threshold of ten studies. New supplementary exports now add: (1) comparison of modified-HK primary inference with unmodified HK, Wald, DL/Wald and common-effect estimates; (2) random-effects risk differences per 1,000 with ad hoc HK intervals and no continuity correction; and (3) a main-outcome absolute-effects summary with GRADE left unrated.
+
+The Claude script's 25% relative-risk-reduction optimal-information-size assumption was deliberately not adopted because the registered protocol does not specify that minimally important effect. It requires a clinical decision before it is used to judge GRADE imprecision. The current GRADE template remains for two-reviewer completion.
+
+## Protocol inventory correction
+
+The protocol outcome inventory now reports the two-cohort 90-day mortality pool and separates stent obstruction and stent migration. The combined recurrent-obstruction/stent-dysfunction composite remains unpooled because patient-level overlap between the separately reported components is unknown.
