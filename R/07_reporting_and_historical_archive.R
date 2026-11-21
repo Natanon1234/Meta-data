@@ -61,6 +61,206 @@ if (nrow(model_results_df)) {
 if (nrow(study_results_df)) save_tab(study_results_df, "08_study_level_model_inputs", "002_Study Level Output")
 if (nrow(crosscheck_df)) save_tab(crosscheck_df, "09_meta_metafor_crosscheck", "007_Additional")
 
+# ---- Supplementary robustness and absolute-effects outputs ----------------
+# Selected Claude-analysis features are supplementary; registered primary
+# inference remains REML with the modified/ad hoc Hartung-Knapp confidence interval.
+model_ci_comparison_rows = list()
+primary_model_rows = model_results_df[
+  model_results_df$Analysis_set == "POOL" & model_results_df$k_studies >= 2L,
+  , drop = FALSE
+]
+same_scalar = function(x, value) {
+  if (length(value) == 0L || is.na(value[1])) is.na(x) else !is.na(x) & x == value[1]
+}
+for (i in seq_len(nrow(primary_model_rows))) {
+  g = primary_model_rows[i, , drop = FALSE]
+  z = pool_data[
+    pool_data$Outcome == g$Outcome[1] &
+      pool_data$Definition_signature == g$Definition_signature[1] &
+      pool_data$Study_design == g$Study_design[1] &
+      pool_data$Protocol_category == g$Protocol_category[1] &
+      same_scalar(pool_data$Mortality_window, g$Mortality_window[1]),
+    , drop = FALSE
+  ]
+  z = order_studies(z)
+  if (nrow(z) < 2L || anyDuplicated(z$Study) ||
+      length(unique(z$Analysis_measure)) != 1L) next
+  measure = g$Effect_measure[1]
+  add_model_comparison = function(label, estimate, lower, upper, status = "Fitted") {
+    model_ci_comparison_rows[[length(model_ci_comparison_rows) + 1L]] <<- data.frame(
+      Outcome = g$Outcome[1], Definition_label = g$Definition_label[1],
+      Protocol_category = g$Protocol_category[1], Study_design = g$Study_design[1],
+      Mortality_window = g$Mortality_window[1], Effect_measure = measure,
+      k_studies = g$k_studies[1], Method = label,
+      Estimate = estimate, CI95_low = lower, CI95_high = upper,
+      Status = status,
+      Primary_method = identical(label, "REML + modified Hartung-Knapp (primary)"),
+      stringsAsFactors = FALSE
+    )
+  }
+  add_model_comparison(
+    "REML + modified Hartung-Knapp (primary)",
+    g$Random_effect_estimate[1], g$CI95_low[1], g$CI95_high[1]
+  )
+  fit_alt = function(method, test) {
+    tryCatch(
+      metafor::rma.uni(yi = z$TE, vi = z$Variance, method = method, test = test),
+      error = function(e) e
+    )
+  }
+  alternatives = list(
+    "REML + unmodified Hartung-Knapp" = fit_alt("REML", "knha"),
+    "REML + Wald" = fit_alt("REML", "z"),
+    "DerSimonian-Laird + modified Hartung-Knapp" = fit_alt("DL", "adhoc"),
+    "Common-effect inverse-variance" = fit_alt("EE", "z")
+  )
+  for (label in names(alternatives)) {
+    fit = alternatives[[label]]
+    if (inherits(fit, "error")) {
+      add_model_comparison(label, NA_real_, NA_real_, NA_real_,
+                           paste("Not fitted:", conditionMessage(fit)))
+    } else {
+      natural = function(value) to_natural(as.numeric(value[1]), measure)
+      add_model_comparison(label, natural(fit$b), natural(fit$ci.lb), natural(fit$ci.ub))
+    }
+  }
+}
+model_ci_comparison = if (length(model_ci_comparison_rows)) {
+  do.call(rbind, model_ci_comparison_rows)
+} else {
+  data.frame()
+}
+save_tab(model_ci_comparison, "17_model_CI_comparison", "007_Additional")
+
+# Illustrative absolute effects for the three protocol primary adverse outcomes.
+# The ERCP baseline is the crude aggregate event rate in included ERCP arms;
+# transformed EUS-CDS risks are not adjusted or standardized. GRADE certainty
+# remains reviewer-led and is not inferred from these calculations.
+sof_inputs = primary_summary[
+  primary_summary$Protocol_category == "Main" &
+    primary_summary$Effect_measure == "RR" &
+    primary_summary$Outcome %in% c(
+      "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
+      "Major morbidity (Clavien-Dindo >= IIIa)",
+      "Postoperative mortality"
+    ),
+  , drop = FALSE
+]
+summary_of_findings_absolute = if (nrow(sof_inputs)) {
+  do.call(rbind, lapply(seq_len(nrow(sof_inputs)), function(i) {
+    g = sof_inputs[i, , drop = FALSE]
+    baseline = if (is.finite(g$events_ERCP[1]) && is.finite(g$n_ERCP[1]) &&
+                    g$n_ERCP[1] > 0) g$events_ERCP[1] / g$n_ERCP[1] else NA_real_
+    clamp = function(x) pmin(1, pmax(0, x))
+    eus = clamp(baseline * g$Random_effect_estimate[1])
+    eus_low = clamp(baseline * g$CI95_low[1])
+    eus_high = clamp(baseline * g$CI95_high[1])
+    rd = (eus - baseline) * 1000
+    rd_low = (eus_low - baseline) * 1000
+    rd_high = (eus_high - baseline) * 1000
+    data.frame(
+      Outcome = g$Outcome[1], k_studies = g$k_studies[1],
+      Participants_EUS_CDS = g$n_EUS_CDS[1], Participants_ERCP = g$n_ERCP[1],
+      ERCP_events = g$events_ERCP[1], EUS_CDS_events = g$events_EUS_CDS[1],
+      RR = g$Random_effect_estimate[1],
+      RR_CI95_low = g$CI95_low[1], RR_CI95_high = g$CI95_high[1],
+      ERCP_crude_baseline_per_1000 = round(1000 * baseline),
+      EUS_CDS_expected_per_1000 = round(1000 * eus),
+      EUS_CDS_expected_95CI_per_1000 = sprintf("[%s, %s]", round(1000 * eus_low), round(1000 * eus_high)),
+      Difference_EUS_minus_ERCP_per_1000 = round(rd),
+      Difference_95CI_per_1000 = sprintf("[%s, %s]", round(rd_low), round(rd_high)),
+      Absolute_effect_basis = "Crude aggregate ERCP event risk multiplied by pooled RR; illustrative, unadjusted",
+      GRADE_certainty = "Not yet assessed by independent reviewers",
+      stringsAsFactors = FALSE
+    )
+  }))
+} else {
+  data.frame()
+}
+save_tab(summary_of_findings_absolute, "18_summary_findings_abs_effect", "006_Summary")
+
+# Additive-scale pooled risk difference is a separate sensitivity, not a
+# replacement for the protocol's primary risk ratio.
+risk_difference_rows = list()
+for (ii in split(seq_len(nrow(pool_data)), analysis_key(pool_data))) {
+  z = order_studies(pool_data[ii, , drop = FALSE])
+  if (unique(z$Analysis_measure)[1] != "RR" ||
+      unique(z$Protocol_category)[1] != "Main" ||
+      length(unique(z$Study)) < 2L || anyDuplicated(z$Study)) next
+  rd_es = tryCatch(
+    metafor::escalc(
+      measure = "RD",
+      ai = z$Exp_value_num, n1i = z$Exp_n_num,
+      ci = z$Ctrl_value_num, n2i = z$Ctrl_n_num
+    ),
+    error = function(e) NULL
+  )
+  if (is.null(rd_es) || any(!is.finite(rd_es$yi)) || any(!is.finite(rd_es$vi))) next
+  rd_fit = tryCatch(
+    metafor::rma.uni(yi = rd_es$yi, vi = rd_es$vi, method = "REML", test = "adhoc"),
+    error = function(e) NULL
+  )
+  if (is.null(rd_fit)) next
+  risk_difference_rows[[length(risk_difference_rows) + 1L]] = data.frame(
+    Outcome = z$Outcome[1], Definition_label = z$Definition_label[1],
+    k_studies = length(unique(z$Study)),
+    Risk_difference = as.numeric(rd_fit$b[1, 1]),
+    CI95_low = as.numeric(rd_fit$ci.lb), CI95_high = as.numeric(rd_fit$ci.ub),
+    Difference_per_1000 = round(1000 * as.numeric(rd_fit$b[1, 1])),
+    Difference_95CI_per_1000 = sprintf("[%s, %s]",
+                                       round(1000 * as.numeric(rd_fit$ci.lb)),
+                                       round(1000 * as.numeric(rd_fit$ci.ub))),
+    Method = "REML random effects; modified Hartung-Knapp; exploratory",
+    Interpretation = "Negative values indicate fewer events with EUS-CDS",
+    stringsAsFactors = FALSE
+  )
+}
+risk_difference_sensitivity = if (length(risk_difference_rows)) {
+  do.call(rbind, risk_difference_rows)
+} else {
+  data.frame()
+}
+save_tab(risk_difference_sensitivity, "19_exploratory_RD_sensitivity", "007_Additional")
+
+# Exploratory information-size diagnostic: 80% power to detect a 25% relative
+# risk reduction from crude ERCP risk, alpha 0.05 two-sided. Not a formal GRADE
+# OIS calculation and not used to rate imprecision or certainty.
+ois_inputs = sof_inputs
+optimal_information_size = if (nrow(ois_inputs)) {
+  do.call(rbind, lapply(seq_len(nrow(ois_inputs)), function(i) {
+    g = ois_inputs[i, , drop = FALSE]
+    p_control = if (is.finite(g$events_ERCP[1]) && is.finite(g$n_ERCP[1]) &&
+                    g$n_ERCP[1] > 0) g$events_ERCP[1] / g$n_ERCP[1] else NA_real_
+    test = if (is.finite(p_control) && p_control > 0 && p_control < 1) {
+      tryCatch(
+        stats::power.prop.test(
+          p1 = p_control, p2 = p_control * 0.75,
+          power = 0.80, sig.level = 0.05, alternative = "two.sided"
+        ),
+        error = function(e) NULL
+      )
+    } else NULL
+    ois_per_arm = if (is.null(test)) NA_real_ else ceiling(test$n)
+    ois_total = if (is.na(ois_per_arm)) NA_real_ else 2 * ois_per_arm
+    available = g$n_EUS_CDS[1] + g$n_ERCP[1]
+    data.frame(
+      Outcome = g$Outcome[1], k_studies = g$k_studies[1],
+      Assumed_ERCP_risk = p_control, Assumed_RR = 0.75,
+      Power = 0.80, Alpha_two_sided = 0.05,
+      OIS_per_arm = ois_per_arm, OIS_total = ois_total,
+      Participants_available = available,
+      Information_fraction = ifelse(is.finite(ois_total) && ois_total > 0, available / ois_total, NA_real_),
+      OIS_met = ifelse(is.na(ois_total), NA, available >= ois_total),
+      Status = "Exploratory planning diagnostic; not a formal protocol/GRADE OIS",
+      stringsAsFactors = FALSE
+    )
+  }))
+} else {
+  data.frame()
+}
+save_tab(optimal_information_size, "20_optimal_information_size", "007_Additional")
+
+
 old_funnel_files = list.files(
   file.path(output_path, "005_Publication Bias"),
   pattern = "^Funnel_.*\\.(png|pdf)$", full.names = TRUE, ignore.case = TRUE
