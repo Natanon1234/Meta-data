@@ -358,13 +358,13 @@ binary_summary_panel <- function(labels, panel_title, direction = c("adverse", "
   rows <- seq(n, 1)
   at <- log(c(0.1, 0.25, 0.5, 1, 2, 4, 10))
   par(mar = c(4.7, 0.4, 2.4, 0.4), xpd = NA, family = "sans", cex = 0.88)
-  forest(yi, vi = vi, slab = labs, rows = rows,
+  forest(yi, vi = vi, slab = rep("", n), rows = rows,
          atransf = exp, at = at, alim = log(c(0.1, 10)),
          xlim = c(-9.2, 6.3), ylim = c(-1.7, n + 2.6),
          textpos = c(-6.0, 6.05), header = FALSE,
          pch = 15, col = "white", colci = "white", colout = "#263746",
          cex = 0.9, cex.axis = 0.88, digits = 2, refline = 0,
-         shade = TRUE, xlab = "")
+         shade = TRUE, xlab = "Risk ratio (EUS-CDS / ERCP)")
   text(-6.0, n + 1.85, "Outcome", adj = c(0, 0.5), font = 2)
   text(6.05, n + 1.85, "RR [95% CI]", adj = c(1, 0.5), font = 2)
   for (i in seq_along(z)) {
@@ -397,14 +397,14 @@ continuous_summary_panel <- function(panel_title) {
   labs <- vapply(z, function(x) x$label, character(1))
   rows <- seq(n, 1)
   par(mar = c(4.7, 0.4, 2.4, 0.4), xpd = NA, family = "sans", cex = 0.88)
-  forest(yi, vi = vi, slab = labs, rows = rows,
+  forest(yi, vi = vi, slab = rep("", n), rows = rows,
          at = pretty(range(c(yi - 2 * sqrt(vi), yi + 2 * sqrt(vi), 0)), n = 5),
          alim = range(c(yi - 2 * sqrt(vi), yi + 2 * sqrt(vi), 0)),
          xlim = c(-8.8, 6.2), ylim = c(-1.7, n + 2.6),
          textpos = c(-5.8, 6.0), header = FALSE,
          pch = 15, col = "white", colci = "white", colout = "#263746",
          cex = 0.9, cex.axis = 0.88, digits = 2, refline = 0,
-         shade = TRUE, xlab = "")
+         shade = TRUE, xlab = "Hedges g / SMD (EUS-CDS minus ERCP)")
   text(-5.8, n + 1.85, "Outcome", adj = c(0, 0.5), font = 2)
   text(6.0, n + 1.85, "SMD [95% CI]", adj = c(1, 0.5), font = 2)
   for (i in seq_along(z)) {
