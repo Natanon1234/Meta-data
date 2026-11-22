@@ -18,7 +18,7 @@ The plotting script reads two curated, auditable inputs: `plot_data_binary.csv` 
 
 The script recomputes binary risk ratios from events and denominators; supplied effect estimates are not copied into the models. Continuous mean differences are calculated from the analysis means, SDs, and sample sizes. Each outcome is analysed separately using REML random effects and Hartung–Knapp inference. There is no overall pooled estimate across different outcomes.
 
-The figures follow the supplied BCG-style forest layout: arm-level data columns, study rows, alternating shading, a null reference line, and one outcome-specific pooled diamond. For adverse binary outcomes, RR < 1 favours EUS-CDS and RR > 1 favours ERCP. For lower-is-better continuous outcomes, a negative mean difference (EUS-CDS minus ERCP) favours EUS-CDS. PDF, 450-dpi PNG, and TIFF versions are created in `simple_metafor/figures/`.
+The figures follow the supplied BCG-style forest layout: arm-level data columns, study rows, alternating shading, a null reference line, and one outcome-specific pooled diamond. The continuous outcomes are arranged as four vertically stacked panels to keep each native-unit axis readable. For adverse binary outcomes, RR < 1 favours EUS-CDS and RR > 1 favours ERCP. For lower-is-better continuous outcomes, a negative mean difference (EUS-CDS minus ERCP) favours EUS-CDS; for time from drainage to surgery, the sign indicates a shorter or longer interval and should not automatically be interpreted as a clinical benefit. PDF, 450-dpi PNG, and TIFF versions are created in `simple_metafor/figures/`.
 
 ## Data decisions and limitations
 
