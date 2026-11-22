@@ -502,7 +502,7 @@ dev.off()
 # Figure 2: success and perioperative measures, in two independent panels.
 pdf("newdata_analysis/figures/summary/Summary_Figure_2_Procedural.pdf",
     width = 16, height = 11, useDingbats = FALSE)
-par(mfrow = c(2, 1), oma = c(1.0, 0.5, 2.3, 0.5))
+par(mfrow = c(2, 1), oma = c(2.0, 0.5, 2.3, 0.5))
 binary_summary_panel(
   c("Clinical success (stent)", "Technical success (stent)", "R0 resection rate"),
   "A. Treatment / resection success", "success"
@@ -515,7 +515,7 @@ mtext("Success outcomes: RR > 1 favours EUS-CDS. Continuous outcomes: negative S
 dev.off()
 png("newdata_analysis/figures/summary/Summary_Figure_2_Procedural.png",
     width = 16, height = 11, units = "in", res = 400, type = "cairo", bg = "white")
-par(mfrow = c(2, 1), oma = c(1.0, 0.5, 2.3, 0.5))
+par(mfrow = c(2, 1), oma = c(2.0, 0.5, 2.3, 0.5))
 binary_summary_panel(
   c("Clinical success (stent)", "Technical success (stent)", "R0 resection rate"),
   "A. Treatment / resection success", "success"
@@ -529,7 +529,7 @@ dev.off()
 tiff("newdata_analysis/figures/summary/Summary_Figure_1_Postoperative.tiff",
      width = 16, height = 12, units = "in", res = 400,
      compression = "lzw", type = "cairo", bg = "white")
-par(mfrow = c(2, 1), oma = c(1.0, 0.5, 2.3, 0.5))
+par(mfrow = c(2, 1), oma = c(2.0, 0.5, 2.3, 0.5))
 binary_summary_panel(
   c(popf_label, "Major postoperative complications",
     "Any postoperative complication", "Postoperative mortality after PD"),
@@ -550,7 +550,7 @@ dev.off()
 tiff("newdata_analysis/figures/summary/Summary_Figure_2_Procedural.tiff",
      width = 16, height = 11, units = "in", res = 400,
      compression = "lzw", type = "cairo", bg = "white")
-par(mfrow = c(2, 1), oma = c(1.0, 0.5, 2.3, 0.5))
+par(mfrow = c(2, 1), oma = c(2.0, 0.5, 2.3, 0.5))
 binary_summary_panel(
   c("Clinical success (stent)", "Technical success (stent)", "R0 resection rate"),
   "A. Treatment / resection success", "success"
