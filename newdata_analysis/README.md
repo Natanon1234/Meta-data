@@ -16,9 +16,9 @@ The script reads the corrected root file `newdata.csv`. It creates one explorato
 - `counts`: risk ratios are recalculated from event counts and arm denominators. A 0.5 continuity correction is applied only to studies with a zero cell.
 - `mean+sd`: reported means and SDs are used as entered.
 - `med-iqr`: median, Q1, Q3 and sample size are converted to estimated mean/SD using the Quantile Estimation (QE) method in `estmeansd` (McGrath et al., 2020). The same method is applied to each arm and is seeded deterministically.
-- `mean+ci`: SD is derived from the reported two-sided 95% CI using a t critical value with n−1 degrees of freedom.
+- `mean+ci`: the Fritzsche 95% bootstrap CI is converted approximately to SD using the normal 1.96 critical value. The resulting SD is an approximation, not a directly reported SD.
 
-The conversion output is saved to `continuous_analysis_data.csv`; the arm-by-arm audit is `conversion_audit.csv`. The source extract remains the record of reported values.
+The conversion output is saved to `continuous_analysis_data.csv`; the arm-by-arm audit is `conversion_audit.csv`. Chen's postoperative length-of-stay control SD is 9.3 as supplied. Fritzsche postoperative length of stay uses n=42/126 as confirmed for this extraction. The source extract remains the record of reported values.
 
 ## Outcome decisions
 
