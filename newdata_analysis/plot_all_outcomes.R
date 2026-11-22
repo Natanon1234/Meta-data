@@ -268,11 +268,10 @@ binary_summary <- function(labels, direction="adverse") {
   cursor <- 0; g <- vector("list",length(groups))
   for (i in seq_along(groups)) {
     z <- groups[[i]]; k <- nrow(z$data)
-    headrow <- cursor
     studyrows <- cursor-seq_len(k)
     pooledrow <- min(studyrows)-.7
     heterow <- pooledrow-.65
-    g[[i]] <- list(z=z,head=headrow,rows=studyrows,poolrow=pooledrow,
+    g[[i]] <- list(z=z,rows=studyrows,poolrow=pooledrow,
                    hetrow=heterow,col=colour_for(i))
     cursor <- heterow-1.05
   }
@@ -286,7 +285,7 @@ binary_summary <- function(labels, direction="adverse") {
     cbind(d$Exp_value,d$Exp_n-d$Exp_value,d$Ctrl_value,d$Ctrl_n-d$Ctrl_value)
   }))
   studycols <- unlist(lapply(g,function(a)rep(a$col,length(a$rows))))
-  top <- max(vapply(g,function(a)a$head,numeric(1)))
+  top <- max(rows)
   bottom <- min(vapply(g,function(a)a$hetrow,numeric(1)))
   par(mar=c(4.8,.5,2.4,.5),family="sans")
   forest(yi,vi=vi,slab=slab,rows=rows,atransf=exp,
@@ -294,11 +293,11 @@ binary_summary <- function(labels, direction="adverse") {
     ilab=ilab,ilab.lab=c("Events","No events","Events","No events"),
     ilab.xpos=c(-9.5,-8,-6,-4.5),cex=.75,header="Author(s) and Year",
     mlab="",shade=TRUE,col=studycols,colci=studycols,
-    ylim=c(bottom-1.1,top+3.4))
+    ylim=c(bottom-1.1,top+4.4))
 
   text(c(-8.75,-5.25),top+2.8,c("EUS-CDS","ERCP"),cex=.75,font=2)
   for (a in g) {
-    text(-15.8,a$head,a$z$label,adj=c(0,.5),cex=.78,font=2,col=a$col)
+    text(-15.8,a$poolrow,a$z$label,adj=c(0,.5),cex=.78,font=2,col=a$col)
     addpoly(a$z$res,row=a$poolrow,atransf=exp,mlab="",annotate=TRUE,
             col=a$col,border=a$col,efac=.55,cex=.82)
     text(-16,a$hetrow,pos=4,cex=.66,heterogeneity_text(a$z$res))
@@ -313,9 +312,9 @@ continuous_summary <- function() {
   cursor <- 0; g <- vector("list",length(groups))
   for (i in seq_along(groups)) {
     z <- groups[[i]]; k <- nrow(z$smd)
-    headrow <- cursor; studyrows <- cursor-seq_len(k)
+    studyrows <- cursor-seq_len(k)
     pooledrow <- min(studyrows)-.7; heterow <- pooledrow-.65
-    g[[i]] <- list(z=z,head=headrow,rows=studyrows,poolrow=pooledrow,
+    g[[i]] <- list(z=z,rows=studyrows,poolrow=pooledrow,
                    hetrow=heterow,col=colour_for(i))
     cursor <- heterow-1.05
   }
@@ -329,7 +328,7 @@ continuous_summary <- function() {
           paste0(fmtx(d$mean_ercp,1)," (",fmtx(d$sd_ercp,1),")"),d$n_ercp)
   }))
   studycols <- unlist(lapply(g,function(a)rep(a$col,length(a$rows))))
-  top <- max(vapply(g,function(a)a$head,numeric(1)))
+  top <- max(rows)
   bottom <- min(vapply(g,function(a)a$hetrow,numeric(1)))
   lim <- range(c(yi-1.96*sqrt(vi),yi+1.96*sqrt(vi),
     vapply(g,function(a)a$z$smd_res$ci.lb,numeric(1)),
@@ -340,10 +339,10 @@ continuous_summary <- function() {
     xlim=c(-16,6),ilab=ilab,ilab.lab=c("Mean (SD)","n","Mean (SD)","n"),
     ilab.xpos=c(-9.5,-8,-6,-4.5),cex=.75,header="Author(s) and Year",
     mlab="",shade=TRUE,col=studycols,colci=studycols,
-    ylim=c(bottom-1.1,top+3.4))
+    ylim=c(bottom-1.1,top+4.4))
   text(c(-8.75,-5.25),top+2.8,c("EUS-CDS","ERCP"),cex=.75,font=2)
   for (a in g) {
-    text(-15.8,a$head,a$z$label,adj=c(0,.5),cex=.78,font=2,col=a$col)
+    text(-15.8,a$poolrow,a$z$label,adj=c(0,.5),cex=.78,font=2,col=a$col)
     addpoly(a$z$smd_res,row=a$poolrow,mlab="",annotate=TRUE,
             col=a$col,border=a$col,efac=.55,cex=.82)
     text(-16,a$hetrow,labels=heterogeneity_text(a$z$smd_res),pos=4,cex=.66)
