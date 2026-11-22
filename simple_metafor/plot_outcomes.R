@@ -259,7 +259,7 @@ make_long_binary_figure = function(dat, specifications, filename, figure_title,
           cex = 1.05, font = 1)
 
     mtext(
-      "Pooled-effect significance only: * p < 0.05; ** p < 0.01; *** p < 0.001; ns = p >= 0.05. Stars do not denote heterogeneity tests.",
+      "Nominal pooled-effect p-values (no multiplicity correction): * p < 0.05; ** p < 0.01; *** p < 0.001; ns = p >= 0.05. Stars do not denote heterogeneity tests.",
       side = 1, outer = TRUE, line = 2.35, cex = 0.86, adj = 0
     )
     mtext(
@@ -292,7 +292,7 @@ make_long_binary_figure = function(dat, specifications, filename, figure_title,
   summary_lines = c(
     figure_title,
     "Each outcome has a separate REML random-effects model with Hartung-Knapp inference.",
-    "Pooled effect p-values use * <0.05, ** <0.01, *** <0.001; ns >=0.05.",
+    "Nominal pooled effect p-values are not multiplicity-adjusted: * <0.05, ** <0.01, *** <0.001; ns >=0.05.",
     "No overall pooled estimate across unlike outcome definitions is calculated.",
     "All estimates are crude from extracted observational 2x2 tables; matched/per-protocol/unmatched sets differ.",
     vapply(groups, function(g) {
@@ -491,7 +491,7 @@ make_continuous_figure = function(dat, specifications, filename, figure_title,
     figure_title,
     "Continuous endpoints are plotted on separate native-unit mean-difference axes; no cross-unit pooling.",
     "Models use REML random effects with Hartung-Knapp inference.",
-    "Significance stars: * <0.05, ** <0.01, *** <0.001; ns >=0.05.",
+    "Nominal (unadjusted) significance stars: * <0.05, ** <0.01, *** <0.001; ns >=0.05. No multiple-outcome adjustment was applied.",
     model_summaries
   ), con = paste0(stem, "_model_summaries.txt"))
   message("Created ", filename, " with ", length(specifications), " separate continuous outcomes.")
