@@ -1,14 +1,8 @@
 # Simple two-file metafor analysis
 
-This is the minimal, source-level analysis route for the EUS-CDS versus ERCP review.
+This minimal route uses the two outcome CSVs and a base-R metafor script.
 
-## Inputs
-
-- \`major_outcomes.csv\` — main postoperative outcomes plus the broad POPF sensitivity.
-- \`secondary_outcomes.csv\` — harmonised secondary surgical, perioperative and exploratory outcomes.
-- \`plot_outcomes.R\` — base-R \`metafor\` code that creates exactly two composite figures.
-
-## Run locally
+## Run
 
 From the repository root:
 
@@ -17,38 +11,34 @@ install.packages("metafor")
 Rscript --vanilla simple_metafor/plot_outcomes.R
 \`\`\`
 
-Or in RStudio, set the working directory to the repository root and run the script.
+## Exact forest-plot structure
 
-## Plotting method
+Each binary outcome uses the same code sequence and forest layout as the supplied BCG example:
 
-The script deliberately follows the supplied BCG example rather than using ggplot:
+1. escalc(measure = "RR", ai, bi, ci, di, data = dat, slab = ...)
+2. rma(yi, vi, data = dat)
+3. forest(res, atransf = exp, at = log(c(0.05, 0.25, 1, 4)), xlim = c(-16, 6), ilab = cbind(...), ilab.xpos = c(-9.5, -8, -6, -4.5), cex = 0.75, header = "Author(s) and Year", mlab = "", shade = TRUE)
+4. text() adds the EUS-CDS and ERCP group headers above the event/no-event columns.
+5. text() adds the exact Q, df, p, I-squared and tau-squared heterogeneity line.
 
-1. \`escalc(measure = "RR", ...)\` calculates log risk ratios and sampling variances from the event/no-event counts.
-2. \`rma(yi, vi, data = dat, method = "REML", test = "knha")\` fits a random-effects model.
-3. \`forest()\` draws study estimates, 95% CIs, treatment event/no-event columns, and the pooled diamond.
-4. \`text()\` annotates Q, df, p, I-squared and tau-squared.
-5. Direction labels (Favours EUS-CDS / Favours ERCP) appear directly below each effect axis.
+The only changes are the study-data variable names and arm labels (EUS-CDS and ERCP). Continuous outcomes use the same escalc() / rma() / forest() / text() structure with mean difference and mean/SD/n columns, rather than treating continuous outcomes as risk ratios.
 
-Continuous outcomes are treated in the same style using \`escalc(measure = "MD")\`.
+Each panel also prints favour-direction labels directly below its effect axis and a concise pooling note.
 
-## Outputs: exactly two combined figures
+## Output
 
-The script generates these figures in \`simple_metafor/figures/\`:
+Exactly two combined figures are produced in simple_metafor/figures/:
 
-- \`Figure_1_Main_outcomes.pdf/.png/.tiff\` — four panels: strict CR-POPF, major morbidity, all-reported postoperative mortality, and broad POPF sensitivity.
-- \`Figure_2_Secondary_outcomes.pdf/.png/.tiff\` — one panel for each harmonised secondary outcome, arranged in two columns.
+- Figure_1_Main_outcomes.pdf/.png/.tiff — four panels in a 2 x 2 layout.
+- Figure_2_Secondary_outcomes.pdf/.png/.tiff — sixteen panels in a 2 x 8 layout.
 
-PDFs are vector graphics. Main PNG/TIFF outputs are high resolution; the tall secondary PDF is the preferred scalable publication/supplement file.
+PDF output is vector-based. PNG and LZW-compressed TIFF versions are high resolution.
 
-## Pooling and interpretation notes
+## Interpretation
 
-- **Mortality is one outcome only:** all available postoperative mortality records are pooled together once, irrespective of whether the source reported in-hospital or 90-day mortality. Fritzsche reports in-hospital death; Janet and Belfil report 90-day death. This is explicitly a mixed-follow-up analysis, not a uniform 30-/90-day endpoint.
-- **Strict CR-POPF** remains grade B/C only. The broader POPF sensitivity includes the Janet record where the grade was not stated.
-- **Major morbidity** remains Clavien-Dindo grade III or higher. Belfil's primary numerator adds grade V deaths to its grade III-IV events; the extracted grade III-IV-only sensitivity remains available in the source data.
-- Secondary pools broaden synonymous or closely related terms (for example biliary leak/fistula; bleeding/PPH; chyle leak/chylous ascites). The exact definition differences are described per outcome in the \`pooling_caveat\` column and printed under the relevant forest panel.
-- Any postoperative complication combines Clavien-Dindo I-V complication counts but follow-up differs between cohorts (up to 30 versus 90 days).
-- Stent obstruction and migration remain separate because the same patient may experience both; adding them could double-count people.
-- Continuous summaries are converted to means/SDs when reported as medians/IQRs or mean/CI. Some outcome-specific denominators are assumed or derived; see \`notes\`.
-- Each study contributes at most once to an outcome. Matched and unmatched sensitivity cohorts from the same study are not entered together.
-
-The GitHub Actions workflow \`.github/workflows/simple-metafor-figures.yml\` runs this script under R 4.5.2 and uploads the resulting publication figures as an artifact.
+- All-cause postoperative mortality pools all reported postoperative deaths in one mixed-follow-up analysis: Fritzsche is in-hospital; Janet and Belfil are 90-day.
+- Strict CR-POPF is grade B/C only; broad POPF is a separately labelled sensitivity analysis.
+- Major morbidity is Clavien-Dindo grade III or higher.
+- Secondary outcomes are broadened only where clinically reasonable. Differences in follow-up, severity grading, definitions and conversions are documented in pooling_caveat and source notes.
+- Stent obstruction and migration stay separate because patient-level overlap is unknown.
+- One independent study cohort contributes once to each outcome; duplicate matched/unmatched sensitivity cohorts are not included together.
