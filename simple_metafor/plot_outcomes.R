@@ -12,6 +12,7 @@ continuous <- read.csv(file.path(input_dir, "plot_data_continuous.csv"), strings
 
 fmt <- function(x, d = 2) sprintf(paste0("%.", d, "f"), as.numeric(x))
 fmtp <- function(p) ifelse(p < 0.001, "<0.001", sprintf("%.3f", p))
+fmt_rr <- function(x) if (x < 0.005) "<0.005" else fmt(x, 2)
 
 # Each endpoint is fitted separately. Never pool unlike outcomes together.
 binary_models <- lapply(unique(binary$outcome), function(label) {
@@ -95,7 +96,7 @@ plot_binary <- function() {
            paste0("Pooled (p = ", fmtp(z$fit$pval), ")"),
            adj = c(0, 0.5), cex = 0.82)
       text(8.2, z$pooled_y,
-           paste0(fmt(exp(z$fit$b)), " [", fmt(exp(z$fit$ci.lb)), ", ",
+           paste0(fmt(exp(z$fit$b)), " [", fmt_rr(exp(z$fit$ci.lb)), ", ",
                   fmt(exp(z$fit$ci.ub)), "]"),
            adj = c(1, 0.5), cex = 0.82)
       segments(-17.9, z$pooled_y - 0.48, 8.4, z$pooled_y - 0.48,
@@ -129,21 +130,24 @@ plot_binary <- function() {
     "Crude observational event-count comparisons; not adjusted causal effects.",
     "Follow-up caveats: any complications up to 30 days vs day 90; mortality in-hospital, unspecified, and 90-day.",
     vapply(groups, function(z) paste0(z$label, ": k=", z$fit$k,
-      "; RR=", fmt(exp(z$fit$b)), " [", fmt(exp(z$fit$ci.lb)), ", ",
+      "; RR=", fmt(exp(z$fit$b)), " [", fmt_rr(exp(z$fit$ci.lb)), ", ",
       fmt(exp(z$fit$ci.ub)), "]; p=", fmtp(z$fit$pval),
       "; I2=", fmt(z$fit$I2, 1), "%"), character(1))),
     file.path(figure_dir, "Graphical_Abstract_Clinical_Outcomes_summary.txt"))
 }
 
 # -------------------------------------------------------------------------
-# Figure 2: continuous outcomes. Each panel has its own native-unit axis.
-# -------------------------------------------------------------------------
+# Figure 2: four vertically stacked continuous panels, each on its own scale.
 plot_continuous <- function() {
+  colours <- c("#24527A", "#24766F", "#72558A", "#A65B35")
+
   draw <- function() {
-    par(mfrow = c(2, 2), mar = c(4.4, 0.5, 3.0, 0.5),
-        oma = c(2.9, 0.3, 1.6, 0.3), xpd = NA,
-        family = "sans", cex = 0.82, lend = "butt")
-    for (z in continuous_models) {
+    par(mfrow = c(4, 1), mar = c(4.5, 0.5, 2.6, 0.5),
+        oma = c(5.5, 0.3, 1.7, 0.3), xpd = NA,
+        family = "sans", cex = 0.9, lend = "butt")
+
+    for (i in seq_along(continuous_models)) {
+      z <- continuous_models[[i]]
       d <- z$data
       r <- z$fit
       se <- sqrt(d$vi)
@@ -152,59 +156,69 @@ plot_continuous <- function() {
       span <- diff(limits)
       if (!is.finite(span) || span <= 0) span <- 1
       alim <- limits + c(-0.12, 0.12) * span
-      left <- min(alim); right <- max(alim)
-      xlim <- c(left - 5 * span, right + 2 * span)
-      textpos <- c(left - 4.7 * span, right + 1.8 * span)
-      xpos <- c(left - 2.9 * span, left - 1.35 * span)
-      ilab <- cbind(paste0(fmt(d$mean_eus, 1), " (", fmt(d$sd_eus, 1), ")"),
-                    paste0(fmt(d$mean_ercp, 1), " (", fmt(d$sd_ercp, 1), ")"))
+      left <- min(alim)
+      right <- max(alim)
+      xlim <- c(left - 5.2 * span, right + 2.0 * span)
+      textpos <- c(left - 4.9 * span, right + 1.8 * span)
+      xpos <- left - span * c(3.45, 2.85, 2.35, 1.55, 0.95, 0.40)
+
       forest(d$yi, vi = d$vi, slab = d$study, rows = seq(r$k, 1),
              at = pretty(alim, n = 4), alim = alim, xlim = xlim,
-             ylim = c(-2.7, r$k + 3.1), textpos = textpos,
-             ilab = ilab, ilab.xpos = xpos, ilab.pos = 2,
-             header = FALSE, pch = 15, col = "#34495E", colci = "#34495E",
-             shade = TRUE, refline = 0, cex = 0.78, cex.axis = 0.78,
-             digits = 1, xlab = "")
-      text(textpos[1], r$k + 2.4, "Study", adj = c(0, 0.5), font = 2, cex = 0.82)
-      text(xpos, r$k + 2.4, c("EUS-CDS\nMean (SD)", "ERCP\nMean (SD)"),
-           font = 2, cex = 0.75)
-      text(textpos[2], r$k + 2.4, "MD [95% CI]", adj = c(1, 0.5), font = 2, cex = 0.82)
+             ylim = c(-3.0, r$k + 3.0), textpos = textpos,
+             ilab = cbind(d$mean_eus, d$sd_eus, d$n_eus,
+                          d$mean_ercp, d$sd_ercp, d$n_ercp),
+             ilab.xpos = xpos, ilab.pos = 2,
+             header = FALSE, pch = 15, col = "#34495E",
+             colci = "#34495E", shade = TRUE, refline = 0,
+             cex = 0.88, cex.axis = 0.82, digits = 1,
+             xlab = "Mean difference (EUS-CDS minus ERCP)", cex.lab = 0.82)
+
+      text(textpos[1], r$k + 2.25, "Study", adj = c(0, 0.5),
+           font = 2, cex = 0.86)
+      text(c(mean(xpos[1:3]), mean(xpos[4:6])), r$k + 2.25,
+           c("EUS-CDS", "ERCP"), font = 2, cex = 0.88)
+      text(xpos, r$k + 1.55, rep(c("Mean", "SD", "n"), 2),
+           font = 2, cex = 0.78)
+      text(textpos[2], r$k + 2.25, "MD [95% CI]",
+           adj = c(1, 0.5), font = 2, cex = 0.86)
+
       addpoly(r, row = 0, mlab = "", annotate = FALSE,
-              col = "#24766F", border = "#24766F", efac = 0.55, cex = 0.8)
+              col = colours[i], border = colours[i],
+              efac = 0.55, cex = 0.82)
       text(textpos[1], 0, paste0("Pooled (p = ", fmtp(r$pval), ")"),
-           adj = c(0, 0.5), cex = 0.78)
-      text(textpos[2], 0, paste0(fmt(r$b, 1), " [", fmt(r$ci.lb, 1), ", ",
-                                  fmt(r$ci.ub, 1), "]"),
-           adj = c(1, 0.5), cex = 0.78)
-      mtext(z$label, side = 3, line = 1.9, adj = 0, cex = 0.95, font = 2)
-      mtext("Favours EUS-CDS", side = 1, at = left + 0.04 * diff(alim),
-            line = 1.45, adj = 0, cex = 0.72, font = 2)
-      mtext("Favours ERCP", side = 1, at = right - 0.04 * diff(alim),
-            line = 1.45, adj = 1, cex = 0.72, font = 2)
-      mtext("Mean difference (EUS-CDS minus ERCP)",
-            side = 1, line = 2.65, cex = 0.72)
+           adj = c(0, 0.5), cex = 0.82)
+      text(textpos[2], 0,
+           paste0(fmt(r$b, 1), " [", fmt(r$ci.lb, 1), ", ",
+                  fmt(r$ci.ub, 1), "]"),
+           adj = c(1, 0.5), cex = 0.82)
+      mtext(z$label, side = 3, line = 1.55, adj = 0,
+            cex = 0.98, font = 2, col = colours[i])
     }
-    mtext("Perioperative and process outcomes", side = 3, outer = TRUE,
-          line = 0.25, cex = 1.25, font = 2)
-    mtext("Negative MD favours EUS-CDS for these lower-is-better outcomes. REML random effects with Hartung-Knapp inference; separate native-unit models.",
-          side = 1, outer = TRUE, line = 1.55, adj = 0, cex = 0.76)
-    mtext("Median/IQR values were converted to means/SDs; Belfil sample sizes for operative time, blood loss and length of stay are assumed from arm sizes, and length-of-stay SDs were partly reconstructed. Interpret continuous pools as exploratory.",
-          side = 1, outer = TRUE, line = 0.35, adj = 0, cex = 0.74)
+
+    mtext("Perioperative and process outcomes",
+          side = 3, outer = TRUE, line = 0.25, cex = 1.3, font = 2)
+    mtext("NEGATIVE / LEFT favours EUS-CDS                         POSITIVE / RIGHT favours ERCP",
+          side = 1, outer = TRUE, line = 3.65, cex = 0.94, font = 2)
+    mtext("Mean difference = EUS-CDS minus ERCP. Each outcome has a separate REML random-effects model with Hartung-Knapp inference; axes are outcome-specific.",
+          side = 1, outer = TRUE, line = 2.35, adj = 0, cex = 0.78)
+    mtext("Median/IQR values were converted to means/SDs. Belfil Ns for operative time, blood loss and length of stay are assumed; Fritzsche length-of-stay SD was reconstructed. Interpret as exploratory.",
+          side = 1, outer = TRUE, line = 0.85, adj = 0, cex = 0.74)
   }
 
   pdf(file.path(figure_dir, "Graphical_Abstract_Continuous_Outcomes.pdf"),
-      width = 16, height = 12.5, useDingbats = FALSE)
+      width = 16, height = 19, useDingbats = FALSE)
   draw(); dev.off()
   png(file.path(figure_dir, "Graphical_Abstract_Continuous_Outcomes.png"),
-      width = 16, height = 12.5, units = "in", res = 450, type = "cairo", bg = "white")
+      width = 16, height = 19, units = "in", res = 450,
+      type = "cairo", bg = "white")
   draw(); dev.off()
   tiff(file.path(figure_dir, "Graphical_Abstract_Continuous_Outcomes.tiff"),
-       width = 16, height = 12.5, units = "in", res = 450,
+       width = 16, height = 19, units = "in", res = 450,
        compression = "lzw", type = "cairo", bg = "white")
   draw(); dev.off()
 
   writeLines(c("Continuous outcomes; separate REML models with Hartung-Knapp inference.",
-    "Mean difference is EUS-CDS minus ERCP; negative values favour EUS-CDS for lower-is-better outcomes.",
+    "Mean difference is EUS-CDS minus ERCP; negative values favour EUS-CDS for lower-is-better outcomes; positive values favour ERCP.",
     "Medians/IQRs were converted to means/SDs. Belfil Ns for operative time, blood loss and length of stay are assumed; Fritzsche length-of-stay SD was reconstructed.",
     vapply(continuous_models, function(z) paste0(z$label, ": k=", z$fit$k,
       "; MD=", fmt(z$fit$b), " [", fmt(z$fit$ci.lb), ", ",
