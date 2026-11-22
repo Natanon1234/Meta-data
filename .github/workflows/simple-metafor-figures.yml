@@ -7,6 +7,8 @@ name: Build simple metafor publication figures
     paths:
       - "simple_metafor/major_outcomes.csv"
       - "simple_metafor/secondary_outcomes.csv"
+      - "simple_metafor/plot_data_binary.csv"
+      - "simple_metafor/plot_data_continuous.csv"
       - "simple_metafor/plot_outcomes.R"
       - ".github/workflows/simple-metafor-figures.yml"
   workflow_dispatch:
