@@ -370,7 +370,7 @@ make_composite(
   secondary, "Figure_2_Secondary_outcomes",
   "Figure 2. Secondary surgical and perioperative outcomes: EUS-CDS versus ERCP",
   nrow_panels = 8, ncol_panels = 2, width = 15.5, height = 48,
-  png_dpi = 300, tiff_dpi = 200
+  png_dpi = 300, tiff_dpi = 300
 )
 
 # Record reproducibility details beside the figures.
