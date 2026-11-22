@@ -314,6 +314,12 @@ main_outcomes = c(
   "Major morbidity (Clavien-Dindo grade III or higher)",
   "All-cause postoperative mortality (all reported follow-up)"
 )
+# Main Figure 1: only the three prespecified primary clinical conclusions.
+main_outcomes = c(
+  "CR-POPF (ISGPS/ISGPF grade B/C)",
+  "Major morbidity (Clavien-Dindo grade III or higher)",
+  "All-cause postoperative mortality (all reported follow-up)"
+)
 make_composite(
   major, main_outcomes, "Figure_1_Main_outcomes",
   "Figure 1. Main outcomes: EUS-CDS versus ERCP",
@@ -339,8 +345,8 @@ make_composite(
   png_dpi = 400, tiff_dpi = 400
 )
 
-# Supplementary Figure S1: remaining secondary and exploratory outcomes,
-# plus the broad all-grade POPF sensitivity removed from Figure 1.
+# Supplementary Figure S1: remaining secondary/exploratory endpoints plus
+# broad all-grade POPF sensitivity, all retained rather than discarded.
 supplementary_dat = rbind(
   major[major$outcome == "POPF (all reported grades; broad sensitivity)", , drop = FALSE],
   secondary[!secondary$outcome %in% key_secondary_outcomes, , drop = FALSE]
@@ -377,6 +383,8 @@ writeLines(c(
   "Continuous outcomes: escalc(measure='MD') and rma(yi, vi, data=dat).",
   "Each panel uses the supplied example's forest(), treatment headers, ilab columns and Q/df/p/I2/tau2 annotation structure.",
   "All estimates are EUS-CDS relative to ERCP.",
+  "Main figures contain only the prespecified primary and key secondary outcome panels.",
+  "All remaining secondary/exploratory outcomes are reported in Supplementary Figure S1.",
   "Main figures contain only the prespecified primary and key secondary outcome panels.",
   "All remaining secondary/exploratory outcomes are reported in Supplementary Figure S1.",
   "Direction labels and the endpoint-specific pooling caveat are printed below each panel."
