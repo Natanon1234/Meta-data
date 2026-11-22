@@ -40,3 +40,8 @@ Each diamond is an outcome-specific REML random-effects estimate with Hartung–
 All binary effects are crude observational comparisons. Outcomes may overlap in the same participants; do not add event counts across outcome rows. Follow-up, outcome definitions and analysis populations vary. Continuous estimates rely partly on conversions from medians/IQRs and one CI-to-SD conversion. Two- or three-study pools are imprecise; single-study outcomes are descriptive only. Non-significance does not demonstrate equivalence or non-inferiority.
 
 A cautious conclusion should be based on the final `model_summary.csv`, not on point estimates alone.
+
+
+### Chen 2023 operative-time denominator clarification
+
+The operative-time outcome uses the sample sizes reported for that outcome in Supplementary Table 4: EUS-CDS n=73 and ERCP n=71. These are retained in the source CSV and included in the pooled mean-difference and standardised mean-difference analyses. The alternative n=6/4 values inferred from surgery counts are not used for this outcome.
