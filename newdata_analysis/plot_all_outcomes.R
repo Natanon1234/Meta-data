@@ -158,12 +158,19 @@ plot_binary <- function(z) {
             if (z$event_only) "Descriptive event-count ratio only; not pooled"
             else "Single study; no pooled estimate")
   title(z$label,cex.main=1.15,font.main=2,line=.7)
-  mtext(if (z$event_only)
-    "Event counts may include repeat events; ratios are descriptive, not patient-level risks."
-    else if (z$label %in% c("Clinical success (stent)","Technical success (stent)","R0 resection rate"))
-      "For success outcomes, RR > 1 favours EUS-CDS; RR < 1 favours ERCP (control)."
-    else "For adverse outcomes, RR < 1 favours EUS-CDS; RR > 1 favours ERCP (control).",
-    side=1,line=3.2,cex=.78)
+  if (!z$event_only && z$label != "PD rate") {
+    success <- z$label %in% c("Clinical success (stent)","Technical success (stent)","R0 resection rate")
+    mtext(if (success) "Favours ERCP (control)" else "Favours EUS-CDS",
+          side=1,at=log(.05),line=1.55,adj=0,cex=.78,font=2)
+    mtext(if (success) "Favours EUS-CDS" else "Favours ERCP (control)",
+          side=1,at=log(4),line=1.55,adj=1,cex=.78,font=2)
+    mtext(if (success) "Risk ratio (EUS-CDS / ERCP): higher values favour EUS-CDS."
+          else "Risk ratio (EUS-CDS / ERCP): lower values favour EUS-CDS.",
+          side=1,line=3.2,cex=.74)
+  } else {
+    mtext("Event counts may include repeat events; descriptive only, not pooled as patient-level risks.",
+          side=1,line=3.2,cex=.75)
+  }
   if (z$label==popf)
     mtext("Broad analysis includes Janet 2023 (grade not stated); strict grade B/C sensitivity excludes Janet.",
           side=1,line=4.2,cex=.72)
@@ -253,11 +260,13 @@ panel_binary <- function(labels,title_text,direction="adverse") {
   }
   title(title_text,cex.main=1.05,font.main=2,line=.6)
   if (direction=="adverse") {
-    mtext("Favours EUS-CDS",side=1,at=log(.25),line=1.45,cex=.8,font=2)
-    mtext("Favours ERCP (control)",side=1,at=log(4),line=1.45,cex=.8,font=2)
-  } else mtext("Direction depends on endpoint: higher favours EUS-CDS for success, lower for dysfunction.",
-               side=1,line=1.45,cex=.76)
-  mtext("Risk ratio (EUS-CDS / ERCP)",side=1,line=3.05,cex=.79)
+    mtext("Favours EUS-CDS",side=1,at=log(.05),line=1.55,adj=0,cex=.8,font=2)
+    mtext("Favours ERCP (control)",side=1,at=log(4),line=1.55,adj=1,cex=.8,font=2)
+  } else {
+    mtext("Favours ERCP (control)",side=1,at=log(.05),line=1.55,adj=0,cex=.8,font=2)
+    mtext("Favours EUS-CDS",side=1,at=log(4),line=1.55,adj=1,cex=.8,font=2)
+  }
+  mtext("Risk ratio (EUS-CDS / ERCP)",side=1,line=3.25,cex=.79)
 }
 
 panel_smd <- function(title_text) {
@@ -286,8 +295,8 @@ panel_smd <- function(title_text) {
          fmt(f$ci.ub),"]; p=",fmtp(f$pval)),adj=c(1,.5),cex=.76)
   }
   title(title_text,cex.main=1.05,font.main=2,line=.6)
-  mtext("Negative values indicate lower values with EUS-CDS; days to surgery is a process measure.",
-        side=1,line=1.45,cex=.76)
+  mtext("Negative values indicate lower values with EUS-CDS; drainage-to-surgery is a process measure.",
+        side=1,line=1.75,cex=.76)
   mtext("Hedges g / standardised mean difference (EUS-CDS minus ERCP)",
         side=1,line=3.05,cex=.79)
 }
@@ -307,11 +316,11 @@ f1 <- function() {
   panel_binary(c(popf,"Major postoperative complications",
     "Any postoperative complication","Postoperative mortality after PD"),
     "A. Core post-Whipple outcomes","adverse")
-  panel_binary(c("Minor postoperative complications","Biliary leak",
+  panel_binary(c("Minor postoperative complications","Biliary leak","Stent dysfunction",
     "Delayed gastric emptying","Postoperative hemorrhage",
     "Gastric/biliary/digestive fistula (PD)",
     "Intra-abdominal infection/abscess (PD)","Readmission"),
-    "B. Other post-Whipple outcomes","adverse")
+    "B. Other post-Whipple and drainage-related adverse outcomes","adverse")
   mtext("Whipple (pancreatoduodenectomy) outcomes: EUS-CDS versus ERCP",
     side=3,outer=TRUE,line=.55,cex=1.25,font=2)
   mtext("Broad POPF includes Janet 2023 (grade not stated); strict B/C sensitivity excludes Janet. Definitions and follow-up differ across cohorts. Crude observational comparisons.",
@@ -321,7 +330,7 @@ f2 <- function() {
   par(mfrow=c(2,1),oma=c(2.0,.5,2.1,.5))
   panel_binary(c("Clinical success (stent)","Technical success (stent)",
                  "R0 resection rate","Stent dysfunction"),
-    "A. Endoscopic / surgical success and stent outcomes","mixed")
+    "A. Endoscopic and surgical success outcomes","success")
   panel_smd("B. Continuous perioperative and post-Whipple outcomes")
   mtext("Procedural and perioperative context: EUS-CDS versus ERCP",
     side=3,outer=TRUE,line=.55,cex=1.25,font=2)
@@ -340,10 +349,10 @@ add_row <- function(label,measure,f,studies) data.frame(
   p=f$pval,Q=f$QE,Q_df=f$k-f$p,Q_p=f$QEp,I2=f$I2,tau2=f$tau2,
   pooled_studies=paste(studies,collapse=" | "))
 for (z in binary) if (!is.null(z$fit))
-  tab[[length(tab)+1]] <- add_row(z$label,"RR",z$fit,z$pool$slab)
+  tab[[length(tab)+1]] <- add_row(z$label,"RR",z$fit,z$pool$Study)
 for (z in continuous) if (!is.null(z$fit)) {
-  tab[[length(tab)+1]] <- add_row(z$label,"MD",z$fit,z$data$slab)
-  if (!is.null(z$smd_fit)) tab[[length(tab)+1]] <- add_row(z$label,"Hedges g",z$smd_fit,z$smd$slab)
+  tab[[length(tab)+1]] <- add_row(z$label,"MD",z$fit,z$data$Study)
+  if (!is.null(z$smd_fit)) tab[[length(tab)+1]] <- add_row(z$label,"Hedges g",z$smd_fit,z$smd$Study)
 }
 if (!is.null(strict_popf))
   tab[[length(tab)+1]] <- add_row("Strict POPF grade B/C (Janet excluded)","RR",
@@ -360,7 +369,7 @@ writeLines(c(
   "Chen operative time and postoperative length of stay use n=73/71 as specified in newdata.csv. Chen postoperative LOS control SD=9.3.",
   "Fritzsche postoperative LOS uses n=42/126; SD is approximated from its 95% bootstrap CI.",
   "Janet postoperative LOS uses n=28/128 as entered in newdata.csv (ITT of first groups).",
-  "Chen stent dysfunction (n=31/25, resectable-only, 1-year) is shown descriptively and excluded from that pooled estimate.",
+  "Chen stent dysfunction (n=31/25, resectable-only, 1-year) is shown descriptively and excluded from that pooled estimate; pooled dysfunction is displayed among drainage-related adverse endpoints.",
   "Drainage AE and drainage pancreatitis may include repeat events: shown descriptively only, never pooled as patient-level risks.",
   "Only outcomes with at least two comparable study contributions receive summary diamonds. Single-study outcomes remain in exploratory figures only.",
   "All binary comparisons are crude; cohort design, analysis populations, definitions and follow-up vary. Small k and non-randomised data limit inference; non-significance is not equivalence."
