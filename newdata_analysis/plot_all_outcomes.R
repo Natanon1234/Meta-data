@@ -586,7 +586,7 @@ quality <- c(
   "Stent dysfunction: Chen 2023 is a 1-year resectable-only subset and is shown but excluded from the pooled estimate; summary estimate uses Belfil and Janet.",
 
   "Operative time: Chen 2023 uses n=73/71 as reported in Supplementary Table 4; the time values were converted to minutes and are included in pooled MD/SMD estimates.",
-  "Fritzsche postoperative length of stay uses outcome-specific n=40/121 (not arm n=42/126); its reported 95% bootstrap CI is converted approximately to SD.",
+  "Fritzsche postoperative length of stay uses n=42/126 as confirmed for this extraction; its reported 95% bootstrap CI is converted approximately to SD.",
   "Drainage AE and drainage pancreatitis are treated as event counts per participant, not patient-level binary risks; study-level event-count ratios are exploratory only and are not pooled.",
   "Fritzsche duplicate blood-loss and abdominal-infection rows were removed. Outcomes were harmonised while original labels are retained in Source_outcome.",
   "Readmission follow-up differs (30 vs 90 days). Mortality follow-up differs or is incompletely stated. Bile leak and hemorrhage severity definitions differ.",
