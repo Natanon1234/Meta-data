@@ -645,11 +645,11 @@ make_abstract_figure = function(dat, specifications,
     mtext("Risk ratio (EUS-CDS vs ERCP)", side = 1, line = 3.65,
           cex = 0.96, font = 1)
     mtext(
-      "† Mortality follow-up differs by study (in-hospital or 90-day). Very small confidence limits use threshold notation in the right-hand column; intervals may extend beyond the displayed axis. * p<0.05; ** p<0.01; *** p<0.001; nominal, unadjusted.",
+      "† Mortality windows vary (in-hospital/90-day). * p<0.05; ** p<0.01; *** p<0.001 (nominal; unadjusted).",
       side = 1, outer = TRUE, line = 1.65, cex = 0.82, adj = 0
     )
     mtext(
-      "Crude observational associations; not adjusted causal effects. No estimate is pooled across different outcome definitions.",
+      "Crude observational associations; no cross-outcome pooling. Extreme confidence limits are reported at right.",
       side = 1, outer = TRUE, line = 0.45, cex = 0.82, adj = 0
     )
   }
@@ -678,10 +678,12 @@ make_abstract_figure = function(dat, specifications,
     "All four analyses remain separate REML random-effects models with Hartung-Knapp inference.",
     "Stars refer to nominal treatment-effect p-values only; no multiplicity adjustment.",
     vapply(groups, function(g) {
+      ci_lower = exp(g$res$ci.lb)
+      ci_lower_text = if (ci_lower < 0.005) "<0.005" else fmtx(ci_lower, 2)
       paste0(
         g$label, ": k=", g$res$k,
         "; RR=", fmtx(exp(g$res$b), 2),
-        " [", fmtx(exp(g$res$ci.lb), 2), ", ", fmtx(exp(g$res$ci.ub), 2), "]",
+        " [", ci_lower_text, ", ", fmtx(exp(g$res$ci.ub), 2), "]",
         "; p=", fmtp(g$res$pval), " ", p_stars(g$res$pval),
         "; Q=", fmtx(g$res$QE), "; df=", g$res$k - g$res$p,
         "; p(Q)=", fmtp(g$res$QEp), "; I2=", fmtx(g$res$I2, 1),
