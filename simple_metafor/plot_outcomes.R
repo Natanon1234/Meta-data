@@ -373,13 +373,14 @@ make_continuous_figure = function(dat, specifications, filename, figure_title,
                                   width = 18, height = 24, dpi = 400) {
   stem = file.path(figure_dir, filename)
 
+  n = length(specifications)
+  model_summaries = character(n)
+
   draw = function() {
-    n = length(specifications)
     par(mfrow = c(n, 1),
         mar = c(8.0, 0.7, 4.2, 0.8),
         oma = c(1.0, 0.4, 3.0, 0.4),
         xpd = NA, family = "sans", cex = 1.0)
-    model_summaries = character(n)
 
     for (i in seq_along(specifications)) {
       spec = specifications[[i]]
@@ -445,7 +446,7 @@ make_continuous_figure = function(dat, specifications, filename, figure_title,
                      collapse = "\n")
       mtext(caveat, side = 1, line = 5.5, adj = 0, cex = 0.75)
 
-      model_summaries[i] = paste0(
+      model_summaries[i] <<- paste0(
         spec$label, ": k=", k,
         "; MD=", fmtx(as.numeric(res$b), 2),
         " [", fmtx(res$ci.lb, 2), ", ", fmtx(res$ci.ub, 2), "]",
