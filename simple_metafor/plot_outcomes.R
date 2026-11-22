@@ -191,23 +191,23 @@ make_long_binary_figure = function(dat, specifications, filename, figure_title,
       textpos = c(-19.0, 5.55),
       header = FALSE,
       pch = 15, col = col_all, colci = col_all,
-      cex = 1.02, cex.axis = 1.05,
+      cex = 1.15, cex.axis = 1.15,
       digits = 2, refline = 0,
       shade = FALSE, xlab = ""
     )
 
     # Three clear header tiers: author, treatment groups, then 2x2 cells.
     text(-19.0, max_header + 1.55, "Author(s), year",
-         adj = c(0, 0.5), cex = 1.00, font = 2)
+         adj = c(0, 0.5), cex = 1.08, font = 2)
     text(5.55, max_header + 1.55, "RR [95% CI]",
-         adj = c(1, 0.5), cex = 1.00, font = 2)
+         adj = c(1, 0.5), cex = 1.08, font = 2)
     text(c(-14.9, -10.7), max_header + 2.35,
-         c("EUS-CDS", "ERCP"), cex = 1.03, font = 2)
+         c("EUS-CDS", "ERCP"), cex = 1.24, font = 2)
     text(c(-15.6, -14.2, -11.4, -10.0), max_header + 1.55,
          c("Events", "No events", "Events", "No events"),
-         cex = 0.93, font = 2)
+         cex = 1.02, font = 2)
     text(-26.05, max_header + 1.55, "OUTCOME",
-         adj = c(0, 0.5), cex = 0.95, font = 2)
+         adj = c(0, 0.5), cex = 1.03, font = 2)
 
     for (g in groups) {
       # Coloured left-side bracket and outcome label.
@@ -216,7 +216,7 @@ make_long_binary_figure = function(dat, specifications, filename, figure_title,
                col = g$colour, lwd = 4.2)
       text(-26.05, g$header_y,
            paste0(g$section, " | ", g$label),
-           adj = c(0, 0.5), cex = 1.00, font = 2, col = g$colour)
+           adj = c(0, 0.5), cex = 1.12, font = 2, col = g$colour)
 
       # Each endpoint has its own model and its own coloured pooled diamond.
       star = p_stars(g$res$pval)
@@ -238,7 +238,7 @@ make_long_binary_figure = function(dat, specifications, filename, figure_title,
         "; k=", g$res$k
       )
       text(-2.85, g$hetero_y, hetero,
-           adj = c(0, 0.5), cex = 0.83, col = "grey20")
+           adj = c(0, 0.5), cex = 0.92, col = "grey20")
 
       # Subtle horizontal separator after each endpoint block.
       segments(-26.6, g$hetero_y - 0.62, 5.8, g$hetero_y - 0.62,
@@ -246,13 +246,13 @@ make_long_binary_figure = function(dat, specifications, filename, figure_title,
     }
 
     mtext(figure_title, side = 3, outer = TRUE, line = 1.25,
-          cex = 1.45, font = 2)
+          cex = 1.58, font = 2)
     mtext(subtitle, side = 3, outer = TRUE, line = 0.05,
           cex = 1.02, font = 1)
 
     # Direction is outcome-dependent because R0 is a success outcome.
     mtext(
-      "RR < 1 favours EUS-CDS for adverse events; R0 resection is reversed (RR > 1 favours EUS-CDS).",
+      "LEFT of RR=1: RR < 1 favours EUS-CDS for adverse events. RIGHT of RR=1: RR > 1 favours ERCP. R0 is reversed (RR > 1 favours EUS-CDS).",
       side = 1, line = 2.15, cex = 1.00, font = 2
     )
     mtext("Risk ratio (EUS-CDS / ERCP)", side = 1, line = 4.0,
@@ -304,7 +304,7 @@ make_long_binary_figure = function(dat, specifications, filename, figure_title,
         "; Q=", fmtx(g$res$QE), "; df=", g$res$k - g$res$p,
         "; p(Q)=", fmtp(g$res$QEp), "; I2=", fmtx(g$res$I2, 1),
         "%; tau2=", fmtx(g$res$tau2, 3),
-        "; pooling caveat: ", unique(g$d$pooling_caveat)[1]
+        "; cohort datasets: ", paste(unique(paste(g$d$study, g$d$dataset, sep = ": ")), collapse = " | "), "; pooling caveat: ", unique(g$d$pooling_caveat)[1]
       )
     }, character(1))
   )
@@ -424,17 +424,17 @@ make_continuous_figure = function(dat, specifications, filename, figure_title,
       )
 
       text(textpos[1], k + 2.65, "Author(s), year",
-           adj = c(0, 0.5), cex = 0.95, font = 2)
+           adj = c(0, 0.5), cex = 1.03, font = 2)
       text(textpos[2], k + 2.65, "MD [95% CI]",
-           adj = c(1, 0.5), cex = 0.95, font = 2)
+           adj = c(1, 0.5), cex = 1.03, font = 2)
       text(c(mean(ilab_xpos[1:3]), mean(ilab_xpos[4:6])),
            k + 2.65, c("EUS-CDS", "ERCP"), cex = 0.98, font = 2)
       text(ilab_xpos, k + 1.75,
            c("Mean", "SD", "n", "Mean", "SD", "n"),
-           cex = 0.90, font = 2)
+           cex = 0.98, font = 2)
       mtext(paste0(LETTERS[i], ". ", spec$label),
-            side = 3, line = 2.85, adj = 0, cex = 1.12, font = 2)
-      mtext(spec$definition, side = 3, line = 1.95, adj = 0, cex = 0.91)
+            side = 3, line = 2.85, adj = 0, cex = 1.24, font = 2)
+      mtext(spec$definition, side = 3, line = 1.95, adj = 0, cex = 0.98)
 
       q_line = bquote(paste(
         "RE Model (p = ", .(fmtp(res$pval)), " ", .(star),
@@ -444,7 +444,7 @@ make_continuous_figure = function(dat, specifications, filename, figure_title,
         I^2, " = ", .(fmtx(res$I2, 1)), "%, ",
         tau^2, " = ", .(fmtx(res$tau2, 3)), ")"
       ))
-      text(xlim[1], -2.6, q_line, pos = 4, cex = 0.88)
+      text(xlim[1], -2.6, q_line, pos = 4, cex = 0.96)
 
       mtext("Favours EUS-CDS", side = 1, at = alim[1] + 0.04 * diff(alim),
             line = 2.0, cex = 0.91, font = 2)
@@ -454,7 +454,7 @@ make_continuous_figure = function(dat, specifications, filename, figure_title,
             side = 1, line = 3.8, cex = 0.98)
       caveat = paste(strwrap(paste("Pooling note:", unique(d$pooling_caveat)[1]), width = 145),
                      collapse = "\n")
-      mtext(caveat, side = 1, line = 5.5, adj = 0, cex = 0.75)
+      mtext(caveat, side = 1, line = 5.5, adj = 0, cex = 0.82)
 
       model_summaries[i] <<- paste0(
         spec$label, ": k=", k,
@@ -463,7 +463,9 @@ make_continuous_figure = function(dat, specifications, filename, figure_title,
         "; p=", fmtp(res$pval), " ", star,
         "; Q=", fmtx(res$QE), "; df=", k - res$p,
         "; p(Q)=", fmtp(res$QEp), "; I2=", fmtx(res$I2, 1),
-        "%; tau2=", fmtx(res$tau2, 3)
+        "%; tau2=", fmtx(res$tau2, 3),
+        "; pooling caveat=", unique(d$pooling_caveat)[1],
+        "; source notes=", paste(unique(d$notes[nzchar(d$notes)]), collapse = " | ")
       )
     }
     mtext(figure_title, side = 3, outer = TRUE, line = 1.15,
