@@ -1,5 +1,5 @@
 ES_number,Study,Outcome,Source_outcome,Type,Exp_value,Exp_disp,Exp_n,Ctrl_value,Ctrl_disp,Ctrl_n,note
-1,Chen 2023 (ELEMENT),Operative time (min),Operative time (min),mean+sd,437.4,133.2,73,486,76.2,71,ITT
+1,Chen 2023 (ELEMENT),Operative time (min),Operative time (min),mean+sd,437.4,133.2,6,486,76.2,4,PD-only subgroup; time converted from hours to minutes. n=6/4 inferred from surgery counts/Table 3; ERCP n=4 is very small and is displayed but excluded from pooled operative-time estimate.
 2,Chen 2023 (ELEMENT),Postoperative length of stay (days),Postop stay (days),mean+sd,7.4,1.5,73,11.3,9.3,71,ITT; control-arm SD 9.3 supplied by user.
 3,Chen 2023 (ELEMENT),Clinical success (stent),Clinical success (stent),counts,62,,73,61,,71,"ITT, all pop"
 4,Chen 2023 (ELEMENT),Stent dysfunction,Stent dysfunction,counts,5,,31,2,,25,"1-year follow-up; resectable-only subset (31/25), unlike full-population cohorts; show separately and exclude from pooled dysfunction estimate."
@@ -38,7 +38,7 @@ ES_number,Study,Outcome,Source_outcome,Type,Exp_value,Exp_disp,Exp_n,Ctrl_value,
 38,Fritzsche 2025,Major postoperative complications,Major postoperative complications,counts,8,,42,40,,126,
 39,Fritzsche 2025,Any postoperative complication,Any postoperative complication,counts,27,,42,85,,126,
 40,Fritzsche 2025,Intraoperative blood loss (mL),Intraoperative blood loss (mL),med-iqr,310,200-600,42,500,250-800,126,
-41,Fritzsche 2025,Postoperative length of stay (days),Post-pancreatectomy postoperative stay (days),mean+ci,13.3,10.4-18.8,42,15.6,13.6-18.2,126,
+41,Fritzsche 2025,Postoperative length of stay (days),Post-pancreatectomy postoperative stay (days),mean+ci,13.3,10.4-18.8,40,15.6,13.6-18.2,121,Mean hospital stay with 95% bootstrap CI; outcome-specific n=40/121 from Table 3 footnote. CI-to-SD conversion is approximate.
 42,Fritzsche 2025,Readmission,Readmission,counts,8,,42,17,,126,30-day readmission.
 43,Fritzsche 2025,Pneumonia,Pneumonia,counts,2,,42,5,,126,
 44,Fritzsche 2025,Intra-abdominal infection/abscess (PD),Intra-abdominal infection/abscess (PD),counts,7,,42,6,,126,
