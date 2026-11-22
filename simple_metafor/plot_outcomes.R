@@ -76,13 +76,7 @@ short_followup = function(x) {
 }
 study_slab = function(dat) {
   author = sub("[[:space:]]+20[0-9]{2}.*$", "", dat$study)
-  base = paste(author, dat$year, sep = ", ")
-  fu = if ("follow_up" %in% names(dat)) {
-    vapply(dat$follow_up, short_followup, character(1))
-  } else {
-    rep("", nrow(dat))
-  }
-  ifelse(nzchar(fu), paste0(base, " (", fu, ")"), base)
+  paste(author, dat$year, sep = ", ")
 }
 
 # Colour-blind-aware qualitative palette. The same colour identifies the
@@ -192,20 +186,28 @@ make_long_binary_figure = function(dat, specifications, filename, figure_title,
       xlim = c(-27, 6),
       ylim = c(0, max_header + 3.0),
       ilab = ilab_all,
-      ilab.lab = c("Events", "No events", "Events", "No events"),
       ilab.xpos = c(-15.6, -14.2, -11.4, -10.0),
       ilab.pos = 2,
       textpos = c(-19.0, 5.55),
-      header = c("Study", "RR [95% CI]"),
+      header = FALSE,
       pch = 15, col = col_all, colci = col_all,
       cex = 1.02, cex.axis = 1.05,
       digits = 2, refline = 0,
       shade = FALSE, xlab = ""
     )
 
-    # Arm headings above the event / no-event columns.
-    text(c(-14.9, -10.7), max_header + 2.05,
+    # Three clear header tiers: author, treatment groups, then 2x2 cells.
+    text(-19.0, max_header + 1.55, "Author(s), year",
+         adj = c(0, 0.5), cex = 1.00, font = 2)
+    text(5.55, max_header + 1.55, "RR [95% CI]",
+         adj = c(1, 0.5), cex = 1.00, font = 2)
+    text(c(-14.9, -10.7), max_header + 2.35,
          c("EUS-CDS", "ERCP"), cex = 1.03, font = 2)
+    text(c(-15.6, -14.2, -11.4, -10.0), max_header + 1.55,
+         c("Events", "No events", "Events", "No events"),
+         cex = 0.93, font = 2)
+    text(-26.05, max_header + 1.55, "OUTCOME",
+         adj = c(0, 0.5), cex = 0.95, font = 2)
 
     for (g in groups) {
       # Coloured left-side bracket and outcome label.
@@ -292,6 +294,7 @@ make_long_binary_figure = function(dat, specifications, filename, figure_title,
     "Each outcome has a separate REML random-effects model with Hartung-Knapp inference.",
     "Pooled effect p-values use * <0.05, ** <0.01, *** <0.001; ns >=0.05.",
     "No overall pooled estimate across unlike outcome definitions is calculated.",
+    "All estimates are crude from extracted observational 2x2 tables; matched/per-protocol/unmatched sets differ.",
     vapply(groups, function(g) {
       paste0(
         g$label, ": k=", g$res$k,
@@ -300,7 +303,8 @@ make_long_binary_figure = function(dat, specifications, filename, figure_title,
         "; p=", fmtp(g$res$pval), " ", p_stars(g$res$pval),
         "; Q=", fmtx(g$res$QE), "; df=", g$res$k - g$res$p,
         "; p(Q)=", fmtp(g$res$QEp), "; I2=", fmtx(g$res$I2, 1),
-        "%; tau2=", fmtx(g$res$tau2, 3)
+        "%; tau2=", fmtx(g$res$tau2, 3),
+        "; pooling caveat: ", unique(g$d$pooling_caveat)[1]
       )
     }, character(1))
   )
@@ -317,17 +321,17 @@ key_binary_specifications = list(
   list(outcome = "All-cause postoperative mortality (all reported follow-up)",
        section = "SENSITIVITY", label = "All-cause mortality (mixed follow-up)"),
   list(outcome = "Any postoperative complication (all grades; mixed follow-up)",
-       section = "KEY SECONDARY", label = "Any postoperative complication"),
+       section = "KEY SECONDARY", label = "Any postoperative complication (mixed FU)"),
   list(outcome = "Biliary leak / fistula (mixed grading)",
-       section = "KEY SECONDARY", label = "Biliary leak / fistula"),
+       section = "KEY SECONDARY", label = "Biliary leak / fistula (mixed grades)"),
   list(outcome = "Delayed gastric emptying (mixed grading)",
-       section = "KEY SECONDARY", label = "Delayed gastric emptying"),
+       section = "KEY SECONDARY", label = "Delayed gastric emptying (mixed grades)"),
   list(outcome = "Postoperative bleeding / PPH (mixed definition)",
-       section = "KEY SECONDARY", label = "Postoperative bleeding / PPH"),
+       section = "KEY SECONDARY", label = "Bleeding / PPH (mixed definitions)"),
   list(outcome = "Reoperation / revision surgery",
        section = "KEY SECONDARY", label = "Reoperation / revision"),
   list(outcome = "R0 resection",
-       section = "KEY SECONDARY", label = "R0 resection (success outcome)")
+       section = "KEY SECONDARY", label = "R0 resection (derived denominators)")
 )
 
 supplementary_binary_specifications = list(
@@ -397,9 +401,9 @@ make_continuous_figure = function(dat, specifications, filename, figure_title,
       span = diff(effect_range)
       if (!is.finite(span) || span <= 0) span = max(abs(effect_range), 1)
       alim = effect_range + c(-0.12, 0.12) * span
-      ilab_xpos = min(alim) - span * c(8.0, 7.0, 6.0, 4.6, 3.6, 2.6)
-      xlim = c(min(ilab_xpos) - 1.5 * span, max(alim) + 2.0 * span)
-      textpos = c(min(ilab_xpos) - 0.8 * span, max(alim) + 1.8 * span)
+      ilab_xpos = min(alim) - span * c(2.8, 2.3, 1.8, 1.0, 0.5, 0.12)
+      xlim = c(min(alim) - 4.7 * span, max(alim) + 2.0 * span)
+      textpos = c(min(alim) - 4.4 * span, max(alim) + 1.8 * span)
 
       star = p_stars(res$pval)
       forest(
@@ -408,10 +412,9 @@ make_continuous_figure = function(dat, specifications, filename, figure_title,
         ylim = c(-4.3, k + 3.4),
         ilab = cbind(d$mean_eus, d$sd_eus, d$n_eus,
                      d$mean_ercp, d$sd_ercp, d$n_ercp),
-        ilab.lab = c("Mean", "SD", "n", "Mean", "SD", "n"),
         ilab.xpos = ilab_xpos, ilab.pos = 2,
         textpos = textpos,
-        header = c("Study", "MD [95% CI]"),
+        header = FALSE,
         addfit = TRUE,
         mlab = paste0("Pooled ", star),
         pch = 15, col = colour, colout = colour,
@@ -420,8 +423,15 @@ make_continuous_figure = function(dat, specifications, filename, figure_title,
         refline = 0, xlab = ""
       )
 
+      text(textpos[1], k + 2.65, "Author(s), year",
+           adj = c(0, 0.5), cex = 0.95, font = 2)
+      text(textpos[2], k + 2.65, "MD [95% CI]",
+           adj = c(1, 0.5), cex = 0.95, font = 2)
       text(c(mean(ilab_xpos[1:3]), mean(ilab_xpos[4:6])),
-           k + 2.55, c("EUS-CDS", "ERCP"), cex = 1.0, font = 2)
+           k + 2.65, c("EUS-CDS", "ERCP"), cex = 0.98, font = 2)
+      text(ilab_xpos, k + 1.75,
+           c("Mean", "SD", "n", "Mean", "SD", "n"),
+           cex = 0.90, font = 2)
       mtext(paste0(LETTERS[i], ". ", spec$label),
             side = 3, line = 2.85, adj = 0, cex = 1.12, font = 2)
       mtext(spec$definition, side = 3, line = 1.95, adj = 0, cex = 0.91)
@@ -436,9 +446,9 @@ make_continuous_figure = function(dat, specifications, filename, figure_title,
       ))
       text(xlim[1], -2.6, q_line, pos = 4, cex = 0.88)
 
-      mtext("Favours EUS-CDS", side = 1, at = alim[1] + 0.16 * diff(alim),
+      mtext("Favours EUS-CDS", side = 1, at = alim[1] + 0.04 * diff(alim),
             line = 2.0, cex = 0.91, font = 2)
-      mtext("Favours ERCP", side = 1, at = alim[2] - 0.16 * diff(alim),
+      mtext("Favours ERCP", side = 1, at = alim[2] - 0.04 * diff(alim),
             line = 2.0, cex = 0.91, font = 2)
       mtext("Mean difference (EUS-CDS minus ERCP)",
             side = 1, line = 3.8, cex = 0.98)
@@ -538,7 +548,7 @@ make_long_binary_figure(
   "Figure 1. Key binary outcomes: EUS-CDS versus ERCP",
   "One long RR forest plot; each coloured block is a separate outcome-specific meta-analysis.",
   width = 20, height = 21, dpi = 450,
-  footer_extra = "Mortality combines in-hospital and 90-day reports and is a mixed-follow-up sensitivity estimate, not a uniform 90-day endpoint."
+  footer_extra = "Crude 2x2 RRs from observational cohorts (matched, per-protocol and unmatched sets); interpret as associations, not adjusted causal effects. Mortality combines in-hospital and 90-day reports and is not a uniform 90-day endpoint."
 )
 
 make_long_binary_figure(
@@ -547,7 +557,7 @@ make_long_binary_figure(
   "Supplementary Figure S1. Additional binary outcomes",
   "Separate outcome-specific pooled estimates on a common log-RR scale.",
   width = 20, height = 18, dpi = 400,
-  footer_extra = "Stent obstruction and migration are not combined because the same patient may experience both."
+  footer_extra = "Crude observational 2x2 RRs. Stent obstruction and migration are not combined because the same patient may experience both."
 )
 
 continuous_specifications = list(
