@@ -376,7 +376,7 @@ writeLines(c(
   paste("Generated:", format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z")),
   paste("R:", getRversion()),
   paste("metafor:", as.character(packageVersion("metafor"))),
-  paste("Main panels:", length(unique(major$outcome))),
+  paste("Main figure panels:", length(main_outcomes)),
   paste("Key secondary panels:", length(key_secondary_outcomes)),
   paste("Supplementary panels:", length(supplementary_outcomes)),
   "Binary outcomes: escalc(measure='RR') and rma(yi, vi, data=dat).",
