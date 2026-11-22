@@ -323,8 +323,8 @@ main_outcomes = c(
 make_composite(
   major, main_outcomes, "Figure_1_Main_outcomes",
   "Figure 1. Main outcomes: EUS-CDS versus ERCP",
-  nrow_panels = 2, ncol_panels = 2,
-  width = 16, height = 15,
+  nrow_panels = 3, ncol_panels = 1,
+  width = 16, height = 21,
   png_dpi = 450, tiff_dpi = 450
 )
 
