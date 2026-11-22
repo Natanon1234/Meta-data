@@ -1,6 +1,6 @@
-# Simple two-file metafor analysis
+# Simple metafor forest-plot workflow
 
-This minimal route uses two outcome CSV files and a base-R metafor script.
+This folder contains two source-level outcome files and one base-R metafor script.
 
 ## Run
 
@@ -11,43 +11,58 @@ install.packages("metafor")
 Rscript --vanilla simple_metafor/plot_outcomes.R
 \`\`\`
 
-## Exact forest-plot structure
+## Main key-outcome figure: one long, grouped forest plot
 
-Every binary endpoint follows the supplied BCG example structure:
+Figure_1_Key_binary_outcomes combines 3 primary/important outcomes and 6 key secondary outcomes in one long RR forest diagram:
 
-1. escalc(measure = "RR", ai, bi, ci, di, data = dat, slab = ...)
-2. rma(yi, vi, data = dat)
-3. forest(res, atransf = exp, at = log(c(0.05, 0.25, 1, 4)), xlim = c(-16, 6), ilab = cbind(...), ilab.xpos = c(-9.5, -8, -6, -4.5), cex = 0.75, header = "Author(s) and Year", mlab = "", shade = TRUE)
-4. text() adds EUS-CDS and ERCP group headings above the event/no-event columns.
-5. text() adds Q, df, p, I-squared and tau-squared.
+- Strict CR-POPF (ISGPS/ISGPF grade B/C).
+- Major morbidity (Clavien-Dindo grade III+).
+- All-cause postoperative mortality, all reported follow-up (mixed-window sensitivity).
+- Any postoperative complication (all grades; mixed follow-up).
+- Biliary leak/fistula.
+- Delayed gastric emptying.
+- Postoperative bleeding/PPH.
+- Reoperation/revision surgery.
+- R0 resection.
 
-The same forest()/text() layout is used for continuous outcomes, with mean difference and mean/SD/n columns.
+Each outcome is a separate, colour-coded block. A vertical colour marker and label appear on the left; study names and EUS-CDS/ERCP event/no-event counts are placed in columns; coloured study estimates appear on a common log-RR axis; and each outcome has its own coloured pooled diamond and separate model. There is no pooled estimate across unlike outcomes. The plot is a grouped presentation of separate meta-analyses, not a composite outcome.
 
-## Figure selection
+The R0 panel is a success endpoint and therefore reverses the direction: RR > 1 favours EUS-CDS for R0, whereas RR < 1 favours EUS-CDS for adverse outcomes.
 
-The main combined figures contain only the key clinical conclusions:
+## Significance stars
 
-- Figure 1 — Main outcomes (3 panels): strict CR-POPF grade B/C; major morbidity (Clavien-Dindo III+); all-cause postoperative mortality using all reported follow-up.
-- Figure 2 — Key secondary outcomes (6 panels): any postoperative complication; biliary leak/fistula; delayed gastric emptying; postoperative bleeding/PPH; reoperation/revision; R0 resection.
+Stars are assigned only to the pooled treatment-effect p-value for each outcome:
 
-The remaining outcomes are not discarded. They are shown in Supplementary Figure S1 (11 panels), including broad all-grade POPF sensitivity, chyle leak/ascites, intra-abdominal collection/abscess, operative time, blood loss, length of stay, stent obstruction/migration, cholangitis, post-drainage pancreatitis and time from drainage to surgery.
+- * p < 0.05
+- ** p < 0.01
+- *** p < 0.001
+- ns p >= 0.05
 
-Every panel has the outcome definition and pooling caveat, and the effect direction is marked below the axis as Favours EUS-CDS / Favours ERCP. Higher-better outcomes (R0) reverse those labels appropriately.
+Stars are not based on the heterogeneity Q-test p-value. The model-summary text file beside each plot records the exact RR, 95% CI, treatment-effect p-value, Q, df, heterogeneity p-value, I-squared and tau-squared. If none of the pooled outcome effects meet p < 0.05, the plot correctly displays ns rather than adding a star.
+
+## Statistical approach and safeguards
+
+Binary outcomes are recalculated from event/no-event counts using escalc(measure="RR"). Each endpoint is then fitted separately using a random-effects model with REML estimation and Hartung-Knapp inference.
+
+The common display scale is only for comparing the position and uncertainty of the separate RR estimates. It does not make unlike clinical outcomes one estimand. Outcomes may overlap at patient level and must not be added or interpreted as one pooled composite.
+
+Only two or three cohorts contribute to each key binary endpoint. These are small evidence bases; prediction intervals are therefore not displayed. Individual study estimates use their study-level 95% confidence intervals, while pooled diamonds use the Hartung-Knapp confidence interval.
+
+The mortality block intentionally combines the extractable all-cause postoperative death counts from different follow-up windows: Fritzsche in-hospital and Janet/Belfil 90-day. It is labelled a mixed-follow-up sensitivity estimate and must not be interpreted as a standardized 30- or 90-day mortality estimate.
+
+## Supplementary figures
+
+- Figure_S1_Supplementary_binary_outcomes is a second long RR forest for broad all-grade POPF, chyle leak/ascites, intra-abdominal collection/abscess, stent obstruction, stent migration, preoperative cholangitis/infection, and post-drainage pancreatitis.
+- Figure_S2_Continuous_outcomes presents operative time (minutes), blood loss (mL), hospital length of stay (days), and time from drainage to surgery (days) as separate panels. Each outcome retains its own native mean-difference scale. They are not placed on one common axis because the units differ.
+
+Stent obstruction and migration remain separate because the same patient may experience both. Continuous summaries include mean/SD conversions or sample-size assumptions described in the source CSV notes.
 
 ## Output
 
-The script creates three combined figures in simple_metafor/figures/, each as vector PDF, high-resolution PNG and LZW-compressed TIFF:
+The script creates PDF (vector), PNG and LZW-compressed TIFF exports in simple_metafor/figures/:
 
-- Figure_1_Main_outcomes.pdf/.png/.tiff
-- Figure_2_Key_secondary_outcomes.pdf/.png/.tiff
-- Figure_S1_Supplementary_outcomes.pdf/.png/.tiff
+- Figure_1_Key_binary_outcomes.pdf/.png/.tiff
+- Figure_S1_Supplementary_binary_outcomes.pdf/.png/.tiff
+- Figure_S2_Continuous_outcomes.pdf/.png/.tiff
 
-## Interpretation
-
-- All-cause postoperative mortality pools all reported postoperative deaths in one mixed-follow-up analysis: Fritzsche is in-hospital; Janet and Belfil are 90-day. It is not a uniform 90-day estimate.
-- Strict CR-POPF includes confirmed grade B/C only. Broad all-grade POPF is moved to Supplementary Figure S1.
-- Major morbidity is Clavien-Dindo grade III or higher.
-- Secondary definitions may differ in grading, follow-up or event wording; the differences are printed below each relevant plot and stored in pooling_caveat.
-- Stent obstruction and migration remain separate because patient-level overlap is unknown.
-- Each study contributes once to each pooled endpoint. Do not combine matched and unmatched sensitivity cohorts from the same study in a single model.
-- Continuous means/SDs are converted or approximated from published median/IQR or confidence intervals where necessary; inspect source notes before publication.
+It also writes outcome-specific model-summary text files and figure_run_notes.txt for auditability.
