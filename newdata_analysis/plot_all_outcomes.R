@@ -254,7 +254,7 @@ plot_binary_detail <- function(z) {
       paste0("RE Model (k=", z$fit$k, ")")
     addpoly(z$fit, row = 0, atransf = exp, mlab = label,
             annotate = TRUE, col = colour_for(z$label),
-            border = colour_for(z$label), efac = 0.8, cex = 0.9, digits = 2)
+            border = colour_for(z$label), efac = 1.0, cex = 0.9, digits = 2)
   }
 
   title(z$label, cex.main = 1.25, font.main = 2, line = 1)
@@ -308,7 +308,7 @@ plot_cont_detail <- function(z) {
   } else {
     addpoly(z$fit, row = 0, mlab = paste0("RE Model (k=", z$fit$k, ")"),
             annotate = TRUE, col = colour_for(z$label),
-            border = colour_for(z$label), efac = 0.8, cex = 0.9, digits = 1)
+            border = colour_for(z$label), efac = 1.0, cex = 0.9, digits = 1)
   }
   title(z$label, cex.main = 1.25, font.main = 2, line = 1)
   mtext("Mean difference = EUS-CDS minus ERCP; negative = lower with EUS-CDS.",
@@ -388,7 +388,7 @@ binary_summary_panel <- function(labels, panel_title, direction = c("adverse", "
   for (i in seq_along(z)) {
     addpoly(z[[i]]$fit, row = rows[i], atransf = exp, mlab = "",
             annotate = FALSE, col = colour_for(z[[i]]$label),
-            border = colour_for(z[[i]]$label), efac = 1.05, cex = 0.88)
+            border = colour_for(z[[i]]$label), efac = 1.0, cex = 0.88)
     lo <- exp(z[[i]]$fit$ci.lb); hi <- exp(z[[i]]$fit$ci.ub)
     text(6.05, rows[i],
          paste0(fmt(exp(z[[i]]$fit$b)), " [", fmt_rr(lo), ", ", fmt(hi),
@@ -433,7 +433,7 @@ continuous_summary_panel <- function(panel_title) {
   for (i in seq_along(z)) {
     addpoly(z[[i]]$smd_fit, row = rows[i], mlab = "",
             annotate = FALSE, col = colour_for(z[[i]]$label),
-            border = colour_for(z[[i]]$label), efac = 1.05, cex = 0.88)
+            border = colour_for(z[[i]]$label), efac = 1.0, cex = 0.88)
     text(6.0, rows[i],
          paste0(fmt(z[[i]]$smd_fit$b), " [", fmt(z[[i]]$smd_fit$ci.lb), ", ",
                 fmt(z[[i]]$smd_fit$ci.ub), "]; p=", fmtp(z[[i]]$smd_fit$pval)),
