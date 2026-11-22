@@ -485,7 +485,7 @@ binary_summary_panel(
   "A. Core postoperative outcomes", "adverse"
 )
 binary_summary_panel(
-  c("Minor postoperative complications", "Biliary leak",
+  c("Minor postoperative complications", "Biliary leak", "Stent dysfunction",
     "Delayed gastric emptying", "Postoperative hemorrhage",
     "Gastric/biliary/digestive fistula (PD)",
     "Intra-abdominal infection/abscess (PD)", "Readmission"),
