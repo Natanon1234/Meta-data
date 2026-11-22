@@ -326,7 +326,7 @@ f1 <- function() {
     "B. Other post-Whipple and drainage-related adverse outcomes","adverse")
   mtext("Whipple (pancreatoduodenectomy) outcomes: EUS-CDS versus ERCP",
     side=3,outer=TRUE,line=.55,cex=1.25,font=2)
-  mtext("Broad POPF includes Janet 2023 (grade not stated); strict B/C sensitivity excludes Janet. Definitions and follow-up differ across cohorts. Crude observational comparisons.",
+  mtext("Broad POPF includes Janet 2023 (grade not stated); strict B/C sensitivity excludes Janet. Chen 1-y resectable-only dysfunction is shown separately, not pooled. Follow-up/definitions vary.",
     side=1,outer=TRUE,line=.35,adj=0,cex=.71)
 }
 f2 <- function() {
@@ -337,7 +337,7 @@ f2 <- function() {
   panel_smd("B. Continuous perioperative and post-Whipple outcomes")
   mtext("Procedural and perioperative context: EUS-CDS versus ERCP",
     side=3,outer=TRUE,line=.55,cex=1.25,font=2)
-  mtext("Success denominators/definitions vary; Chen's resectable-only stent subgroup is excluded from pooled dysfunction. Continuous values include standard median/IQR and CI-to-SD conversions.",
+  mtext("Success denominators/definitions vary. Continuous values include median/IQR and CI-to-SD conversions; estimates are exploratory.",
     side=1,outer=TRUE,line=.35,adj=0,cex=.71)
 }
 save_summary(file.path(out,"figures/summary/Summary_Figure_1_Postoperative"),f1,16,12)
