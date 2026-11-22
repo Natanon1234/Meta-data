@@ -179,9 +179,6 @@ for (label in unique(cont$Outcome)) {
     m2i = mean_ercp, sd2i = sd_ercp, n2i = n_ercp, data = d, slab = Study
   )
   pool_data <- es
-  if (label == "Operative time (min)") {
-    pool_data <- es[d$Study != "Chen 2023 (ELEMENT)", , drop = FALSE]
-  }
   fit <- if (nrow(pool_data) >= 2)
     metafor::rma(yi, vi, data = pool_data, method = "REML", test = "knha") else NULL
   smd <- metafor::escalc(
@@ -189,9 +186,6 @@ for (label in unique(cont$Outcome)) {
     m2i = mean_ercp, sd2i = sd_ercp, n2i = n_ercp, data = d, slab = Study
   )
   smd_pool_data <- smd
-  if (label == "Operative time (min)") {
-    smd_pool_data <- smd[d$Study != "Chen 2023 (ELEMENT)", , drop = FALSE]
-  }
   smd_fit <- if (nrow(smd_pool_data) >= 2)
     metafor::rma(yi, vi, data = smd_pool_data, method = "REML", test = "knha") else NULL
   continuous_models[[label]] <- list(label = label, data = es, pool_data = pool_data,
@@ -312,7 +306,7 @@ plot_cont_detail <- function(z) {
   mtext("Mean difference = EUS-CDS minus ERCP; negative = lower with EUS-CDS.",
         side = 1, line = 3.4, cex = 0.82, font = 2)
   mtext(if (z$label == "Operative time (min)")
-          "Chen PD subgroup (n=6/4) shown but excluded from pooling; medians/IQR converted using estmeansd QE."
+          "Chen n=73/71 retained as reported in Supplementary Table 4; medians/IQR converted using estmeansd QE."
         else "Medians/IQR converted using estmeansd QE; Fritzsche bootstrap CI converted approximately to SD.",
         side = 1, line = 4.45, cex = 0.75)
 }
@@ -590,7 +584,7 @@ quality <- c(
   "Chen 2023 control-arm postoperative length-of-stay SD=9.3 was supplied by the user and entered in newdata.csv.",
   "Broad POPF includes Janet 2023 at user request although grade was not stated. A strict grade B/C sensitivity excluding Janet is exported separately.",
   "Stent dysfunction: Chen 2023 is a 1-year resectable-only subset and is shown but excluded from the pooled estimate.",
-  "Operative time: Chen 2023 refers to the PD-only subgroup; n=6/4 is inferred from the surgery counts and the arm with n=4 is shown but excluded from pooled MD/SMD estimates.",
+  "Operative time: Chen 2023 uses n=73/71 as reported in Supplementary Table 4; the time values were converted to minutes and are included in pooled MD/SMD estimates.",
   "Fritzsche postoperative length of stay uses outcome-specific n=40/121 (not arm n=42/126); its reported 95% bootstrap CI is converted approximately to SD.",
   "Drainage AE and drainage pancreatitis are treated as event counts per participant, not patient-level binary risks; study-level event-count ratios are exploratory only and are not pooled.",
   "Fritzsche duplicate blood-loss and abdominal-infection rows were removed. Outcomes were harmonised while original labels are retained in Source_outcome.",
