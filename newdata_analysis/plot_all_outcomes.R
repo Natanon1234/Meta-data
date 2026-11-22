@@ -451,7 +451,7 @@ binary_summary_panel(
   "A. Core postoperative outcomes", "adverse"
 )
 binary_summary_panel(
-  c("Minor postoperative complications", "Biliary leak",
+  c("Minor postoperative complications", "Biliary leak", "Stent dysfunction",
     "Delayed gastric emptying", "Postoperative hemorrhage",
     "Gastric/biliary/digestive fistula (PD)",
     "Intra-abdominal infection/abscess (PD)", "Readmission"),
@@ -583,7 +583,8 @@ quality <- c(
   "Continuous conversions: estmeansd QE (McGrath et al.) from median/Q1/Q3/n; Fritzsche mean+95% bootstrap CI converted approximately to SD using z=1.96; mean+SD used as reported.",
   "Chen 2023 control-arm postoperative length-of-stay SD=9.3 was supplied by the user and entered in newdata.csv.",
   "Broad POPF includes Janet 2023 at user request although grade was not stated. A strict grade B/C sensitivity excluding Janet is exported separately.",
-  "Stent dysfunction: Chen 2023 is a 1-year resectable-only subset and is shown but excluded from the pooled estimate.",
+  "Stent dysfunction: Chen 2023 is a 1-year resectable-only subset and is shown but excluded from the pooled estimate; summary estimate uses Belfil and Janet.",
+
   "Operative time: Chen 2023 uses n=73/71 as reported in Supplementary Table 4; the time values were converted to minutes and are included in pooled MD/SMD estimates.",
   "Fritzsche postoperative length of stay uses outcome-specific n=40/121 (not arm n=42/126); its reported 95% bootstrap CI is converted approximately to SD.",
   "Drainage AE and drainage pancreatitis are treated as event counts per participant, not patient-level binary risks; study-level event-count ratios are exploratory only and are not pooled.",
