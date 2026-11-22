@@ -23,6 +23,21 @@ The plotting script creates three large, publication-style figures in simple_met
 
 Each figure is exported as vector PDF, high-resolution PNG, and LZW-compressed TIFF.
 
+## New abstract / short-presentation figure
+
+The script now also creates **Figure_Abstract_Key_results** as a concise, four-outcome version of the main forest plot:
+
+- Clinically relevant POPF (grade B/C).
+- Major morbidity (Clavien–Dindo III+).
+- All-cause postoperative mortality (mixed follow-up).
+- Any postoperative complication.
+
+This version removes event/no-event tables, heterogeneity statistics, cohort dataset labels, and long pooling caveats from the figure. It keeps the study name, individual RR and 95% CI, one small outcome-coloured pooled diamond per endpoint, and the pooled p-value/significance notation. The full methods, heterogeneity values, datasets, and outcome caveats remain in the sidecar model-summary text file.
+
+The four colours use a restrained, high-contrast palette. Study estimates are shown in a consistent dark neutral colour; outcome colours are reserved for the left-hand labels and pooled diamonds. The diamond size is reduced for presentation readability.
+
+Output: Figure_Abstract_Key_results.pdf/.png/.tiff.
+
 ## How to read Figure 1 and Supplementary Figure S1
 
 Each coloured block is a **separate endpoint-specific meta-analysis**. The colour identifies the endpoint's left-side section marker, study estimates and pooled diamond. Each block gives its own pooled estimate, 95% confidence interval, treatment-effect p-value, Q, degrees of freedom, heterogeneity p-value, I-squared and tau-squared.
