@@ -136,7 +136,7 @@ for (label in unique(binary$Outcome)) {
   es <- metafor::escalc(
     measure = "RR", ai = Exp_value, bi = Exp_n - Exp_value,
     ci = Ctrl_value, di = Ctrl_n - Ctrl_value,
-    data = d, add = 0.5, to = "only0"
+    data = d, slab = Study, add = 0.5, to = "only0"
   )
 
   # Drainage AE and pancreatitis may be recurrent event counts, not patients
@@ -176,7 +176,7 @@ for (label in unique(cont$Outcome)) {
   d <- cont[cont$Outcome == label, , drop = FALSE]
   es <- metafor::escalc(
     measure = "MD", m1i = mean_eus, sd1i = sd_eus, n1i = n_eus,
-    m2i = mean_ercp, sd2i = sd_ercp, n2i = n_ercp, data = d
+    m2i = mean_ercp, sd2i = sd_ercp, n2i = n_ercp, data = d, slab = Study
   )
   pool_data <- es
   if (label == "Operative time (min)") {
@@ -186,7 +186,7 @@ for (label in unique(cont$Outcome)) {
     metafor::rma(yi, vi, data = pool_data, method = "REML", test = "knha") else NULL
   smd <- metafor::escalc(
     measure = "SMD", m1i = mean_eus, sd1i = sd_eus, n1i = n_eus,
-    m2i = mean_ercp, sd2i = sd_ercp, n2i = n_ercp, data = d
+    m2i = mean_ercp, sd2i = sd_ercp, n2i = n_ercp, data = d, slab = Study
   )
   smd_pool_data <- smd
   if (label == "Operative time (min)") {
@@ -209,7 +209,7 @@ if (popf_label %in% names(binary_models)) {
     popf_strict <- metafor::escalc(
       measure = "RR", ai = Exp_value, bi = Exp_n - Exp_value,
       ci = Ctrl_value, di = Ctrl_n - Ctrl_value,
-      data = d, add = 0.5, to = "only0"
+      data = d, slab = Study, add = 0.5, to = "only0"
     )
     popf_strict <- metafor::rma(yi, vi, data = popf_strict,
                                 method = "REML", test = "knha")
@@ -412,13 +412,17 @@ continuous_summary_panel <- function(panel_title) {
   vi <- vapply(z, function(x) as.numeric(x$smd_fit$se)^2, numeric(1))
   labs <- vapply(z, function(x) x$label, character(1))
   rows <- seq(n, 1)
+  ci_range <- range(c(vapply(z, function(x) x$smd_fit$ci.lb, numeric(1)),
+                      vapply(z, function(x) x$smd_fit$ci.ub, numeric(1)), 0))
+  span <- diff(ci_range); if (!is.finite(span) || span <= 0) span <- 1
+  alim <- ci_range + c(-0.08, 0.08) * span
+  at <- pretty(alim, n = 5)
   par(mar = c(4.7, 0.4, 2.4, 0.4), xpd = NA, family = "sans", cex = 0.88)
   forest(yi, vi = vi, slab = rep("", n), rows = rows,
-         at = pretty(range(c(yi - 2 * sqrt(vi), yi + 2 * sqrt(vi), 0)), n = 5),
-         alim = range(c(yi - 2 * sqrt(vi), yi + 2 * sqrt(vi), 0)),
-         xlim = c(-8.8, 6.2), ylim = c(-1.7, n + 2.6),
-         textpos = c(-5.8, 6.0), header = FALSE,
-         pch = 15, col = "white", colci = "white", colout = "#263746",
+         at = at, alim = alim, xlim = c(-8.8, 6.2),
+         ylim = c(-1.7, n + 2.6), textpos = c(-5.8, 6.0),
+         header = FALSE, pch = 15, col = "white",
+         colci = "white", colout = "#263746",
          cex = 0.9, cex.axis = 0.88, digits = 2, refline = 0,
          shade = TRUE, xlab = "Hedges g / SMD (EUS-CDS minus ERCP)")
   text(-5.8, n + 1.85, "Outcome", adj = c(0, 0.5), font = 2)
@@ -435,10 +439,12 @@ continuous_summary_panel <- function(panel_title) {
          col = colour_for(z[[i]]$label), cex = 0.82, font = 2)
   }
   title(panel_title, cex.main = 1.12, font.main = 2, line = 0.7)
-  mtext("Favours EUS-CDS (lower value)", side = 1, at = -1.5, line = 1.9,
-        cex = 0.8, font = 2)
-  mtext("Favours ERCP (lower value)", side = 1, at = 1.5, line = 1.9,
-        cex = 0.8, font = 2)
+  mtext("Favours EUS-CDS (lower value)", side = 1,
+        at = alim[1] + 0.08 * diff(alim), line = 1.9,
+        cex = 0.8, font = 2, adj = 0)
+  mtext("Favours ERCP (lower value)", side = 1,
+        at = alim[2] - 0.08 * diff(alim), line = 1.9,
+        cex = 0.8, font = 2, adj = 1)
 }
 
 # Figure 1: postoperative outcomes; two panels, each with separate diamonds.
@@ -585,7 +591,7 @@ quality <- c(
   "Broad POPF includes Janet 2023 at user request although grade was not stated. A strict grade B/C sensitivity excluding Janet is exported separately.",
   "Stent dysfunction: Chen 2023 is a 1-year resectable-only subset and is shown but excluded from the pooled estimate.",
   "Operative time: Chen 2023 refers to the PD-only subgroup; n=6/4 is inferred from the surgery counts and the arm with n=4 is shown but excluded from pooled MD/SMD estimates.",
-  "Fritzsche postoperative length of stay uses outcome-specific n=40/121 (not arm n=42/126); its reported 95% bootstrap CI is converted approximately to SD."
+  "Fritzsche postoperative length of stay uses outcome-specific n=40/121 (not arm n=42/126); its reported 95% bootstrap CI is converted approximately to SD.",
   "Drainage AE and drainage pancreatitis are treated as event counts per participant, not patient-level binary risks; study-level event-count ratios are exploratory only and are not pooled.",
   "Fritzsche duplicate blood-loss and abdominal-infection rows were removed. Outcomes were harmonised while original labels are retained in Source_outcome.",
   "Readmission follow-up differs (30 vs 90 days). Mortality follow-up differs or is incompletely stated. Bile leak and hemorrhage severity definitions differ.",
