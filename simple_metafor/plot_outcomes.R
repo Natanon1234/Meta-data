@@ -67,15 +67,15 @@ add_direction_labels <- function(direction, binary = TRUE, axis_limit = NULL) {
 
   if (binary) {
     # RR is displayed on a log scale: RR < 1 is left of the null; RR > 1 is right.
-    mtext(left_label, side = 1, at = log(0.25), line = 2.45, cex = 0.68, font = 2)
-    mtext(right_label, side = 1, at = log(4), line = 2.45, cex = 0.68, font = 2)
-    mtext("Risk ratio (EUS-CDS vs ERCP)", side = 1, line = 4.05, cex = 0.72)
+    mtext(left_label, side = 1, at = log(0.08), adj = 0, line = 2.35, cex = 0.62, font = 2)
+    mtext(right_label, side = 1, at = log(8), adj = 1, line = 2.35, cex = 0.62, font = 2)
+    mtext("Risk ratio (EUS-CDS vs ERCP)", side = 1, line = 4.25, cex = 0.70)
   } else {
     # For mean differences, negative values are left and positive values are right.
     a <- axis_limit
-    mtext(left_label, side = 1, at = -0.62 * a, line = 2.45, cex = 0.68, font = 2)
-    mtext(right_label, side = 1, at = 0.62 * a, line = 2.45, cex = 0.68, font = 2)
-    mtext("Mean difference (EUS-CDS minus ERCP)", side = 1, line = 4.05, cex = 0.72)
+    mtext(left_label, side = 1, at = -0.90 * a, adj = 0, line = 2.35, cex = 0.62, font = 2)
+    mtext(right_label, side = 1, at = 0.90 * a, adj = 1, line = 2.35, cex = 0.62, font = 2)
+    mtext("Mean difference (EUS-CDS minus ERCP)", side = 1, line = 4.25, cex = 0.70)
   }
 }
 
@@ -117,7 +117,7 @@ plot_binary_outcome <- function(d, panel_letter = "") {
 
   # Copy of the supplied BCG-style analysis, with EUS-CDS as experimental arm.
   dat <- d
-  dat$slab <- paste(dat$study, dat$year, sep = ", ")
+  dat$slab <- as.character(dat$study)
   dat <- escalc(
     measure = "RR",
     ai = events_eus, bi = total_eus - events_eus,
@@ -166,7 +166,7 @@ plot_binary_outcome <- function(d, panel_letter = "") {
   # Explicit pooling caveat below the model annotation.
   caveat <- paste(strwrap(paste("Pooling note:", pooling_note), width = 105),
                   collapse = "\n")
-  mtext(caveat, side = 1, line = 5.35, adj = 0, cex = 0.49)
+  mtext(caveat, side = 1, line = 6.25, adj = 0, cex = 0.47)
   invisible(res)
 }
 
@@ -191,7 +191,7 @@ plot_continuous_outcome <- function(d, panel_letter = "") {
   }
 
   dat <- d
-  dat$slab <- paste(dat$study, dat$year, sep = ", ")
+  dat$slab <- as.character(dat$study)
   dat <- escalc(
     measure = "MD",
     m1i = mean_eus, sd1i = sd_eus, n1i = n_eus,
@@ -241,7 +241,7 @@ plot_continuous_outcome <- function(d, panel_letter = "") {
   text(xlim[1] + 0.04 * diff(xlim), -2.75, q_line, pos = 4, cex = 0.60)
   caveat <- paste(strwrap(paste("Pooling note:", pooling_note), width = 105),
                   collapse = "\n")
-  mtext(caveat, side = 1, line = 5.35, adj = 0, cex = 0.49)
+  mtext(caveat, side = 1, line = 6.25, adj = 0, cex = 0.47)
   invisible(res)
 }
 
@@ -269,7 +269,7 @@ make_composite <- function(dat, filename, figure_title, nrow_panels, ncol_panels
   pdf(file.path(figure_dir, paste0(filename, ".pdf")),
       width = width, height = height, onefile = TRUE, useDingbats = FALSE)
   par(mfrow = c(nrow_panels, ncol_panels),
-      mar = c(8.0, 2.8, 3.8, 0.7),
+      mar = c(9.8, 2.8, 4.0, 0.7),
       oma = c(0.4, 0.3, 2.7, 0.3),
       xpd = NA, cex = 0.75)
   for (i in seq_len(n)) {
@@ -289,8 +289,8 @@ make_composite <- function(dat, filename, figure_title, nrow_panels, ncol_panels
   png(file.path(figure_dir, paste0(filename, ".png")),
       width = width, height = height, units = "in", res = png_dpi,
       type = "cairo", bg = "white")
-  par(mfrow = c(nrow, ncol),
-      mar = c(8.0, 2.8, 3.8, 0.7),
+  par(mfrow = c(nrow_panels, ncol_panels),
+      mar = c(9.8, 2.8, 4.0, 0.7),
       oma = c(0.4, 0.3, 2.7, 0.3),
       xpd = NA, cex = 0.75)
   for (i in seq_len(n)) {
@@ -300,8 +300,8 @@ make_composite <- function(dat, filename, figure_title, nrow_panels, ncol_panels
              dat$data_type == key$data_type, , drop = FALSE]
     plot_outcome_panel(d, paste0(LETTERS[(i - 1) %% 26 + 1], "."))
   }
-  if (n < nrow * ncol) {
-    for (i in seq_len(nrow * ncol - n)) plot.new()
+  if (n < nrow_panels * ncol_panels) {
+    for (i in seq_len(nrow_panels * ncol_panels - n)) plot.new()
   }
   mtext(figure_title, side = 3, outer = TRUE, line = 1.0,
         cex = 1.20, font = 2)
@@ -310,8 +310,8 @@ make_composite <- function(dat, filename, figure_title, nrow_panels, ncol_panels
   tiff(file.path(figure_dir, paste0(filename, ".tiff")),
        width = width, height = height, units = "in", res = tiff_dpi,
        compression = "lzw", type = "cairo", bg = "white")
-  par(mfrow = c(nrow, ncol),
-      mar = c(8.0, 2.8, 3.8, 0.7),
+  par(mfrow = c(nrow_panels, ncol_panels),
+      mar = c(9.8, 2.8, 4.0, 0.7),
       oma = c(0.4, 0.3, 2.7, 0.3),
       xpd = NA, cex = 0.75)
   for (i in seq_len(n)) {
@@ -321,8 +321,8 @@ make_composite <- function(dat, filename, figure_title, nrow_panels, ncol_panels
              dat$data_type == key$data_type, , drop = FALSE]
     plot_outcome_panel(d, paste0(LETTERS[(i - 1) %% 26 + 1], "."))
   }
-  if (n < nrow * ncol) {
-    for (i in seq_len(nrow * ncol - n)) plot.new()
+  if (n < nrow_panels * ncol_panels) {
+    for (i in seq_len(nrow_panels * ncol_panels - n)) plot.new()
   }
   mtext(figure_title, side = 3, outer = TRUE, line = 1.0,
         cex = 1.20, font = 2)
@@ -350,7 +350,7 @@ check_duplicates(secondary, "secondary_outcomes.csv")
 make_composite(
   major, "Figure_1_Main_outcomes",
   "Figure 1. Main postoperative outcomes: EUS-CDS versus ERCP",
-  nrow_panels = 2, ncol_panels = 2, width = 14, height = 12,
+  nrow_panels = 2, ncol_panels = 2, width = 15.5, height = 16,
   png_dpi = 450, tiff_dpi = 450
 )
 
@@ -359,7 +359,7 @@ make_composite(
 make_composite(
   secondary, "Figure_2_Secondary_outcomes",
   "Figure 2. Secondary surgical and perioperative outcomes: EUS-CDS versus ERCP",
-  nrow_panels = 8, ncol_panels = 2, width = 14, height = 31,
+  nrow_panels = 8, ncol_panels = 2, width = 15.5, height = 44,
   png_dpi = 300, tiff_dpi = 200
 )
 
