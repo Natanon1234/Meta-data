@@ -163,7 +163,7 @@ plot_binary <- function(z) {
       ilab.xpos=c(-9.5,-8,-6,-4.5),cex=0.75,
       header="Author(s) and Year",mlab="",shade=TRUE)
     text(c(-8.75,-5.25),res$k+2.8,c("EUS-CDS","ERCP"),cex=0.75,font=2)
-    text(-16,-1,pos=4,cex=0.75,heterogeneity_text(res))
+    text(-16,-1,labels=heterogeneity_text(res),pos=4,cex=0.75)
   } else {
     forest(d$yi,vi=d$vi,slab=paste(raw$Study),
       atransf=exp,at=log(c(0.05,0.25,1,4)),xlim=c(-16,6),
@@ -221,7 +221,7 @@ plot_continuous <- function(z) {
     forest(d$yi,vi=d$vi,slab=paste(z$raw$Study),at=pretty(lim,n=4),xlim=xlim,
       ilab=ilab,ilab.lab=c("Mean (SD)","n","Mean (SD)","n"),
       ilab.xpos=c(-9.5,-8,-6,-4.5),cex=0.75,header="Author(s) and Year",shade=TRUE)
-    text(-16,-1,pos=4,cex=0.75,"Single-study outcome; no pooled estimate")
+    text(-16,-1,labels="Single-study outcome; no pooled estimate",pos=4,cex=0.75)
   }
   title(z$label,cex.main=1.05,font.main=2)
 }
@@ -346,7 +346,7 @@ continuous_summary <- function() {
     text(-15.8,a$head,a$z$label,adj=c(0,.5),cex=.78,font=2,col=a$col)
     addpoly(a$z$smd_res,row=a$poolrow,mlab="",annotate=TRUE,
             col=a$col,border=a$col,efac=.55,cex=.82)
-    text(-16,a$hetrow,pos=4,cex=.66,heterogeneity_text(a$z$smd_res))
+    text(-16,a$hetrow,labels=heterogeneity_text(a$z$smd_res),pos=4,cex=.66)
   }
   mtext("Hedges g / standardised mean difference (EUS-CDS minus ERCP)",
         side=1,line=3.0,cex=.78)
@@ -366,6 +366,7 @@ save_plot <- function(stem,draw,width,height) {
 }
 
 figure1 <- function() {
+  par(oma=c(.6,.5,2,.5))
   layout(matrix(1:2,ncol=1),heights=c(1.1,2))
   binary_summary(c(popf,"Major postoperative complications",
     "Any postoperative complication","Postoperative mortality after PD"),"adverse")
@@ -377,6 +378,7 @@ figure1 <- function() {
         side=3,outer=TRUE,line=.35,cex=1.15,font=2)
 }
 figure2 <- function() {
+  par(oma=c(.6,.5,2,.5))
   layout(matrix(1:2,ncol=1),heights=c(1,1.45))
   binary_summary(c("Clinical success (stent)","Technical success (stent)",
                    "R0 resection rate"),"success")
