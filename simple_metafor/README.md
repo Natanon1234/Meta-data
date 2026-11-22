@@ -54,7 +54,7 @@ Stars refer only to the two-sided **pooled treatment-effect p-value** for that o
 
 The heterogeneity Q-test p-value is shown separately and never determines the star. The final model-summary text files record exact effect estimates, confidence intervals, effect p-values, Q, df, p(Q), I-squared, tau-squared, cohort datasets and pooling caveats.
 
-In the final rendered data, all nine key binary outcomes are ns; the supplementary intra-abdominal collection/abscess analysis has * (RR 0.65, 95% CI 0.53–0.78, p=0.022). This is a secondary, broad collection/abscess definition from two observational cohorts; it should not be over-interpreted as definitive evidence.
+In the final rendered data, all nine key binary outcomes are ns; the supplementary intra-abdominal collection/abscess analysis has a nominal * (RR 0.65, 95% CI 0.53–0.78, p=0.022). This p-value is unadjusted for multiple outcome testing. The result is a secondary, broad collection/abscess definition from two observational cohorts and should not be over-interpreted as confirmatory evidence.
 
 ## Direction of effect
 
