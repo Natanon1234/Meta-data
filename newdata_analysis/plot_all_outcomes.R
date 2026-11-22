@@ -217,8 +217,12 @@ plot_binary_detail <- function(z) {
   d <- z$data
   k <- nrow(d)
   rows <- seq(k, 1)
-  ilab <- cbind(d$Exp_value, d$Exp_n - d$Exp_value,
-                d$Ctrl_value, d$Ctrl_n - d$Ctrl_value)
+  if (z$event_count_only) {
+    ilab <- cbind(d$Exp_value, d$Exp_n, d$Ctrl_value, d$Ctrl_n)
+  } else {
+    ilab <- cbind(d$Exp_value, d$Exp_n - d$Exp_value,
+                  d$Ctrl_value, d$Ctrl_n - d$Ctrl_value)
+  }
   par(mar = c(5.2, 0.6, 3.0, 0.6), xpd = NA, family = "sans", cex = 0.9)
   forest(
     d$yi, vi = d$vi, slab = d$Study, rows = rows,
@@ -233,8 +237,10 @@ plot_binary_detail <- function(z) {
   )
   text(-10.4, k + 2.25, "Study", adj = c(0, 0.5), font = 2)
   text(c(-7.4, -3.2), k + 2.9, c("EUS-CDS", "ERCP"), font = 2)
+  column_headers <- if (z$event_count_only) c("Events", "n", "Events", "n") else
+    c("Events", "No events", "Events", "No events")
   text(c(-8.2, -6.6, -4.0, -2.4), k + 2.25,
-       c("Events", "No events", "Events", "No events"), cex = 0.85, font = 2)
+       column_headers, cex = 0.85, font = 2)
   text(5.6, k + 2.25, "RR [95% CI]", adj = c(1, 0.5), font = 2)
 
   if (is.null(z$fit)) {
