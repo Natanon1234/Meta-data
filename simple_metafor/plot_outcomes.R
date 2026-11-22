@@ -385,8 +385,6 @@ writeLines(c(
   "All estimates are EUS-CDS relative to ERCP.",
   "Main figures contain only the prespecified primary and key secondary outcome panels.",
   "All remaining secondary/exploratory outcomes are reported in Supplementary Figure S1.",
-  "Main figures contain only the prespecified primary and key secondary outcome panels.",
-  "All remaining secondary/exploratory outcomes are reported in Supplementary Figure S1.",
   "Direction labels and the endpoint-specific pooling caveat are printed below each panel."
 ), con = file.path(figure_dir, "figure_run_notes.txt"))
 
