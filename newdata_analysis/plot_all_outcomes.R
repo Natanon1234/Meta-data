@@ -375,20 +375,20 @@ binary_summary_panel <- function(labels, panel_title, direction = c("adverse", "
   labs <- vapply(z, function(x) x$label, character(1))
   rows <- seq(n, 1)
   at <- log(c(0.1, 0.25, 0.5, 1, 2, 4, 10))
-  par(mar = c(4.7, 0.4, 2.4, 0.4), xpd = NA, family = "sans", cex = 0.88)
+  par(mar = c(6.0, 0.4, 2.4, 0.4), xpd = NA, family = "sans", cex = 0.88)
   forest(yi, vi = vi, slab = rep("", n), rows = rows,
          atransf = exp, at = at, alim = log(c(0.1, 10)),
          xlim = c(-9.2, 6.3), ylim = c(-1.7, n + 2.6),
          textpos = c(-6.0, 6.05), header = FALSE,
          pch = 15, col = "white", colci = "white", colout = "#263746",
          cex = 0.9, cex.axis = 0.88, digits = 2, refline = 0,
-         shade = TRUE, xlab = "Risk ratio (EUS-CDS / ERCP)")
+         shade = TRUE, xlab = "")
   text(-6.0, n + 1.85, "Outcome", adj = c(0, 0.5), font = 2)
   text(6.05, n + 1.85, "RR [95% CI]", adj = c(1, 0.5), font = 2)
   for (i in seq_along(z)) {
     addpoly(z[[i]]$fit, row = rows[i], atransf = exp, mlab = "",
             annotate = FALSE, col = colour_for(z[[i]]$label),
-            border = colour_for(z[[i]]$label), efac = 0.62, cex = 0.86)
+            border = colour_for(z[[i]]$label), efac = 1.05, cex = 0.88)
     lo <- exp(z[[i]]$fit$ci.lb); hi <- exp(z[[i]]$fit$ci.ub)
     text(6.05, rows[i],
          paste0(fmt(exp(z[[i]]$fit$b)), " [", fmt_rr(lo), ", ", fmt(hi),
@@ -399,12 +399,13 @@ binary_summary_panel <- function(labels, panel_title, direction = c("adverse", "
   }
   title(panel_title, cex.main = 1.12, font.main = 2, line = 0.7)
   if (direction == "adverse") {
-    mtext("Favours EUS-CDS", side = 1, at = log(0.25), line = 1.9, cex = 0.84, font = 2)
-    mtext("Favours ERCP", side = 1, at = log(4), line = 1.9, cex = 0.84, font = 2)
+    mtext("Favours EUS-CDS", side = 1, at = log(0.25), line = 1.65, cex = 0.84, font = 2)
+    mtext("Favours ERCP", side = 1, at = log(4), line = 1.65, cex = 0.84, font = 2)
   } else {
-    mtext("Favours ERCP", side = 1, at = log(0.25), line = 1.9, cex = 0.84, font = 2)
-    mtext("Favours EUS-CDS", side = 1, at = log(4), line = 1.9, cex = 0.84, font = 2)
+    mtext("Favours ERCP", side = 1, at = log(0.25), line = 1.65, cex = 0.84, font = 2)
+    mtext("Favours EUS-CDS", side = 1, at = log(4), line = 1.65, cex = 0.84, font = 2)
   }
+  mtext("Risk ratio (EUS-CDS / ERCP)", side = 1, line = 3.5, cex = 0.82)
 }
 
 continuous_summary_panel <- function(panel_title) {
@@ -419,14 +420,14 @@ continuous_summary_panel <- function(panel_title) {
   span <- diff(ci_range); if (!is.finite(span) || span <= 0) span <- 1
   alim <- ci_range + c(-0.08, 0.08) * span
   at <- pretty(alim, n = 5)
-  par(mar = c(4.7, 0.4, 2.4, 0.4), xpd = NA, family = "sans", cex = 0.88)
+  par(mar = c(6.0, 0.4, 2.4, 0.4), xpd = NA, family = "sans", cex = 0.88)
   forest(yi, vi = vi, slab = rep("", n), rows = rows,
          at = at, alim = alim, xlim = c(-8.8, 6.2),
          ylim = c(-1.7, n + 2.6), textpos = c(-5.8, 6.0),
          header = FALSE, pch = 15, col = "white",
          colci = "white", colout = "#263746",
          cex = 0.9, cex.axis = 0.88, digits = 2, refline = 0,
-         shade = TRUE, xlab = "Hedges g / SMD (EUS-CDS minus ERCP)")
+         shade = TRUE, xlab = "")
   text(-5.8, n + 1.85, "Outcome", adj = c(0, 0.5), font = 2)
   text(6.0, n + 1.85, "SMD [95% CI]", adj = c(1, 0.5), font = 2)
   for (i in seq_along(z)) {
@@ -442,11 +443,12 @@ continuous_summary_panel <- function(panel_title) {
   }
   title(panel_title, cex.main = 1.12, font.main = 2, line = 0.7)
   mtext("Favours EUS-CDS (lower value)", side = 1,
-        at = alim[1] + 0.08 * diff(alim), line = 1.9,
+        at = alim[1] + 0.08 * diff(alim), line = 1.65,
         cex = 0.8, font = 2, adj = 0)
   mtext("Favours ERCP (lower value)", side = 1,
-        at = alim[2] - 0.08 * diff(alim), line = 1.9,
+        at = alim[2] - 0.08 * diff(alim), line = 1.65,
         cex = 0.8, font = 2, adj = 1)
+  mtext("Hedges g / SMD (EUS-CDS minus ERCP)", side = 1, line = 3.5, cex = 0.82)
 }
 
 # Figure 1: postoperative outcomes; two panels, each with separate diamonds.
@@ -467,7 +469,7 @@ binary_summary_panel(
 )
 mtext("Postoperative outcomes: EUS-CDS versus ERCP",
       side = 3, outer = TRUE, line = 0.75, cex = 1.35, font = 2)
-mtext("Each diamond is a separate REML model; no pooling across outcomes. POPF includes Janet 2023 (grade not stated); mortality, leak severity and readmission follow-up vary.",
+mtext("Each diamond is a separate REML model; no cross-outcome pooling. POPF includes Janet 2023 (grade not stated); stent-dysfunction definitions and follow-up, mortality windows, leak severity and readmission windows vary.",
       side = 1, outer = TRUE, line = 0.25, cex = 0.74, adj = 0)
 dev.off()
 png("newdata_analysis/figures/summary/Summary_Figure_1_Postoperative.png",
