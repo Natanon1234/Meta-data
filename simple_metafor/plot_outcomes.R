@@ -304,6 +304,8 @@ plot_one_page_abstract <- function() {
          cex = 0.78, font = 2)
     text(6.15, max_y + 1.15, "RR [95% CI]", adj = c(1, 0.5),
          cex = 0.78, font = 2)
+    text(0, max_y + 1.15, "RISK RATIO (LOG SCALE)",
+         adj = c(0.5, 0.5), cex = 0.74, font = 2, col = "grey35")
 
     for (z in groups) {
       text(-15.15, z$header_y, z$label, adj = c(0, 0.5),
@@ -326,7 +328,6 @@ plot_one_page_abstract <- function() {
                col = "grey85", lwd = 0.6)
     }
 
-    mtext("Risk ratio (EUS-CDS / ERCP)", side = 1, line = 2.1, cex = 0.88)
 
     # Compact continuous-outcome summaries rather than a second dense forest.
     par(fig = c(0.68, 0.975, 0.225, 0.845),
