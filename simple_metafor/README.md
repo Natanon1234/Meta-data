@@ -34,6 +34,9 @@ The script now also creates **Figure_Abstract_Key_results** as a concise, four-o
 
 This version removes event/no-event tables, heterogeneity statistics, cohort dataset labels, and long pooling caveats from the figure. It keeps the study name, individual RR and 95% CI, one small outcome-coloured pooled diamond per endpoint, and the pooled p-value/significance notation. The full methods, heterogeneity values, datasets, and outcome caveats remain in the sidecar model-summary text file.
 
+
+The abstract figure prints pooled lower confidence limits below 0.001 as "<0.001" rather than rounding them to 0.00. Confidence limits extending beyond the plotted RR axis are shown numerically in the right-hand column, with a note in the figure footer.
+
 The four colours use a restrained, high-contrast palette. Study estimates are shown in a consistent dark neutral colour; outcome colours are reserved for the left-hand labels and pooled diamonds. The diamond size is reduced for presentation readability.
 
 Output: Figure_Abstract_Key_results.pdf/.png/.tiff.
