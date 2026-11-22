@@ -167,8 +167,11 @@ plot_binary <- function(z) {
     mtext(if (success) "Risk ratio (EUS-CDS / ERCP): higher values favour EUS-CDS."
           else "Risk ratio (EUS-CDS / ERCP): lower values favour EUS-CDS.",
           side=1,line=3.2,cex=.74)
-  } else {
+  } else if (z$event_only) {
     mtext("Event counts may include repeat events; descriptive only, not pooled as patient-level risks.",
+          side=1,line=3.2,cex=.75)
+  } else {
+    mtext("Single-study PD rate; descriptive only, not a measure of treatment benefit.",
           side=1,line=3.2,cex=.75)
   }
   if (z$label==popf)
@@ -329,7 +332,7 @@ f1 <- function() {
 f2 <- function() {
   par(mfrow=c(2,1),oma=c(2.0,.5,2.1,.5))
   panel_binary(c("Clinical success (stent)","Technical success (stent)",
-                 "R0 resection rate","Stent dysfunction"),
+                 "R0 resection rate"),
     "A. Endoscopic and surgical success outcomes","success")
   panel_smd("B. Continuous perioperative and post-Whipple outcomes")
   mtext("Procedural and perioperative context: EUS-CDS versus ERCP",
