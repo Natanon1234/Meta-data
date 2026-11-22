@@ -423,6 +423,4 @@ plot_one_page_abstract <- function() {
 }
 
 plot_one_page_abstract()
-
-plot_one_page_abstract()
 message("Created the graphical-abstract figures.")
