@@ -240,21 +240,17 @@ plot_outcome_panel = function(d, letter) {
 
 # One combined page per outcome file, with the same forest panel structure
 # repeated for each outcome.
-make_composite = function(dat, filename, figure_title, nrow_panels, ncol_panels,
+make_composite = function(dat, outcomes, filename, figure_title, nrow_panels, ncol_panels,
                           width, height, png_dpi = 450, tiff_dpi = 450) {
   keys = unique(dat[c("analysis_lane", "outcome", "data_type")])
-  if (filename == "Figure_1_Main_outcomes") {
-    main_order = c(
-      "CR-POPF (ISGPS/ISGPF grade B/C)",
-      "Major morbidity (Clavien-Dindo grade III or higher)",
-      "All-cause postoperative mortality (all reported follow-up)",
-      "POPF (all reported grades; broad sensitivity)"
-    )
-    keys = keys[match(main_order, keys$outcome), , drop = FALSE]
+  keys = keys[match(outcomes, keys$outcome), , drop = FALSE]
+  if (anyNA(keys$outcome)) {
+    missing_outcomes = outcomes[is.na(keys$outcome)]
+    stop("Requested outcome(s) absent from input: ", paste(missing_outcomes, collapse = "; "))
   }
   n = nrow(keys)
   if (n > nrow_panels * ncol_panels) {
-    stop("Figure layout has fewer panels than outcomes: ", filename)
+    stop("Figure layout has fewer panels than selected outcomes: ", filename)
   }
 
   draw_once = function() {
@@ -295,8 +291,9 @@ make_composite = function(dat, filename, figure_title, nrow_panels, ncol_panels,
   draw_once()
   dev.off()
 
-  message("Created ", filename, " with ", n, " panels.")
+  message("Created ", filename, " with ", n, " selected outcome panels.")
 }
+
 
 major = read_outcomes(major_file)
 secondary = read_outcomes(secondary_file)
@@ -311,19 +308,61 @@ check_duplicates = function(dat, label) {
 check_duplicates(major, "major_outcomes.csv")
 check_duplicates(secondary, "secondary_outcomes.csv")
 
+# Main Figure 1: only the three prespecified primary clinical conclusions.
+main_outcomes = c(
+  "CR-POPF (ISGPS/ISGPF grade B/C)",
+  "Major morbidity (Clavien-Dindo grade III or higher)",
+  "All-cause postoperative mortality (all reported follow-up)"
+)
 make_composite(
-  major, "Figure_1_Main_outcomes",
+  major, main_outcomes, "Figure_1_Main_outcomes",
   "Figure 1. Main outcomes: EUS-CDS versus ERCP",
   nrow_panels = 2, ncol_panels = 2,
   width = 16, height = 15,
   png_dpi = 450, tiff_dpi = 450
 )
 
+# Main Figure 2: key postoperative secondary conclusions only.
+key_secondary_outcomes = c(
+  "Any postoperative complication (all grades; mixed follow-up)",
+  "Biliary leak / fistula (mixed grading)",
+  "Delayed gastric emptying (mixed grading)",
+  "Postoperative bleeding / PPH (mixed definition)",
+  "Reoperation / revision surgery",
+  "R0 resection"
+)
 make_composite(
-  secondary, "Figure_2_Secondary_outcomes",
-  "Figure 2. Secondary outcomes: EUS-CDS versus ERCP",
-  nrow_panels = 8, ncol_panels = 2,
-  width = 20, height = 48,
+  secondary, key_secondary_outcomes, "Figure_2_Key_secondary_outcomes",
+  "Figure 2. Key secondary outcomes: EUS-CDS versus ERCP",
+  nrow_panels = 3, ncol_panels = 2,
+  width = 16, height = 22,
+  png_dpi = 400, tiff_dpi = 400
+)
+
+# Supplementary Figure S1: remaining secondary and exploratory outcomes,
+# plus the broad all-grade POPF sensitivity removed from Figure 1.
+supplementary_dat = rbind(
+  major[major$outcome == "POPF (all reported grades; broad sensitivity)", , drop = FALSE],
+  secondary[!secondary$outcome %in% key_secondary_outcomes, , drop = FALSE]
+)
+supplementary_outcomes = c(
+  "POPF (all reported grades; broad sensitivity)",
+  "Chyle leak / chylous ascites (mixed grading)",
+  "Intra-abdominal infection / abscess / collection",
+  "Operative time (minutes)",
+  "Intraoperative blood loss (mL)",
+  "Hospital length of stay (days; mixed reporting)",
+  "Stent obstruction before surgery",
+  "Stent migration before surgery",
+  "Preoperative cholangitis / biliary infection",
+  "Post-drainage pancreatitis",
+  "Time from drainage to surgery (no neoadjuvant therapy)"
+)
+make_composite(
+  supplementary_dat, supplementary_outcomes, "Figure_S1_Supplementary_outcomes",
+  "Supplementary Figure S1. Additional secondary and exploratory outcomes",
+  nrow_panels = 6, ncol_panels = 2,
+  width = 16, height = 36,
   png_dpi = 300, tiff_dpi = 300
 )
 
@@ -332,11 +371,14 @@ writeLines(c(
   paste("R:", getRversion()),
   paste("metafor:", as.character(packageVersion("metafor"))),
   paste("Main panels:", length(unique(major$outcome))),
-  paste("Secondary panels:", length(unique(secondary$outcome))),
+  paste("Key secondary panels:", length(key_secondary_outcomes)),
+  paste("Supplementary panels:", length(supplementary_outcomes)),
   "Binary outcomes: escalc(measure='RR') and rma(yi, vi, data=dat).",
   "Continuous outcomes: escalc(measure='MD') and rma(yi, vi, data=dat).",
   "Each panel uses the supplied example's forest(), treatment headers, ilab columns and Q/df/p/I2/tau2 annotation structure.",
   "All estimates are EUS-CDS relative to ERCP.",
+  "Main figures contain only the prespecified primary and key secondary outcome panels.",
+  "All remaining secondary/exploratory outcomes are reported in Supplementary Figure S1.",
   "Direction labels and the endpoint-specific pooling caveat are printed below each panel."
 ), con = file.path(figure_dir, "figure_run_notes.txt"))
 
