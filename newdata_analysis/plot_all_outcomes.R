@@ -137,7 +137,7 @@ plot_binary <- function(z) {
   args <- list(slab=d$slab,rows=rows,atransf=exp,
     at=log(c(.05,.25,1,4)),alim=log(c(.05,20)),xlim=c(-16,6),
     ylim=c(-2.2,k+3.2),ilab=count,
-    ilab.lab=c("Events","No events","Events","No events"),
+    ilab.lab=if (z$event_only) c("Events","n","Events","n") else c("Events","No events","Events","No events"),
     ilab.xpos=c(-9.5,-8,-6,-4.5),cex=.75,header="Author(s) and Year",
     mlab="",shade=TRUE,refline=0)
   if (!is.null(z$fit) && nrow(z$pool)==k)
