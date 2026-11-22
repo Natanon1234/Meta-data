@@ -60,8 +60,13 @@ estimate_arm <- function(row, arm, arm_index) {
     distribution <- "reported"
   } else if (row$Type == "mean+ci") {
     ci <- parse_iqr(disp)
-    sd <- (ci[2] - ci[1]) / (2 * qt(0.975, df = n - 1)) * sqrt(n)
-    method <- "SD derived from 95% CI using t(n-1)"
+    if (grepl("bootstrap", row$note, ignore.case = TRUE)) {
+      sd <- (ci[2] - ci[1]) / (2 * qnorm(0.975)) * sqrt(n)
+      method <- "SD approximated from 95% bootstrap CI using z=1.96"
+    } else {
+      sd <- (ci[2] - ci[1]) / (2 * qt(0.975, df = n - 1)) * sqrt(n)
+      method <- "SD derived from 95% CI using t(n-1)"
+    }
     distribution <- "not applicable"
   } else if (row$Type == "med-iqr") {
     q <- parse_iqr(disp)
@@ -173,16 +178,25 @@ for (label in unique(cont$Outcome)) {
     measure = "MD", m1i = mean_eus, sd1i = sd_eus, n1i = n_eus,
     m2i = mean_ercp, sd2i = sd_ercp, n2i = n_ercp, data = d
   )
-  fit <- if (nrow(es) >= 2)
-    metafor::rma(yi, vi, data = es, method = "REML", test = "knha") else NULL
+  pool_data <- es
+  if (label == "Operative time (min)") {
+    pool_data <- es[d$Study != "Chen 2023 (ELEMENT)", , drop = FALSE]
+  }
+  fit <- if (nrow(pool_data) >= 2)
+    metafor::rma(yi, vi, data = pool_data, method = "REML", test = "knha") else NULL
   smd <- metafor::escalc(
     measure = "SMD", m1i = mean_eus, sd1i = sd_eus, n1i = n_eus,
     m2i = mean_ercp, sd2i = sd_ercp, n2i = n_ercp, data = d
   )
-  smd_fit <- if (nrow(smd) >= 2)
-    metafor::rma(yi, vi, data = smd, method = "REML", test = "knha") else NULL
-  continuous_models[[label]] <- list(label = label, data = es, fit = fit,
-                                      smd_data = smd, smd_fit = smd_fit)
+  smd_pool_data <- smd
+  if (label == "Operative time (min)") {
+    smd_pool_data <- smd[d$Study != "Chen 2023 (ELEMENT)", , drop = FALSE]
+  }
+  smd_fit <- if (nrow(smd_pool_data) >= 2)
+    metafor::rma(yi, vi, data = smd_pool_data, method = "REML", test = "knha") else NULL
+  continuous_models[[label]] <- list(label = label, data = es, pool_data = pool_data,
+                                      fit = fit, smd_data = smd,
+                                      smd_pool_data = smd_pool_data, smd_fit = smd_fit)
 }
 
 # Strict POPF grade B/C sensitivity (Janet's row is ungraded; broad main
@@ -297,7 +311,9 @@ plot_cont_detail <- function(z) {
   title(z$label, cex.main = 1.25, font.main = 2, line = 1)
   mtext("Mean difference = EUS-CDS minus ERCP; negative = lower with EUS-CDS.",
         side = 1, line = 3.4, cex = 0.82, font = 2)
-  mtext("Medians/IQR converted using estmeansd QE; mean+CI converted to SD assuming a 95% t-based CI.",
+  mtext(if (z$label == "Operative time (min)")
+          "Chen PD subgroup (n=6/4) shown but excluded from pooling; medians/IQR converted using estmeansd QE."
+        else "Medians/IQR converted using estmeansd QE; Fritzsche bootstrap CI converted approximately to SD.",
         side = 1, line = 4.45, cex = 0.75)
 }
 
@@ -547,7 +563,7 @@ for (z in continuous_models) if (!is.null(z$fit)) {
     estimate = as.numeric(z$fit$b),
     ci_low = z$fit$ci.lb, ci_high = z$fit$ci.ub,
     p = z$fit$pval, I2 = z$fit$I2, tau2 = z$fit$tau2,
-    pooled_studies = paste(z$data$Study, collapse = " | ")
+    pooled_studies = paste(z$pool_data$Study, collapse = " | ")
   )
   if (!is.null(z$smd_fit)) {
     summary_rows[[length(summary_rows) + 1L]] <- data.frame(
@@ -555,7 +571,7 @@ for (z in continuous_models) if (!is.null(z$fit)) {
       estimate = as.numeric(z$smd_fit$b),
       ci_low = z$smd_fit$ci.lb, ci_high = z$smd_fit$ci.ub,
       p = z$smd_fit$pval, I2 = z$smd_fit$I2, tau2 = z$smd_fit$tau2,
-      pooled_studies = paste(z$smd_data$Study, collapse = " | ")
+      pooled_studies = paste(z$smd_pool_data$Study, collapse = " | ")
     )
   }
 }
@@ -564,10 +580,12 @@ write.csv(model_summary, "newdata_analysis/model_summary.csv", row.names = FALSE
 
 quality <- c(
   "SOURCE: newdata.csv (corrected on GitHub; 63 records after duplicate removal).",
-  "Continuous conversions: estmeansd QE (McGrath et al.) from median/Q1/Q3/n; mean+CI SD derived assuming a two-sided 95% t-based CI; mean+SD used as reported.",
+  "Continuous conversions: estmeansd QE (McGrath et al.) from median/Q1/Q3/n; Fritzsche mean+95% bootstrap CI converted approximately to SD using z=1.96; mean+SD used as reported.",
   "Chen 2023 control-arm postoperative length-of-stay SD=9.3 was supplied by the user and entered in newdata.csv.",
   "Broad POPF includes Janet 2023 at user request although grade was not stated. A strict grade B/C sensitivity excluding Janet is exported separately.",
   "Stent dysfunction: Chen 2023 is a 1-year resectable-only subset and is shown but excluded from the pooled estimate.",
+  "Operative time: Chen 2023 refers to the PD-only subgroup; n=6/4 is inferred from the surgery counts and the arm with n=4 is shown but excluded from pooled MD/SMD estimates.",
+  "Fritzsche postoperative length of stay uses outcome-specific n=40/121 (not arm n=42/126); its reported 95% bootstrap CI is converted approximately to SD."
   "Drainage AE and drainage pancreatitis are treated as event counts per participant, not patient-level binary risks; study-level event-count ratios are exploratory only and are not pooled.",
   "Fritzsche duplicate blood-loss and abdominal-infection rows were removed. Outcomes were harmonised while original labels are retained in Source_outcome.",
   "Readmission follow-up differs (30 vs 90 days). Mortality follow-up differs or is incompletely stated. Bile leak and hemorrhage severity definitions differ.",
