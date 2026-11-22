@@ -188,7 +188,7 @@ plot_continuous <- function() {
           line = 0.25, cex = 1.25, font = 2)
     mtext("Negative MD favours EUS-CDS for these lower-is-better outcomes. REML random effects with Hartung-Knapp inference; separate native-unit models.",
           side = 1, outer = TRUE, line = 1.55, adj = 0, cex = 0.76)
-    mtext("Median/IQR values were converted to means/SDs; length-of-stay SDs or sample sizes are partly reconstructed/assumed. Interpret continuous pools as exploratory.",
+    mtext("Median/IQR values were converted to means/SDs; Belfil sample sizes for operative time, blood loss and length of stay are assumed from arm sizes, and length-of-stay SDs were partly reconstructed. Interpret continuous pools as exploratory.",
           side = 1, outer = TRUE, line = 0.35, adj = 0, cex = 0.74)
   }
 
@@ -205,7 +205,7 @@ plot_continuous <- function() {
 
   writeLines(c("Continuous outcomes; separate REML models with Hartung-Knapp inference.",
     "Mean difference is EUS-CDS minus ERCP; negative values favour EUS-CDS for lower-is-better outcomes.",
-    "Medians/IQRs were converted to means/SDs. Length-of-stay values and sample sizes are partly reconstructed/assumed.",
+    "Medians/IQRs were converted to means/SDs. Belfil Ns for operative time, blood loss and length of stay are assumed; Fritzsche length-of-stay SD was reconstructed.",
     vapply(continuous_models, function(z) paste0(z$label, ": k=", z$fit$k,
       "; MD=", fmt(z$fit$b), " [", fmt(z$fit$ci.lb), ", ",
       fmt(z$fit$ci.ub), "]; p=", fmtp(z$fit$pval),
