@@ -1,5 +1,5 @@
 ES_number,Study,Outcome,Source_outcome,Type,Exp_value,Exp_disp,Exp_n,Ctrl_value,Ctrl_disp,Ctrl_n,note
-1,Chen 2023 (ELEMENT),Operative time (min),Operative time (min),mean+sd,437.4,133.2,6,486,76.2,4,PD-only subgroup; time converted from hours to minutes. n=6/4 inferred from surgery counts/Table 3; ERCP n=4 is very small and is displayed but excluded from pooled operative-time estimate.
+1,Chen 2023 (ELEMENT),Operative time (min),Operative time (min),mean+sd,437.4,133.2,73,486,76.2,71,Supplementary Table 4 reports n=73 EUS-CDS and n=71 ERCP for this outcome; time converted from hours to minutes.
 2,Chen 2023 (ELEMENT),Postoperative length of stay (days),Postop stay (days),mean+sd,7.4,1.5,73,11.3,9.3,71,ITT; control-arm SD 9.3 supplied by user.
 3,Chen 2023 (ELEMENT),Clinical success (stent),Clinical success (stent),counts,62,,73,61,,71,"ITT, all pop"
 4,Chen 2023 (ELEMENT),Stent dysfunction,Stent dysfunction,counts,5,,31,2,,25,"1-year follow-up; resectable-only subset (31/25), unlike full-population cohorts; show separately and exclude from pooled dysfunction estimate."
