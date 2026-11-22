@@ -612,7 +612,7 @@ make_abstract_figure = function(dat, specifications,
         g$res, row = g$pooled_y, atransf = exp,
         mlab = pooled_label, annotate = TRUE,
         col = g$colour, border = g$colour,
-        efac = 0.38, cex = 0.82, digits = 2
+        efac = 0.62, cex = 0.84, digits = 2
       )
 
       segments(-17.55, g$separator_y, 8.35, g$separator_y,
@@ -629,8 +629,10 @@ make_abstract_figure = function(dat, specifications,
     )
     mtext(
       "RR < 1 favours EUS-CDS for adverse outcomes. Diamonds are pooled estimates; each outcome is analysed separately.",
-      side = 1, line = 2.2, cex = 0.94, font = 2
+      side = 1, line = 2.0, cex = 0.94, font = 2
     )
+    mtext("Risk ratio (EUS-CDS vs ERCP)", side = 1, line = 3.65,
+          cex = 0.96, font = 1)
     mtext(
       "† Mortality follow-up differs by study (in-hospital or 90-day). * p<0.05; ** p<0.01; *** p<0.001; nominal p-values, not multiplicity-adjusted.",
       side = 1, outer = TRUE, line = 1.65, cex = 0.82, adj = 0
