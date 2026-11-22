@@ -164,9 +164,6 @@ plot_binary <- function(z) {
           side=1,at=log(.05),line=1.55,adj=0,cex=.78,font=2)
     mtext(if (success) "Favours EUS-CDS" else "Favours ERCP (control)",
           side=1,at=log(4),line=1.55,adj=1,cex=.78,font=2)
-    mtext(if (success) "Risk ratio (EUS-CDS / ERCP): higher values favour EUS-CDS."
-          else "Risk ratio (EUS-CDS / ERCP): lower values favour EUS-CDS.",
-          side=1,line=3.2,cex=.74)
   } else if (z$event_only) {
     mtext("Event counts may include repeat events; descriptive only, not pooled as patient-level risks.",
           side=1,line=3.2,cex=.75)
@@ -371,6 +368,7 @@ writeLines(c(
   "Broad POPF includes Janet 2023 although grade is not stated; strict B/C sensitivity excludes Janet.",
   "Chen operative time and postoperative length of stay use n=73/71 as specified in newdata.csv. Chen postoperative LOS control SD=9.3.",
   "Fritzsche postoperative LOS uses n=42/126; SD is approximated from its 95% bootstrap CI.",
+  "Belfil continuous-outcome Ns were not stated separately; full arm Ns (32/78) are assumed for its medians/IQRs.",
   "Janet postoperative LOS uses n=28/128 as entered in newdata.csv (ITT of first groups).",
   "Chen stent dysfunction (n=31/25, resectable-only, 1-year) is shown descriptively and excluded from that pooled estimate; pooled dysfunction is displayed among drainage-related adverse endpoints.",
   "Drainage AE and drainage pancreatitis may include repeat events: shown descriptively only, never pooled as patient-level risks.",
