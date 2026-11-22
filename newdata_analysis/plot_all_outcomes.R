@@ -227,19 +227,19 @@ plot_binary_detail <- function(z) {
   forest(
     d$yi, vi = d$vi, slab = d$Study, rows = rows,
     atransf = exp, at = log(c(0.1, 0.25, 0.5, 1, 2, 4, 10)),
-    alim = log(c(0.05, 20)), xlim = c(-12.0, 6.0),
+    alim = log(c(0.05, 20)), xlim = c(-16.0, 6.0),
     ylim = c(-2.2, k + 3.2), ilab = ilab,
-    ilab.xpos = c(-8.2, -6.6, -4.0, -2.4), ilab.pos = 2,
-    textpos = c(-10.4, 5.6), header = FALSE,
+    ilab.xpos = c(-9.5, -8.0, -6.0, -4.5), ilab.pos = 2,
+    textpos = c(-15.3, 5.6), header = FALSE,
     pch = 15, col = "#34495E", colci = "#34495E",
     cex = 0.95, cex.axis = 0.9, digits = 2,
     refline = 0, shade = TRUE, xlab = ""
   )
-  text(-10.4, k + 2.25, "Study", adj = c(0, 0.5), font = 2)
-  text(c(-7.4, -3.2), k + 2.9, c("EUS-CDS", "ERCP"), font = 2)
+  text(-15.3, k + 2.25, "Study", adj = c(0, 0.5), font = 2)
+  text(c(-8.75, -5.25), k + 2.9, c("EUS-CDS", "ERCP"), font = 2)
   column_headers <- if (z$event_count_only) c("Events", "n", "Events", "n") else
     c("Events", "No events", "Events", "No events")
-  text(c(-8.2, -6.6, -4.0, -2.4), k + 2.25,
+  text(c(-9.5, -8.0, -6.0, -4.5), k + 2.25,
        column_headers, cex = 0.85, font = 2)
   text(5.6, k + 2.25,
        if (z$event_count_only) "Rate ratio [95% CI]" else "RR [95% CI]",
@@ -263,8 +263,12 @@ plot_binary_detail <- function(z) {
           side = 1, line = 3.5, cex = 0.78, font = 2)
     mtext("Event-count ratio per participant (EUS-CDS / ERCP)", side = 1, line = 4.6, cex = 0.85)
   } else {
-    mtext("RR < 1 favours EUS-CDS; RR > 1 favours ERCP (adverse outcome).",
-          side = 1, line = 3.5, cex = 0.83, font = 2)
+    success_outcomes <- c("Clinical success (stent)", "Technical success (stent)",
+                          "R0 resection rate")
+    direction_note <- if (z$label %in% success_outcomes)
+      "RR > 1 favours EUS-CDS; RR < 1 favours ERCP (success outcome)." else
+      "RR < 1 favours EUS-CDS; RR > 1 favours ERCP (adverse outcome)."
+    mtext(direction_note, side = 1, line = 3.5, cex = 0.83, font = 2)
     if (z$label == popf_label)
       mtext("Broad reported POPF includes Janet 2023, where grade was not specified; strict B/C sensitivity excludes Janet.",
             side = 1, line = 4.6, cex = 0.75)
