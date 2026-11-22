@@ -241,7 +241,9 @@ plot_binary_detail <- function(z) {
     c("Events", "No events", "Events", "No events")
   text(c(-8.2, -6.6, -4.0, -2.4), k + 2.25,
        column_headers, cex = 0.85, font = 2)
-  text(5.6, k + 2.25, "RR [95% CI]", adj = c(1, 0.5), font = 2)
+  text(5.6, k + 2.25,
+       if (z$event_count_only) "Rate ratio [95% CI]" else "RR [95% CI]",
+       adj = c(1, 0.5), font = 2)
 
   if (is.null(z$fit)) {
     text(0, 0, "No pooled estimate (single study or non-comparable/event-count data)",
@@ -580,6 +582,15 @@ for (z in continuous_models) if (!is.null(z$fit)) {
       pooled_studies = paste(z$smd_pool_data$Study, collapse = " | ")
     )
   }
+}
+if (!is.null(popf_strict)) {
+  summary_rows[[length(summary_rows) + 1L]] <- data.frame(
+    outcome = "Strict POPF grade B/C (Janet excluded)", measure = "RR",
+    k = popf_strict$k, estimate = exp(as.numeric(popf_strict$b)),
+    ci_low = exp(popf_strict$ci.lb), ci_high = exp(popf_strict$ci.ub),
+    p = popf_strict$pval, I2 = popf_strict$I2, tau2 = popf_strict$tau2,
+    pooled_studies = "Belfil 2026 | Fritzsche 2025"
+  )
 }
 model_summary <- do.call(rbind, summary_rows)
 write.csv(model_summary, "newdata_analysis/model_summary.csv", row.names = FALSE)
