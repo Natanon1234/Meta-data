@@ -143,9 +143,6 @@ plot_binary_outcome <- function(d, panel_letter = "") {
   # Treatment headings and study-level 2 x 2 data columns.
   text(c(-8.75, -5.25), res$k + 2.65,
        c("EUS-CDS", "ERCP"), cex = 0.72, font = 2)
-  text(c(-9.5, -8, -6, -4.5), res$k + 1.75,
-       c("Events", "No events", "Events", "No events"),
-       cex = 0.61, font = 2)
 
   # Outcome title and concise definition.
   title(main = paste(panel_letter, outcome), line = 1.0,
@@ -263,7 +260,7 @@ plot_outcome_panel <- function(d, letter) {
   }
 }
 
-make_composite <- function(dat, filename, figure_title, nrow, ncol,
+make_composite <- function(dat, filename, figure_title, nrow_panels, ncol_panels,
                            width, height, png_dpi = 450, tiff_dpi = 300) {
   keys <- unique(dat[c("analysis_lane", "outcome", "data_type")])
   keys <- keys[order(match(keys$analysis_lane,
@@ -271,7 +268,7 @@ make_composite <- function(dat, filename, figure_title, nrow, ncol,
   n <- nrow(keys)
   pdf(file.path(figure_dir, paste0(filename, ".pdf")),
       width = width, height = height, onefile = TRUE, useDingbats = FALSE)
-  par(mfrow = c(nrow, ncol),
+  par(mfrow = c(nrow_panels, ncol_panels),
       mar = c(8.0, 2.8, 3.8, 0.7),
       oma = c(0.4, 0.3, 2.7, 0.3),
       xpd = NA, cex = 0.75)
@@ -282,8 +279,8 @@ make_composite <- function(dat, filename, figure_title, nrow, ncol,
              dat$data_type == key$data_type, , drop = FALSE]
     plot_outcome_panel(d, paste0(LETTERS[(i - 1) %% 26 + 1], "."))
   }
-  if (n < nrow * ncol) {
-    for (i in seq_len(nrow * ncol - n)) plot.new()
+  if (n < nrow_panels * ncol_panels) {
+    for (i in seq_len(nrow_panels * ncol_panels - n)) plot.new()
   }
   mtext(figure_title, side = 3, outer = TRUE, line = 1.0,
         cex = 1.20, font = 2)
@@ -353,7 +350,7 @@ check_duplicates(secondary, "secondary_outcomes.csv")
 make_composite(
   major, "Figure_1_Main_outcomes",
   "Figure 1. Main postoperative outcomes: EUS-CDS versus ERCP",
-  nrow = 2, ncol = 2, width = 14, height = 12,
+  nrow_panels = 2, ncol_panels = 2, width = 14, height = 12,
   png_dpi = 450, tiff_dpi = 450
 )
 
@@ -362,7 +359,7 @@ make_composite(
 make_composite(
   secondary, "Figure_2_Secondary_outcomes",
   "Figure 2. Secondary surgical and perioperative outcomes: EUS-CDS versus ERCP",
-  nrow = 8, ncol = 2, width = 14, height = 31,
+  nrow_panels = 8, ncol_panels = 2, width = 14, height = 31,
   png_dpi = 300, tiff_dpi = 200
 )
 
