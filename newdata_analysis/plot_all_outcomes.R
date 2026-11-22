@@ -223,7 +223,7 @@ plot_binary_detail <- function(z) {
     ilab <- cbind(d$Exp_value, d$Exp_n - d$Exp_value,
                   d$Ctrl_value, d$Ctrl_n - d$Ctrl_value)
   }
-  par(mar = c(5.2, 0.6, 3.0, 0.6), xpd = NA, family = "sans", cex = 0.9)
+  par(mar = c(6.5, 0.6, 3.0, 0.6), xpd = NA, family = "sans", cex = 0.9)
   forest(
     d$yi, vi = d$vi, slab = d$Study, rows = rows,
     atransf = exp, at = log(c(0.1, 0.25, 0.5, 1, 2, 4, 10)),
@@ -246,8 +246,10 @@ plot_binary_detail <- function(z) {
        adj = c(1, 0.5), font = 2)
 
   if (is.null(z$fit)) {
-    text(0, 0, "No pooled estimate (single study or non-comparable/event-count data)",
-         cex = 0.85, font = 2, col = "grey30")
+    msg <- if (z$event_count_only) "Descriptive event counts; not pooled" else
+      "Single study; no pooled estimate"
+    text(-15.3, 0, msg, adj = c(0, 0.5),
+         cex = 0.80, font = 2, col = "grey30")
   } else {
     label <- if (z$label == "Stent dysfunction")
       "Pooled (Belfil + Janet; Chen subset excluded)" else
@@ -293,7 +295,7 @@ plot_cont_detail <- function(z) {
   textpos <- c(left - 4.55 * span, right + 1.65 * span)
   ilab <- cbind(fmt(d$mean_eus, 1), fmt(d$sd_eus, 1), d$n_eus,
                 fmt(d$mean_ercp, 1), fmt(d$sd_ercp, 1), d$n_ercp)
-  par(mar = c(5.0, 0.6, 3.0, 0.6), xpd = NA, family = "sans", cex = 0.9)
+  par(mar = c(6.3, 0.6, 3.0, 0.6), xpd = NA, family = "sans", cex = 0.9)
   forest(
     d$yi, vi = d$vi, slab = d$Study, rows = seq(k, 1),
     at = pretty(alim, n = 5), alim = alim, xlim = xlim,
@@ -384,7 +386,7 @@ binary_summary_panel <- function(labels, panel_title, direction = c("adverse", "
          atransf = exp, at = at, alim = log(c(0.1, 10)),
          xlim = c(-9.2, 6.3), ylim = c(-1.7, n + 2.6),
          textpos = c(-6.0, 6.05), header = FALSE,
-         pch = 15, col = "white", colci = "white", colout = "#263746",
+         pch = 15, col = "white", colci = "white",
          cex = 0.9, cex.axis = 0.88, digits = 2, refline = 0,
          shade = TRUE, xlab = "")
   text(-6.0, n + 1.85, "Outcome", adj = c(0, 0.5), font = 2)
@@ -429,7 +431,7 @@ continuous_summary_panel <- function(panel_title) {
          at = at, alim = alim, xlim = c(-8.8, 6.2),
          ylim = c(-1.7, n + 2.6), textpos = c(-5.8, 6.0),
          header = FALSE, pch = 15, col = "white",
-         colci = "white", colout = "#263746",
+         colci = "white",
          cex = 0.9, cex.axis = 0.88, digits = 2, refline = 0,
          shade = TRUE, xlab = "")
   text(-5.8, n + 1.85, "Outcome", adj = c(0, 0.5), font = 2)
