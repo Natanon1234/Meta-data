@@ -101,7 +101,7 @@ for (nm in unique(bin$Outcome)) {
       pool <- es[d$Study!="Chen 2023 (ELEMENT)",,drop=FALSE]
   }
   fit <- if (!event_only && nrow(pool)>=2) rma(yi,vi,data=pool) else NULL
-  binary[[nm]] <- list(label=nm,data=es,pool=pool,fit=fit,event_only=event_only)
+  binary[[nm]] <- list(label=nm,data=es,raw=d,pool=pool,fit=fit,event_only=event_only)
 }
 
 continuous <- list()
@@ -130,9 +130,9 @@ strict_popf <- if (nrow(d)>=2) {
 
 # Exploratory forest plots: one page for each labelled outcome.
 plot_binary <- function(z) {
-  d <- z$data; k <- nrow(d); rows <- seq(k,1)
-  count <- if (z$event_only) cbind(d$Exp_value,d$Exp_n,d$Ctrl_value,d$Ctrl_n) else
-    cbind(d$Exp_value,d$Exp_n-d$Exp_value,d$Ctrl_value,d$Ctrl_n-d$Ctrl_value)
+  d <- z$data; raw <- z$raw; k <- nrow(d); rows <- seq(k,1)
+  count <- if (z$event_only) cbind(raw$Exp_value,raw$Exp_n,raw$Ctrl_value,raw$Ctrl_n) else
+    cbind(raw$Exp_value,raw$Exp_n-raw$Exp_value,raw$Ctrl_value,raw$Ctrl_n-raw$Ctrl_value)
   par(mar=c(5.8,.5,2.5,.5),xpd=NA,family="sans",cex=.9)
   args <- list(slab=d$slab,rows=rows,atransf=exp,
     at=log(c(.05,.25,1,4)),alim=log(c(.05,20)),xlim=c(-16,6),
@@ -204,7 +204,6 @@ plot_cont <- function(z) {
 
 pdf(file.path(out,"figures/exploratory/All_Exploratory_Outcomes.pdf"),
     width=13.5,height=8.5,onefile=TRUE,useDingbats=FALSE)
-for (z in binary) {} # keep outcome order from the source file
 for (nm in names(binary)) plot_binary(binary[[nm]])
 for (nm in names(continuous)) plot_cont(continuous[[nm]])
 dev.off()
