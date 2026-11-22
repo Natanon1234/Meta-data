@@ -49,6 +49,7 @@ jobs:
             newdata_analysis/conversion_audit.csv
             newdata_analysis/continuous_analysis_data.csv
             newdata_analysis/model_summary.csv
+            newdata_analysis/outcome_conclusions.csv
             newdata_analysis/data_quality_and_methods.txt
           if-no-files-found: error
           retention-days: 30
