@@ -280,7 +280,7 @@ plot_one_page_abstract <- function() {
     text(0.035, 0.955, "EUS-CDS vs ERCP before pancreatoduodenectomy",
          adj = c(0, 0.5), cex = 1.55, font = 2, col = "#172B3A")
     text(0.035, 0.895,
-         "Comparative observational evidence | Postoperative safety and perioperative outcomes",
+         "Comparative observational evidence | For adverse outcomes, RR < 1 favours EUS-CDS; RR > 1 favours ERCP",
          adj = c(0, 0.5), cex = 0.91, col = "#526575")
 
     # Large clinical forest plot: study effects and separate pooled estimates.
@@ -326,9 +326,7 @@ plot_one_page_abstract <- function() {
                col = "grey85", lwd = 0.6)
     }
 
-    mtext("RR < 1 favours EUS-CDS                         RR > 1 favours ERCP",
-          side = 1, line = 1.45, cex = 0.84, font = 2)
-    mtext("Risk ratio (EUS-CDS / ERCP)", side = 1, line = 3.0, cex = 0.88)
+    mtext("Risk ratio (EUS-CDS / ERCP)", side = 1, line = 2.1, cex = 0.88)
 
     # Compact continuous-outcome summaries rather than a second dense forest.
     par(fig = c(0.68, 0.975, 0.225, 0.845),
