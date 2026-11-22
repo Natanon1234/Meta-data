@@ -1,6 +1,6 @@
 ﻿ES_number,Study,Outcome,Type,Exp_value,Exp_disp,Exp_n,Ctrl_value,Ctrl_disp,Ctrl_n,note,คอลัมน์1
 1,Chen 2023 (ELEMENT),PD op time (min),mean+sd,437.4,133.2,73,486,76.2,71,ITT,
-2,Chen 2023 (ELEMENT),Postop stay (days),mean+sd,7.4,1.5,73,11.3,,71,ITT,
+2,Chen 2023 (ELEMENT),Postop stay (days),mean+sd,7.4,1.5,73,11.3,9.3,71,ITT,
 3,Chen 2023 (ELEMENT),Clinical success (stent),counts,62,,73,61,,71,"ITT, all pop",
 4,Chen 2023 (ELEMENT),Stent dysfunction,counts,5,,31,2,,25,"ITT @1yr, only resectable",
 5,Chen 2023 (ELEMENT),PD rate,counts,6,,73,4,,71,ITT,
