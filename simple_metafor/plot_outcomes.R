@@ -67,8 +67,8 @@ add_direction_labels <- function(direction, binary = TRUE, axis_limit = NULL) {
 
   if (binary) {
     # RR is displayed on a log scale: RR < 1 is left of the null; RR > 1 is right.
-    mtext(left_label, side = 1, at = log(0.08), adj = 0, line = 2.35, cex = 0.62, font = 2)
-    mtext(right_label, side = 1, at = log(8), adj = 1, line = 2.35, cex = 0.62, font = 2)
+    mtext(left_label, side = 1, at = log(0.06), adj = 0, line = 2.35, cex = 0.62, font = 2)
+    mtext(right_label, side = 1, at = log(15), adj = 1, line = 2.35, cex = 0.62, font = 2)
     mtext("Risk ratio (EUS-CDS vs ERCP)", side = 1, line = 4.25, cex = 0.70)
   } else {
     # For mean differences, negative values are left and positive values are right.
@@ -166,7 +166,7 @@ plot_binary_outcome <- function(d, panel_letter = "") {
   # Explicit pooling caveat below the model annotation.
   caveat <- paste(strwrap(paste("Pooling note:", pooling_note), width = 105),
                   collapse = "\n")
-  mtext(caveat, side = 1, line = 6.25, adj = 0, cex = 0.47)
+  mtext(caveat, side = 1, line = 7.75, adj = 0, cex = 0.43)
   invisible(res)
 }
 
@@ -241,7 +241,7 @@ plot_continuous_outcome <- function(d, panel_letter = "") {
   text(xlim[1] + 0.04 * diff(xlim), -2.75, q_line, pos = 4, cex = 0.60)
   caveat <- paste(strwrap(paste("Pooling note:", pooling_note), width = 105),
                   collapse = "\n")
-  mtext(caveat, side = 1, line = 6.25, adj = 0, cex = 0.47)
+  mtext(caveat, side = 1, line = 7.75, adj = 0, cex = 0.43)
   invisible(res)
 }
 
@@ -263,13 +263,23 @@ plot_outcome_panel <- function(d, letter) {
 make_composite <- function(dat, filename, figure_title, nrow_panels, ncol_panels,
                            width, height, png_dpi = 450, tiff_dpi = 300) {
   keys <- unique(dat[c("analysis_lane", "outcome", "data_type")])
-  keys <- keys[order(match(keys$analysis_lane,
-                            unique(dat$analysis_lane)), keys$outcome), , drop = FALSE]
+  main_order <- c(
+    "CR-POPF (ISGPS/ISGPF grade B/C)",
+    "Major morbidity (Clavien-Dindo grade III or higher)",
+    "All-cause postoperative mortality (all reported follow-up)",
+    "POPF (all reported grades; broad sensitivity)"
+  )
+  if (all(main_order %in% keys$outcome)) {
+    keys <- keys[match(main_order, keys$outcome), , drop = FALSE]
+  } else {
+    keys <- keys[order(match(keys$analysis_lane,
+                              unique(dat$analysis_lane)), keys$outcome), , drop = FALSE]
+  }
   n <- nrow(keys)
   pdf(file.path(figure_dir, paste0(filename, ".pdf")),
       width = width, height = height, onefile = TRUE, useDingbats = FALSE)
   par(mfrow = c(nrow_panels, ncol_panels),
-      mar = c(9.8, 2.8, 4.0, 0.7),
+      mar = c(11.5, 2.8, 4.0, 0.7),
       oma = c(0.4, 0.3, 2.7, 0.3),
       xpd = NA, cex = 0.75)
   for (i in seq_len(n)) {
@@ -290,7 +300,7 @@ make_composite <- function(dat, filename, figure_title, nrow_panels, ncol_panels
       width = width, height = height, units = "in", res = png_dpi,
       type = "cairo", bg = "white")
   par(mfrow = c(nrow_panels, ncol_panels),
-      mar = c(9.8, 2.8, 4.0, 0.7),
+      mar = c(11.5, 2.8, 4.0, 0.7),
       oma = c(0.4, 0.3, 2.7, 0.3),
       xpd = NA, cex = 0.75)
   for (i in seq_len(n)) {
@@ -311,7 +321,7 @@ make_composite <- function(dat, filename, figure_title, nrow_panels, ncol_panels
        width = width, height = height, units = "in", res = tiff_dpi,
        compression = "lzw", type = "cairo", bg = "white")
   par(mfrow = c(nrow_panels, ncol_panels),
-      mar = c(9.8, 2.8, 4.0, 0.7),
+      mar = c(11.5, 2.8, 4.0, 0.7),
       oma = c(0.4, 0.3, 2.7, 0.3),
       xpd = NA, cex = 0.75)
   for (i in seq_len(n)) {
@@ -350,7 +360,7 @@ check_duplicates(secondary, "secondary_outcomes.csv")
 make_composite(
   major, "Figure_1_Main_outcomes",
   "Figure 1. Main postoperative outcomes: EUS-CDS versus ERCP",
-  nrow_panels = 2, ncol_panels = 2, width = 15.5, height = 16,
+  nrow_panels = 2, ncol_panels = 2, width = 15.5, height = 17,
   png_dpi = 450, tiff_dpi = 450
 )
 
@@ -359,7 +369,7 @@ make_composite(
 make_composite(
   secondary, "Figure_2_Secondary_outcomes",
   "Figure 2. Secondary surgical and perioperative outcomes: EUS-CDS versus ERCP",
-  nrow_panels = 8, ncol_panels = 2, width = 15.5, height = 44,
+  nrow_panels = 8, ncol_panels = 2, width = 15.5, height = 48,
   png_dpi = 300, tiff_dpi = 200
 )
 
