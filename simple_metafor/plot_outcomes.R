@@ -1,16 +1,20 @@
 # =============================================================================
-# Publication forest plots - written in the same structure as the supplied BCG
-# example: escalc() -> rma() -> forest() -> text() annotations.
+# GROUPED, PUBLICATION-READY METAFOR FOREST PLOTS
+#
+# Binary key outcomes are shown in one long forest plot on a common log-RR
+# scale. Each endpoint is fitted separately; coloured blocks and diamonds
+# identify the separate outcome-specific random-effects models.
 #
 # Run from the repository root:
 #   Rscript --vanilla simple_metafor/plot_outcomes.R
 #
-# Exactly two combined figures are written:
-#   Figure_1_Main_outcomes.pdf / .png / .tiff
-#   Figure_2_Secondary_outcomes.pdf / .png / .tiff
+# Output:
+#   Figure_1_Key_binary_outcomes.pdf/.png/.tiff
+#   Figure_S1_Supplementary_binary_outcomes.pdf/.png/.tiff
+#   Figure_S2_Continuous_outcomes.pdf/.png/.tiff
 # =============================================================================
 
-options(stringsAsFactors = FALSE, scipen = 999, width = 140)
+options(stringsAsFactors = FALSE, scipen = 999, width = 160)
 
 if (!requireNamespace("metafor", quietly = TRUE)) {
   stop('Install metafor first: install.packages("metafor")')
@@ -50,42 +54,48 @@ fmtx = function(x, digits = 2) {
   if (length(x) == 0L || is.na(x)) return("NA")
   formatC(x, format = "f", digits = digits)
 }
-fmtp2 = function(x) {
+fmtp = function(x) {
   if (length(x) == 0L || is.na(x)) return("NA")
-  format.pval(x, digits = 2, eps = 0.001)
+  if (x < 0.001) return("<0.001")
+  formatC(x, format = "f", digits = 3)
 }
-
+p_stars = function(p) {
+  if (length(p) == 0L || is.na(p)) return("p NA")
+  if (p < 0.001) return("***")
+  if (p < 0.01) return("**")
+  if (p < 0.05) return("*")
+  "ns"
+}
+short_followup = function(x) {
+  if (is.na(x) || !nzchar(x)) return("")
+  if (grepl("in-hospital only", x, ignore.case = TRUE)) return("in-hosp")
+  if (grepl("in-hospital", x, ignore.case = TRUE) &&
+      grepl("30", x, ignore.case = TRUE)) return("<=30d")
+  if (grepl("90", x, ignore.case = TRUE)) return("90d")
+  x
+}
 study_slab = function(dat) {
   author = sub("[[:space:]]+20[0-9]{2}.*$", "", dat$study)
-  paste(author, dat$year, sep = ", ")
+  base = paste(author, dat$year, sep = ", ")
+  fu = if ("follow_up" %in% names(dat)) {
+    vapply(dat$follow_up, short_followup, character(1))
+  } else {
+    rep("", nrow(dat))
+  }
+  ifelse(nzchar(fu), paste0(base, " (", fu, ")"), base)
 }
 
-direction_labels = function(direction, at_left, at_right, line = 2.1) {
-  left_label = if (identical(direction, "higher_better")) "Favours ERCP" else "Favours EUS-CDS"
-  right_label = if (identical(direction, "higher_better")) "Favours EUS-CDS" else "Favours ERCP"
-  mtext(left_label, side = 1, at = at_left, line = line, cex = 0.68, font = 2)
-  mtext(right_label, side = 1, at = at_right, line = line, cex = 0.68, font = 2)
-}
+# Colour-blind-aware qualitative palette. The same colour identifies the
+# individual studies, pooled diamond and left-side annotation for an outcome.
+outcome_colours = c(
+  "#4477AA", "#EE6677", "#228833", "#CCBB44", "#66CCEE",
+  "#AA3377", "#332288", "#44AA99", "#BB5566", "#882255"
+)
 
-panel_title_and_note = function(letter, outcome, definition, pooling_caveat) {
-  mtext(paste(letter, outcome), side = 3, line = 3.25, adj = 0,
-        cex = 0.88, font = 2)
-  mtext(definition, side = 3, line = 2.35, adj = 0, cex = 0.62)
-  note = paste(strwrap(paste("Pooling note:", pooling_caveat), width = 125),
-               collapse = "\n")
-  mtext(note, side = 1, line = 5.3, adj = 0, cex = 0.54)
-}
-
-# -----------------------------------------------------------------------------
-# Binary outcomes: same escalc() -> rma() -> forest() -> text() structure as
-# the supplied BCG example, with EUS-CDS and ERCP replacing vaccinated/control.
-# -----------------------------------------------------------------------------
-plot_binary_outcome = function(d, panel_letter = "") {
-  d = d[order(d$study, d$year), , drop = FALSE]
-  outcome = unique(d$outcome)[1]
-  definition = unique(d$definition)[1]
-  pooling_caveat = unique(d$pooling_caveat)[1]
-  direction = unique(d$direction)[1]
+prepare_binary = function(d, outcome) {
+  d = d[d$outcome == outcome & d$data_type == "binary", , drop = FALSE]
+  if (!nrow(d)) stop("No binary records for outcome: ", outcome)
+  d = d[order(as.numeric(d$year), d$study), , drop = FALSE]
 
   valid = with(d,
     !is.na(events_eus) & !is.na(total_eus) &
@@ -95,19 +105,15 @@ plot_binary_outcome = function(d, panel_letter = "") {
     events_eus <= total_eus & events_ercp <= total_ercp
   )
   d = d[valid, , drop = FALSE]
-  if (!nrow(d)) stop("No valid binary data for outcome: ", outcome)
+  if (!nrow(d)) stop("No valid event/denominator data for: ", outcome)
 
-  # Exclude non-informative double-zero and double-all-event rows.
   no_eus = d$total_eus - d$events_eus
   no_ercp = d$total_ercp - d$events_ercp
   informative = !((d$events_eus == 0 & d$events_ercp == 0) |
                   (no_eus == 0 & no_ercp == 0))
   d = d[informative, , drop = FALSE]
-  no_eus = d$total_eus - d$events_eus
-  no_ercp = d$total_ercp - d$events_ercp
-  if (!nrow(d)) stop("No informative binary comparisons for outcome: ", outcome)
+  if (!nrow(d)) stop("No informative 2x2 tables for: ", outcome)
 
-  # Calculate log risk ratios and sampling variances.
   d$slab = study_slab(d)
   dat = escalc(
     measure = "RR",
@@ -116,59 +122,242 @@ plot_binary_outcome = function(d, panel_letter = "") {
     data = d, slab = slab, add = 0.5, to = "only0"
   )
 
-  # Fit random-effects model.
-  res = rma(yi, vi, data = dat)
-
-  # Forest plot with extra annotations (the supplied example's structure).
-  forest(
-    res, atransf = exp, at = log(c(0.05, 0.25, 1, 4)),
-    xlim = c(-16, 6), ylim = c(-3.5, res$k + 3.5),
-    ilab = cbind(d$events_eus, no_eus, d$events_ercp, no_ercp),
-    ilab.lab = c("Events", "No events", "Events", "No events"),
-    ilab.xpos = c(-9.5, -8, -6, -4.5),
-    cex = 0.75, header = "Author(s) and Year",
-    mlab = "", shade = TRUE, xlab = ""
-  )
-
-  # Treatment group headings, exactly analogous to the BCG example.
-  text(c(-8.75, -5.25), res$k + 2.8,
-       c("EUS-CDS", "ERCP"), cex = 0.75, font = 2)
-
-  # Q-value, degrees of freedom, p-value, I-squared and tau-squared.
-  q_line = bquote(paste(
-    "RE Model (Q = ", .(fmtx(res$QE, digits = 2)),
-    ", df = ", .(res$k - res$p), ", ",
-    .(fmtp2(res$QEp)), "; ",
-    I^2, " = ", .(fmtx(res$I2, digits = 1)), "%, ",
-    tau^2, " = ", .(fmtx(res$tau2, digits = 2)), ")"
-  ))
-  text(-16, -1, pos = 4, cex = 0.68, q_line)
-
-  # Direction labels sit directly below the RR scale.
-  direction_labels(direction, at_left = log(0.16), at_right = log(3.0), line = 2.1)
-
-  panel_title_and_note(panel_letter, outcome, definition, pooling_caveat)
-  invisible(res)
+  # Protocol-aligned random-effects model with Hartung-Knapp inference.
+  res = rma(yi, vi, data = dat, method = "REML", test = "knha")
+  list(d = d, dat = dat, res = res,
+       counts = cbind(d$events_eus, d$total_eus - d$events_eus,
+                      d$events_ercp, d$total_ercp - d$events_ercp))
 }
 
-# -----------------------------------------------------------------------------
-# Continuous outcomes: same forest()/text() layout, but with MD and mean/SD/n.
-# -----------------------------------------------------------------------------
-plot_continuous_outcome = function(d, panel_letter = "") {
-  d = d[order(d$study, d$year), , drop = FALSE]
-  outcome = unique(d$outcome)[1]
-  definition = unique(d$definition)[1]
-  pooling_caveat = unique(d$pooling_caveat)[1]
-  direction = unique(d$direction)[1]
+make_long_binary_figure = function(dat, specifications, filename, figure_title,
+                                   subtitle, width = 20, height = 21,
+                                   dpi = 450, footer_extra = "") {
+  groups = vector("list", length(specifications))
+  cursor = 0
 
+  # Allocate a heading row, study rows, pooled row and heterogeneity row
+  # for every endpoint, leaving a visible gap between outcome blocks.
+  for (i in seq_along(specifications)) {
+    spec = specifications[[i]]
+    obj = prepare_binary(dat, spec$outcome)
+    k = obj$res$k
+    header_y = cursor
+    study_y = seq(header_y - 1, by = -1, length.out = k)
+    pooled_y = min(study_y) - 0.75
+    hetero_y = pooled_y - 0.85
+    groups[[i]] = c(obj, list(
+      label = spec$label,
+      section = spec$section,
+      colour = outcome_colours[(i - 1) %% length(outcome_colours) + 1],
+      header_y = header_y,
+      study_y = study_y,
+      pooled_y = pooled_y,
+      hetero_y = hetero_y
+    ))
+    cursor = hetero_y - 1.45
+  }
+
+  # Shift the complete layout into positive plot coordinates.
+  min_y = min(vapply(groups, function(g) g$hetero_y, numeric(1)))
+  offset = 3 - min_y
+  for (i in seq_along(groups)) {
+    groups[[i]]$header_y = groups[[i]]$header_y + offset
+    groups[[i]]$study_y = groups[[i]]$study_y + offset
+    groups[[i]]$pooled_y = groups[[i]]$pooled_y + offset
+    groups[[i]]$hetero_y = groups[[i]]$hetero_y + offset
+  }
+
+  yi_all = unlist(lapply(groups, function(g) as.numeric(g$dat$yi)))
+  vi_all = unlist(lapply(groups, function(g) as.numeric(g$dat$vi)))
+  slab_all = unlist(lapply(groups, function(g) as.character(g$dat$slab)))
+  rows_all = unlist(lapply(groups, function(g) g$study_y))
+  ilab_all = do.call(rbind, lapply(groups, function(g) g$counts))
+  col_all = unlist(lapply(groups, function(g) rep(g$colour, g$res$k)))
+  max_header = max(vapply(groups, function(g) g$header_y, numeric(1)))
+
+  draw = function() {
+    par(
+      mar = c(6.1, 0.5, 4.3, 0.5),
+      oma = c(5.2, 0.7, 3.0, 0.7),
+      xpd = NA, family = "sans", cex = 1.0, lend = "butt"
+    )
+
+    # One common binary scale; no overall pooled estimate is calculated.
+    forest(
+      yi_all, vi = vi_all,
+      slab = slab_all, rows = rows_all,
+      atransf = exp,
+      at = log(c(0.05, 0.25, 1, 4, 20)),
+      alim = log(c(0.05, 20)),
+      xlim = c(-27, 6),
+      ylim = c(0, max_header + 3.0),
+      ilab = ilab_all,
+      ilab.lab = c("Events", "No events", "Events", "No events"),
+      ilab.xpos = c(-15.6, -14.2, -11.4, -10.0),
+      ilab.pos = 2,
+      textpos = c(-19.0, 5.55),
+      header = c("Study", "RR [95% CI]"),
+      pch = 15, col = col_all, colci = col_all,
+      cex = 1.02, cex.axis = 1.05,
+      digits = 2, refline = 0,
+      shade = FALSE, xlab = ""
+    )
+
+    # Arm headings above the event / no-event columns.
+    text(c(-14.9, -10.7), max_header + 2.05,
+         c("EUS-CDS", "ERCP"), cex = 1.03, font = 2)
+
+    for (g in groups) {
+      # Coloured left-side bracket and outcome label.
+      segments(-26.55, g$header_y + 0.28,
+               -26.55, g$hetero_y - 0.32,
+               col = g$colour, lwd = 4.2)
+      text(-26.05, g$header_y,
+           paste0(g$section, " | ", g$label),
+           adj = c(0, 0.5), cex = 1.00, font = 2, col = g$colour)
+
+      # Each endpoint has its own model and its own coloured pooled diamond.
+      star = p_stars(g$res$pval)
+      pooled_label = if (star == "p NA") "Pooled (p unavailable)" else {
+        paste0("Pooled ", star)
+      }
+      addpoly(
+        g$res, row = g$pooled_y, atransf = exp,
+        mlab = pooled_label, annotate = TRUE,
+        col = g$colour, border = g$colour,
+        efac = 1.15, cex = 0.98, digits = 2
+      )
+
+      hetero = paste0(
+        "Effect p=", fmtp(g$res$pval), " (", star, ");  ",
+        "Q=", fmtx(g$res$QE), ", df=", g$res$k - g$res$p,
+        ", p(Q)=", fmtp(g$res$QEp),
+        "; I2=", fmtx(g$res$I2, 1), "%; tau2=", fmtx(g$res$tau2, 3),
+        "; k=", g$res$k
+      )
+      text(-2.85, g$hetero_y, hetero,
+           adj = c(0, 0.5), cex = 0.83, col = "grey20")
+
+      # Subtle horizontal separator after each endpoint block.
+      segments(-26.6, g$hetero_y - 0.62, 5.8, g$hetero_y - 0.62,
+               col = "grey78", lwd = 0.7, lty = 3)
+    }
+
+    mtext(figure_title, side = 3, outer = TRUE, line = 1.25,
+          cex = 1.45, font = 2)
+    mtext(subtitle, side = 3, outer = TRUE, line = 0.05,
+          cex = 1.02, font = 1)
+
+    # Direction is outcome-dependent because R0 is a success outcome.
+    mtext(
+      "RR < 1 favours EUS-CDS for adverse events; R0 resection is reversed (RR > 1 favours EUS-CDS).",
+      side = 1, line = 2.15, cex = 1.00, font = 2
+    )
+    mtext("Risk ratio (EUS-CDS / ERCP)", side = 1, line = 4.0,
+          cex = 1.05, font = 1)
+
+    mtext(
+      "Pooled-effect significance only: * p < 0.05; ** p < 0.01; *** p < 0.001; ns = p >= 0.05. Stars do not denote heterogeneity tests.",
+      side = 1, outer = TRUE, line = 2.35, cex = 0.86, adj = 0
+    )
+    mtext(
+      "Models fitted separately by outcome using REML and Hartung-Knapp inference. Each block has its own pooled diamond; there is no across-outcome pooled effect.",
+      side = 1, outer = TRUE, line = 1.05, cex = 0.86, adj = 0
+    )
+    mtext(
+      paste0("Outcomes may overlap and are not additive. ", footer_extra),
+      side = 1, outer = TRUE, line = -0.25, cex = 0.82, adj = 0
+    )
+  }
+
+  stem = file.path(figure_dir, filename)
+  pdf(paste0(stem, ".pdf"), width = width, height = height,
+      onefile = FALSE, useDingbats = FALSE, family = "Helvetica")
+  draw()
+  dev.off()
+
+  png(paste0(stem, ".png"), width = width, height = height,
+      units = "in", res = dpi, type = "cairo", bg = "white")
+  draw()
+  dev.off()
+
+  tiff(paste0(stem, ".tiff"), width = width, height = height,
+       units = "in", res = dpi, compression = "lzw",
+       type = "cairo", bg = "white")
+  draw()
+  dev.off()
+
+  summary_lines = c(
+    figure_title,
+    "Each outcome has a separate REML random-effects model with Hartung-Knapp inference.",
+    "Pooled effect p-values use * <0.05, ** <0.01, *** <0.001; ns >=0.05.",
+    "No overall pooled estimate across unlike outcome definitions is calculated.",
+    vapply(groups, function(g) {
+      paste0(
+        g$label, ": k=", g$res$k,
+        "; RR=", fmtx(exp(g$res$b), 2),
+        " [", fmtx(exp(g$res$ci.lb), 2), ", ", fmtx(exp(g$res$ci.ub), 2), "]",
+        "; p=", fmtp(g$res$pval), " ", p_stars(g$res$pval),
+        "; Q=", fmtx(g$res$QE), "; df=", g$res$k - g$res$p,
+        "; p(Q)=", fmtp(g$res$QEp), "; I2=", fmtx(g$res$I2, 1),
+        "%; tau2=", fmtx(g$res$tau2, 3)
+      )
+    }, character(1))
+  )
+  writeLines(summary_lines, con = paste0(stem, "_model_summaries.txt"))
+  message("Created ", filename, " with ", length(groups), " separately pooled outcome blocks.")
+  invisible(groups)
+}
+
+key_binary_specifications = list(
+  list(outcome = "CR-POPF (ISGPS/ISGPF grade B/C)",
+       section = "PRIMARY", label = "CR-POPF (grade B/C)"),
+  list(outcome = "Major morbidity (Clavien-Dindo grade III or higher)",
+       section = "PRIMARY", label = "Major morbidity (CD III+)"),
+  list(outcome = "All-cause postoperative mortality (all reported follow-up)",
+       section = "SENSITIVITY", label = "All-cause mortality (mixed follow-up)"),
+  list(outcome = "Any postoperative complication (all grades; mixed follow-up)",
+       section = "KEY SECONDARY", label = "Any postoperative complication"),
+  list(outcome = "Biliary leak / fistula (mixed grading)",
+       section = "KEY SECONDARY", label = "Biliary leak / fistula"),
+  list(outcome = "Delayed gastric emptying (mixed grading)",
+       section = "KEY SECONDARY", label = "Delayed gastric emptying"),
+  list(outcome = "Postoperative bleeding / PPH (mixed definition)",
+       section = "KEY SECONDARY", label = "Postoperative bleeding / PPH"),
+  list(outcome = "Reoperation / revision surgery",
+       section = "KEY SECONDARY", label = "Reoperation / revision"),
+  list(outcome = "R0 resection",
+       section = "KEY SECONDARY", label = "R0 resection (success outcome)")
+)
+
+supplementary_binary_specifications = list(
+  list(outcome = "POPF (all reported grades; broad sensitivity)",
+       section = "SUPPLEMENTARY", label = "POPF (all reported grades)"),
+  list(outcome = "Chyle leak / chylous ascites (mixed grading)",
+       section = "SUPPLEMENTARY", label = "Chyle leak / chylous ascites"),
+  list(outcome = "Intra-abdominal infection / abscess / collection",
+       section = "SUPPLEMENTARY", label = "Intra-abdominal collection / abscess"),
+  list(outcome = "Stent obstruction before surgery",
+       section = "PREOPERATIVE", label = "Stent obstruction"),
+  list(outcome = "Stent migration before surgery",
+       section = "PREOPERATIVE", label = "Stent migration"),
+  list(outcome = "Preoperative cholangitis / biliary infection",
+       section = "PREOPERATIVE", label = "Cholangitis / biliary infection"),
+  list(outcome = "Post-drainage pancreatitis",
+       section = "PREOPERATIVE", label = "Post-drainage pancreatitis")
+)
+
+prepare_continuous = function(d, outcome) {
+  d = d[d$outcome == outcome & d$data_type == "continuous", , drop = FALSE]
+  if (!nrow(d)) stop("No continuous records for outcome: ", outcome)
+  d = d[order(as.numeric(d$year), d$study), , drop = FALSE]
   valid = with(d,
     !is.na(mean_eus) & !is.na(sd_eus) & !is.na(n_eus) &
     !is.na(mean_ercp) & !is.na(sd_ercp) & !is.na(n_ercp) &
     sd_eus >= 0 & sd_ercp >= 0 & n_eus > 1 & n_ercp > 1
   )
   d = d[valid, , drop = FALSE]
-  if (!nrow(d)) stop("No valid continuous data for outcome: ", outcome)
-
+  if (!nrow(d)) stop("No valid mean/SD/n data for: ", outcome)
   d$slab = study_slab(d)
   dat = escalc(
     measure = "MD",
@@ -176,124 +365,128 @@ plot_continuous_outcome = function(d, panel_letter = "") {
     m2i = mean_ercp, sd2i = sd_ercp, n2i = n_ercp,
     data = d, slab = slab
   )
-  res = rma(yi, vi, data = dat)
-
-  # Dynamic effect axis leaves the same left-hand data-table structure.
-  effect_range = range(c(dat$yi - 1.96 * sqrt(dat$vi),
-                         dat$yi + 1.96 * sqrt(dat$vi),
-                         res$ci.lb, res$ci.ub, 0), finite = TRUE)
-  effect_span = diff(effect_range)
-  if (!is.finite(effect_span) || effect_span <= 0) effect_span = 1
-  alim = effect_range + c(-0.08, 0.08) * effect_span
-  ilab_xpos = min(alim) - effect_span * c(5.7, 5.0, 4.3, 3.0, 2.3, 1.6)
-  xlim = c(min(ilab_xpos) - 1.8 * effect_span, max(alim) + 0.25 * effect_span)
-
-  forest(
-    res, at = pretty(alim, n = 4), alim = alim, xlim = xlim,
-    ylim = c(-3.5, res$k + 3.5),
-    ilab = cbind(d$mean_eus, d$sd_eus, d$n_eus,
-                 d$mean_ercp, d$sd_ercp, d$n_ercp),
-    ilab.lab = c("Mean", "SD", "n", "Mean", "SD", "n"),
-    ilab.xpos = ilab_xpos,
-    cex = 0.75, header = "Author(s) and Year",
-    mlab = "", shade = TRUE, xlab = ""
-  )
-
-  text(c(mean(ilab_xpos[1:3]), mean(ilab_xpos[4:6])),
-       res$k + 2.8, c("EUS-CDS", "ERCP"), cex = 0.75, font = 2)
-
-  q_line = bquote(paste(
-    "RE Model (Q = ", .(fmtx(res$QE, digits = 2)),
-    ", df = ", .(res$k - res$p), ", ",
-    .(fmtp2(res$QEp)), "; ",
-    I^2, " = ", .(fmtx(res$I2, digits = 1)), "%, ",
-    tau^2, " = ", .(fmtx(res$tau2, digits = 2)), ")"
-  ))
-  text(xlim[1], -1, pos = 4, cex = 0.68, q_line)
-
-  left_label = if (identical(direction, "higher_better")) "Favours ERCP" else "Favours EUS-CDS"
-  right_label = if (identical(direction, "higher_better")) "Favours EUS-CDS" else "Favours ERCP"
-  direction_labels(
-    direction,
-    at_left = alim[1] + 0.14 * diff(alim),
-    at_right = alim[2] - 0.14 * diff(alim),
-    line = 2.1
-  )
-  mtext("Mean difference (EUS-CDS minus ERCP)", side = 1, line = 4.0, cex = 0.68)
-
-  panel_title_and_note(panel_letter, outcome, definition, pooling_caveat)
-  invisible(res)
+  res = rma(yi, vi, data = dat, method = "REML", test = "knha")
+  list(d = d, dat = dat, res = res)
 }
 
-plot_outcome_panel = function(d, letter) {
-  stopifnot(length(unique(d$outcome)) == 1L)
-  stopifnot(length(unique(d$analysis_lane)) == 1L)
-  stopifnot(length(unique(d$data_type)) == 1L)
-  if (d$data_type[1] == "binary") {
-    plot_binary_outcome(d, letter)
-  } else if (d$data_type[1] == "continuous") {
-    plot_continuous_outcome(d, letter)
-  } else {
-    stop("Unsupported data type for outcome: ", unique(d$outcome)[1])
-  }
-}
+make_continuous_figure = function(dat, specifications, filename, figure_title,
+                                  width = 18, height = 24, dpi = 400) {
+  stem = file.path(figure_dir, filename)
 
-# One combined page per outcome file, with the same forest panel structure
-# repeated for each outcome.
-make_composite = function(dat, outcomes, filename, figure_title, nrow_panels, ncol_panels,
-                          width, height, png_dpi = 450, tiff_dpi = 450) {
-  keys = unique(dat[c("analysis_lane", "outcome", "data_type")])
-  keys = keys[match(outcomes, keys$outcome), , drop = FALSE]
-  if (anyNA(keys$outcome)) {
-    missing_outcomes = outcomes[is.na(keys$outcome)]
-    stop("Requested outcome(s) absent from input: ", paste(missing_outcomes, collapse = "; "))
-  }
-  n = nrow(keys)
-  if (n > nrow_panels * ncol_panels) {
-    stop("Figure layout has fewer panels than selected outcomes: ", filename)
-  }
+  draw = function() {
+    n = length(specifications)
+    par(mfrow = c(n, 1),
+        mar = c(8.0, 0.7, 4.2, 0.8),
+        oma = c(1.0, 0.4, 3.0, 0.4),
+        xpd = NA, family = "sans", cex = 1.0)
+    model_summaries = character(n)
 
-  draw_once = function() {
-    par(
-      mfrow = c(nrow_panels, ncol_panels),
-      mar = c(9.2, 2.6, 5.4, 1.2),
-      oma = c(0.6, 0.5, 3.0, 0.5),
-      xpd = NA, cex = 0.75
-    )
-    for (i in seq_len(n)) {
-      key = keys[i, , drop = FALSE]
-      d = dat[dat$analysis_lane == key$analysis_lane &
-              dat$outcome == key$outcome &
-              dat$data_type == key$data_type, , drop = FALSE]
-      plot_outcome_panel(d, paste0(LETTERS[i], "."))
+    for (i in seq_along(specifications)) {
+      spec = specifications[[i]]
+      obj = prepare_continuous(dat, spec$outcome)
+      d = obj$d
+      res = obj$res
+      k = res$k
+      colour = outcome_colours[(i - 1) %% length(outcome_colours) + 1]
+
+      study_se = sqrt(obj$dat$vi)
+      effect_range = range(c(obj$dat$yi - 1.96 * study_se,
+                             obj$dat$yi + 1.96 * study_se,
+                             res$ci.lb, res$ci.ub, 0), finite = TRUE)
+      span = diff(effect_range)
+      if (!is.finite(span) || span <= 0) span = max(abs(effect_range), 1)
+      alim = effect_range + c(-0.12, 0.12) * span
+      ilab_xpos = min(alim) - span * c(8.0, 7.0, 6.0, 4.6, 3.6, 2.6)
+      xlim = c(min(ilab_xpos) - 1.5 * span, max(alim) + 2.0 * span)
+      textpos = c(min(ilab_xpos) - 0.8 * span, max(alim) + 1.8 * span)
+
+      star = p_stars(res$pval)
+      forest(
+        res, rows = seq(k, 1),
+        at = pretty(alim, n = 5), alim = alim, xlim = xlim,
+        ylim = c(-4.3, k + 3.4),
+        ilab = cbind(d$mean_eus, d$sd_eus, d$n_eus,
+                     d$mean_ercp, d$sd_ercp, d$n_ercp),
+        ilab.lab = c("Mean", "SD", "n", "Mean", "SD", "n"),
+        ilab.xpos = ilab_xpos, ilab.pos = 2,
+        textpos = textpos,
+        header = c("Study", "MD [95% CI]"),
+        addfit = TRUE,
+        mlab = paste0("Pooled ", star),
+        pch = 15, col = colour, colout = colour,
+        colci = colour, border = colour, shade = FALSE,
+        cex = 1.0, cex.axis = 1.0, digits = 2,
+        refline = 0, xlab = ""
+      )
+
+      text(c(mean(ilab_xpos[1:3]), mean(ilab_xpos[4:6])),
+           k + 2.55, c("EUS-CDS", "ERCP"), cex = 1.0, font = 2)
+      mtext(paste0(LETTERS[i], ". ", spec$label),
+            side = 3, line = 2.85, adj = 0, cex = 1.12, font = 2)
+      mtext(spec$definition, side = 3, line = 1.95, adj = 0, cex = 0.91)
+
+      q_line = bquote(paste(
+        "RE Model (p = ", .(fmtp(res$pval)), " ", .(star),
+        "; Q = ", .(fmtx(res$QE, 2)),
+        ", df = ", .(res$k - res$p), ", ",
+        .(fmtp(res$QEp)), "; ",
+        I^2, " = ", .(fmtx(res$I2, 1)), "%, ",
+        tau^2, " = ", .(fmtx(res$tau2, 3)), ")"
+      ))
+      text(xlim[1], -2.6, q_line, pos = 4, cex = 0.88)
+
+      mtext("Favours EUS-CDS", side = 1, at = alim[1] + 0.16 * diff(alim),
+            line = 2.0, cex = 0.91, font = 2)
+      mtext("Favours ERCP", side = 1, at = alim[2] - 0.16 * diff(alim),
+            line = 2.0, cex = 0.91, font = 2)
+      mtext("Mean difference (EUS-CDS minus ERCP)",
+            side = 1, line = 3.8, cex = 0.98)
+      caveat = paste(strwrap(paste("Pooling note:", unique(d$pooling_caveat)[1]), width = 145),
+                     collapse = "\n")
+      mtext(caveat, side = 1, line = 5.5, adj = 0, cex = 0.75)
+
+      model_summaries[i] = paste0(
+        spec$label, ": k=", k,
+        "; MD=", fmtx(as.numeric(res$b), 2),
+        " [", fmtx(res$ci.lb, 2), ", ", fmtx(res$ci.ub, 2), "]",
+        "; p=", fmtp(res$pval), " ", star,
+        "; Q=", fmtx(res$QE), "; df=", k - res$p,
+        "; p(Q)=", fmtp(res$QEp), "; I2=", fmtx(res$I2, 1),
+        "%; tau2=", fmtx(res$tau2, 3)
+      )
     }
-    if (n < nrow_panels * ncol_panels) {
-      for (i in seq_len(nrow_panels * ncol_panels - n)) plot.new()
-    }
-    mtext(figure_title, side = 3, outer = TRUE, line = 1.0,
-          cex = 1.15, font = 2)
+    mtext(figure_title, side = 3, outer = TRUE, line = 1.15,
+          cex = 1.4, font = 2)
   }
 
-  pdf(file.path(figure_dir, paste0(filename, ".pdf")),
-      width = width, height = height, onefile = FALSE, useDingbats = FALSE)
-  draw_once()
+  pdf(paste0(stem, ".pdf"), width = width, height = height,
+      onefile = FALSE, useDingbats = FALSE, family = "Helvetica")
+  draw()
   dev.off()
 
-  png(file.path(figure_dir, paste0(filename, ".png")),
-      width = width, height = height, units = "in", res = png_dpi,
-      type = "cairo", bg = "white")
-  draw_once()
+  png(paste0(stem, ".png"), width = width, height = height, units = "in",
+      res = dpi, type = "cairo", bg = "white")
+  draw()
   dev.off()
 
-  tiff(file.path(figure_dir, paste0(filename, ".tiff")),
-       width = width, height = height, units = "in", res = tiff_dpi,
-       compression = "lzw", type = "cairo", bg = "white")
-  draw_once()
+  tiff(paste0(stem, ".tiff"), width = width, height = height, units = "in",
+       res = dpi, compression = "lzw", type = "cairo", bg = "white")
+  draw()
   dev.off()
 
-  message("Created ", filename, " with ", n, " selected outcome panels.")
+  writeLines(c(
+    figure_title,
+    "Continuous endpoints are plotted on separate native-unit mean-difference axes; no cross-unit pooling.",
+    "Models use REML random effects with Hartung-Knapp inference.",
+    "Significance stars: * <0.05, ** <0.01, *** <0.001; ns >=0.05.",
+    model_summaries
+  ), con = paste0(stem, "_model_summaries.txt"))
+  message("Created ", filename, " with ", length(specifications), " separate continuous outcomes.")
 }
 
+# =============================================================================
+# INPUTS AND FIGURE SELECTION
+# =============================================================================
 
 major = read_outcomes(major_file)
 secondary = read_outcomes(secondary_file)
@@ -308,84 +501,86 @@ check_duplicates = function(dat, label) {
 check_duplicates(major, "major_outcomes.csv")
 check_duplicates(secondary, "secondary_outcomes.csv")
 
-# Main Figure 1: only the three prespecified primary clinical conclusions.
-main_outcomes = c(
-  "CR-POPF (ISGPS/ISGPF grade B/C)",
-  "Major morbidity (Clavien-Dindo grade III or higher)",
-  "All-cause postoperative mortality (all reported follow-up)"
-)
-# Main Figure 1: only the three prespecified primary clinical conclusions.
-main_outcomes = c(
-  "CR-POPF (ISGPS/ISGPF grade B/C)",
-  "Major morbidity (Clavien-Dindo grade III or higher)",
-  "All-cause postoperative mortality (all reported follow-up)"
-)
-make_composite(
-  major, main_outcomes, "Figure_1_Main_outcomes",
-  "Figure 1. Main outcomes: EUS-CDS versus ERCP",
-  nrow_panels = 3, ncol_panels = 1,
-  width = 16, height = 21,
-  png_dpi = 450, tiff_dpi = 450
+all_continuous = secondary[secondary$data_type == "continuous", , drop = FALSE]
+
+key_binary = rbind(
+  major[major$outcome %in% c(
+    "CR-POPF (ISGPS/ISGPF grade B/C)",
+    "Major morbidity (Clavien-Dindo grade III or higher)",
+    "All-cause postoperative mortality (all reported follow-up)"
+  ), , drop = FALSE],
+  secondary[secondary$outcome %in% c(
+    "Any postoperative complication (all grades; mixed follow-up)",
+    "Biliary leak / fistula (mixed grading)",
+    "Delayed gastric emptying (mixed grading)",
+    "Postoperative bleeding / PPH (mixed definition)",
+    "Reoperation / revision surgery",
+    "R0 resection"
+  ), , drop = FALSE]
 )
 
-# Main Figure 2: key postoperative secondary conclusions only.
-key_secondary_outcomes = c(
-  "Any postoperative complication (all grades; mixed follow-up)",
-  "Biliary leak / fistula (mixed grading)",
-  "Delayed gastric emptying (mixed grading)",
-  "Postoperative bleeding / PPH (mixed definition)",
-  "Reoperation / revision surgery",
-  "R0 resection"
-)
-make_composite(
-  secondary, key_secondary_outcomes, "Figure_2_Key_secondary_outcomes",
-  "Figure 2. Key secondary outcomes: EUS-CDS versus ERCP",
-  nrow_panels = 3, ncol_panels = 2,
-  width = 16, height = 22,
-  png_dpi = 400, tiff_dpi = 400
-)
-
-# Supplementary Figure S1: remaining secondary/exploratory endpoints plus
-# broad all-grade POPF sensitivity, all retained rather than discarded.
-supplementary_dat = rbind(
+supplementary_binary = rbind(
   major[major$outcome == "POPF (all reported grades; broad sensitivity)", , drop = FALSE],
-  secondary[!secondary$outcome %in% key_secondary_outcomes, , drop = FALSE]
+  secondary[secondary$outcome %in% c(
+    "Chyle leak / chylous ascites (mixed grading)",
+    "Intra-abdominal infection / abscess / collection",
+    "Stent obstruction before surgery",
+    "Stent migration before surgery",
+    "Preoperative cholangitis / biliary infection",
+    "Post-drainage pancreatitis"
+  ), , drop = FALSE]
 )
-supplementary_outcomes = c(
-  "POPF (all reported grades; broad sensitivity)",
-  "Chyle leak / chylous ascites (mixed grading)",
-  "Intra-abdominal infection / abscess / collection",
-  "Operative time (minutes)",
-  "Intraoperative blood loss (mL)",
-  "Hospital length of stay (days; mixed reporting)",
-  "Stent obstruction before surgery",
-  "Stent migration before surgery",
-  "Preoperative cholangitis / biliary infection",
-  "Post-drainage pancreatitis",
-  "Time from drainage to surgery (no neoadjuvant therapy)"
+
+make_long_binary_figure(
+  key_binary, key_binary_specifications,
+  "Figure_1_Key_binary_outcomes",
+  "Figure 1. Key binary outcomes: EUS-CDS versus ERCP",
+  "One long RR forest plot; each coloured block is a separate outcome-specific meta-analysis.",
+  width = 20, height = 21, dpi = 450,
+  footer_extra = "Mortality combines in-hospital and 90-day reports and is a mixed-follow-up sensitivity estimate, not a uniform 90-day endpoint."
 )
-make_composite(
-  supplementary_dat, supplementary_outcomes, "Figure_S1_Supplementary_outcomes",
-  "Supplementary Figure S1. Additional secondary and exploratory outcomes",
-  nrow_panels = 6, ncol_panels = 2,
-  width = 16, height = 36,
-  png_dpi = 300, tiff_dpi = 300
+
+make_long_binary_figure(
+  supplementary_binary, supplementary_binary_specifications,
+  "Figure_S1_Supplementary_binary_outcomes",
+  "Supplementary Figure S1. Additional binary outcomes",
+  "Separate outcome-specific pooled estimates on a common log-RR scale.",
+  width = 20, height = 18, dpi = 400,
+  footer_extra = "Stent obstruction and migration are not combined because the same patient may experience both."
+)
+
+continuous_specifications = list(
+  list(outcome = "Operative time (minutes)", label = "Operative time (minutes)",
+       definition = "Mean difference in operative duration, minutes."),
+  list(outcome = "Intraoperative blood loss (mL)", label = "Intraoperative blood loss (mL)",
+       definition = "Mean difference in intraoperative blood loss, mL."),
+  list(outcome = "Hospital length of stay (days; mixed reporting)",
+       label = "Hospital length of stay (days)",
+       definition = "Mean difference in hospital or postoperative length of stay, days."),
+  list(outcome = "Time from drainage to surgery (no neoadjuvant therapy)",
+       label = "Time from drainage to surgery (days)",
+       definition = "Mean difference among patients without neoadjuvant therapy, days.")
+)
+make_continuous_figure(
+  all_continuous, continuous_specifications,
+  "Figure_S2_Continuous_outcomes",
+  "Supplementary Figure S2. Continuous perioperative outcomes",
+  width = 18, height = 24, dpi = 400
 )
 
 writeLines(c(
   paste("Generated:", format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z")),
   paste("R:", getRversion()),
   paste("metafor:", as.character(packageVersion("metafor"))),
-  paste("Main figure panels:", length(main_outcomes)),
-  paste("Key secondary panels:", length(key_secondary_outcomes)),
-  paste("Supplementary panels:", length(supplementary_outcomes)),
-  "Binary outcomes: escalc(measure='RR') and rma(yi, vi, data=dat).",
-  "Continuous outcomes: escalc(measure='MD') and rma(yi, vi, data=dat).",
-  "Each panel uses the supplied example's forest(), treatment headers, ilab columns and Q/df/p/I2/tau2 annotation structure.",
-  "All estimates are EUS-CDS relative to ERCP.",
-  "Main figures contain only the prespecified primary and key secondary outcome panels.",
-  "All remaining secondary/exploratory outcomes are reported in Supplementary Figure S1.",
-  "Direction labels and the endpoint-specific pooling caveat are printed below each panel."
+  "Binary endpoints: escalc(measure='RR') followed by a separate rma(REML, Hartung-Knapp) model per endpoint.",
+  "Long forest plots use forest() for all study-level RRs and addpoly() for each separate outcome-specific pooled diamond.",
+  "No overall meta-analysis across distinct outcome definitions is calculated.",
+  "Significance stars apply only to two-sided pooled treatment-effect p-values: * <0.05, ** <0.01, *** <0.001; ns >=0.05.",
+  "Stars are not assigned based on heterogeneity p-values.",
+  "Prediction intervals are not shown because each outcome has only two or three independent cohorts.",
+  "Study and pooled estimates are shown; outcome-level model summaries are saved as sidecar text files.",
+  "Continuous outcomes use native-unit mean differences on separate panels because minutes, mL and days cannot share one scale.",
+  "All outcome definitions, data conversions, and follow-up differences remain documented in the two CSV inputs."
 ), con = file.path(figure_dir, "figure_run_notes.txt"))
 
-message("Both combined publication figures were created successfully.")
+message("Key binary, supplementary binary, and continuous forest figures created successfully.")
