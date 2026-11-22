@@ -139,9 +139,9 @@ plot_binary <- function(z) {
     ylim=c(-2.2,k+3.2),ilab=count,
     ilab.lab=if (z$event_only) c("Events","n","Events","n") else c("Events","No events","Events","No events"),
     ilab.xpos=c(-9.5,-8,-6,-4.5),cex=.75,header="Author(s) and Year",
-    mlab="",shade=TRUE,refline=0)
+    shade=TRUE,refline=0)
   if (!is.null(z$fit) && nrow(z$pool)==k)
-    do.call(forest,c(list(x=z$fit),args,list(efac=.55)))
+    do.call(forest,c(list(x=z$fit),args,list(mlab="",efac=.55)))
   else {
     do.call(forest,c(list(x=d$yi,vi=d$vi),args))
     if (!is.null(z$fit)) addpoly(z$fit,row=-1,atransf=exp,mlab="",
