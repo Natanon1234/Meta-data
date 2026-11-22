@@ -37,8 +37,8 @@ safe_name <- function(x) gsub("[^A-Za-z0-9]+", "_", tolower(x))
 
 # -------------------------------------------------------------------------
 # Convert continuous arms once, using the same documented method each time.
-# QE (McGrath et al.) is used for median/IQR; a 95% CI is converted to SD
-# with t_(n-1), and mean+SD rows are retained unchanged.
+# QE (McGrath et al.) converts median/IQR; a mean 95% bootstrap CI is
+# converted approximately to SD with z=1.96; mean+SD rows stay unchanged.
 # -------------------------------------------------------------------------
 parse_iqr <- function(x) {
   z <- as.numeric(strsplit(gsub("[–—−]", "-", gsub(" ", "", x)), "-", fixed = TRUE)[[1]])
@@ -433,7 +433,7 @@ continuous_summary_panel <- function(panel_title) {
   for (i in seq_along(z)) {
     addpoly(z[[i]]$smd_fit, row = rows[i], mlab = "",
             annotate = FALSE, col = colour_for(z[[i]]$label),
-            border = colour_for(z[[i]]$label), efac = 0.62, cex = 0.86)
+            border = colour_for(z[[i]]$label), efac = 1.05, cex = 0.88)
     text(6.0, rows[i],
          paste0(fmt(z[[i]]$smd_fit$b), " [", fmt(z[[i]]$smd_fit$ci.lb), ", ",
                 fmt(z[[i]]$smd_fit$ci.ub), "]; p=", fmtp(z[[i]]$smd_fit$pval)),
