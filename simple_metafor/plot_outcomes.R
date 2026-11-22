@@ -296,10 +296,12 @@ make_long_binary_figure = function(dat, specifications, filename, figure_title,
     "No overall pooled estimate across unlike outcome definitions is calculated.",
     "All estimates are crude from extracted observational 2x2 tables; matched/per-protocol/unmatched sets differ.",
     vapply(groups, function(g) {
+      ci_lower = exp(g$res$ci.lb)
+      ci_lower_text = if (ci_lower < 0.005) "<0.005" else fmtx(ci_lower, 2)
       paste0(
         g$label, ": k=", g$res$k,
         "; RR=", fmtx(exp(g$res$b), 2),
-        " [", fmtx(exp(g$res$ci.lb), 2), ", ", fmtx(exp(g$res$ci.ub), 2), "]",
+        " [", ci_lower_text, ", ", fmtx(exp(g$res$ci.ub), 2), "]",
         "; p=", fmtp(g$res$pval), " ", p_stars(g$res$pval),
         "; Q=", fmtx(g$res$QE), "; df=", g$res$k - g$res$p,
         "; p(Q)=", fmtp(g$res$QEp), "; I2=", fmtx(g$res$I2, 1),
@@ -616,7 +618,7 @@ make_abstract_figure = function(dat, specifications,
       )
       pooled_low = exp(g$res$ci.lb)
       pooled_high = exp(g$res$ci.ub)
-      low_label = if (pooled_low < 0.001) "<0.001" else fmtx(pooled_low, 2)
+      low_label = if (pooled_low < 0.005) "<0.005" else fmtx(pooled_low, 2)
       pooled_annotation = paste0(
         fmtx(exp(g$res$b), 2), " [", low_label, ", ",
         fmtx(pooled_high, 2), "]"
@@ -643,7 +645,7 @@ make_abstract_figure = function(dat, specifications,
     mtext("Risk ratio (EUS-CDS vs ERCP)", side = 1, line = 3.65,
           cex = 0.96, font = 1)
     mtext(
-      "† Mortality follow-up differs by study (in-hospital or 90-day). Confidence limits outside the plotted axis are printed in full at right. * p<0.05; ** p<0.01; *** p<0.001; nominal, unadjusted.",
+      "† Mortality follow-up differs by study (in-hospital or 90-day). Very small confidence limits use threshold notation in the right-hand column; intervals may extend beyond the displayed axis. * p<0.05; ** p<0.01; *** p<0.001; nominal, unadjusted.",
       side = 1, outer = TRUE, line = 1.65, cex = 0.82, adj = 0
     )
     mtext(
