@@ -45,3 +45,6 @@ A cautious conclusion should be based on the final `model_summary.csv`, not on p
 ### Chen 2023 operative-time denominator clarification
 
 The operative-time outcome uses the sample sizes reported for that outcome in Supplementary Table 4: EUS-CDS n=73 and ERCP n=71. These are retained in the source CSV and included in the pooled mean-difference and standardised mean-difference analyses. The alternative n=6/4 values inferred from surgery counts are not used for this outcome.
+
+
+All pooled diamonds use the standard `metafor` vertical expansion (`efac = 1`), matching the conventional forest-plot template.
