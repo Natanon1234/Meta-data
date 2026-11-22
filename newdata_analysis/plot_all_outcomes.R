@@ -152,7 +152,7 @@ plot_binary <- function(z) {
   if (!is.null(z$fit))
     text(-16,-1,pos=4,cex=.72,bquote(paste(
       "RE Model (Q = ",.(fmt(z$fit$QE)),", df = ",.(z$fit$k-z$fit$p),
-      ", p = ",.(fmtp(z$fit$QEp)),"; I^2," = ",.(fmt(z$fit$I2,1)),
+      ", p = ",.(fmtp(z$fit$QEp)),"; ",I^2," = ",.(fmt(z$fit$I2,1)),
       "%, ",tau^2," = ",.(fmt(z$fit$tau2)),")")))
   else text(-16,-1,pos=4,cex=.75,
             if (z$event_only) "Descriptive event-count ratio only; not pooled"
