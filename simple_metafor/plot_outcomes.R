@@ -497,6 +497,192 @@ make_continuous_figure = function(dat, specifications, filename, figure_title,
   message("Created ", filename, " with ", length(specifications), " separate continuous outcomes.")
 }
 
+
+# =============================================================================
+# ABSTRACT / SHORT PRESENTATION FIGURE
+# =============================================================================
+
+# A restrained four-outcome summary: two primary surgical outcomes, the
+# all-reported mortality sensitivity outcome, and overall complications.
+# Study counts, heterogeneity statistics, source datasets and long caveats are
+# intentionally omitted from the graphic and retained in the audit files.
+abstract_specifications = list(
+  list(outcome = "CR-POPF (ISGPS/ISGPF grade B/C)",
+       section = "PRIMARY", label = "Clinically relevant POPF (grade B/C)",
+       colour = "#24527A"),
+  list(outcome = "Major morbidity (Clavien-Dindo grade III or higher)",
+       section = "PRIMARY", label = "Major morbidity (Clavien-Dindo III+)",
+       colour = "#24766F"),
+  list(outcome = "All-cause postoperative mortality (all reported follow-up)",
+       section = "SENSITIVITY", label = "All-cause postoperative mortality†",
+       colour = "#72558A"),
+  list(outcome = "Any postoperative complication (all grades; mixed follow-up)",
+       section = "KEY SECONDARY", label = "Any postoperative complication",
+       colour = "#A65B35")
+)
+
+make_abstract_figure = function(dat, specifications,
+                                filename = "Figure_Abstract_Key_results",
+                                width = 14, height = 12.4, dpi = 450) {
+  groups = vector("list", length(specifications))
+  cursor = 0
+
+  for (i in seq_along(specifications)) {
+    spec = specifications[[i]]
+    obj = prepare_binary(dat, spec$outcome)
+    k = obj$res$k
+    header_y = cursor
+    study_y = seq(header_y - 1, by = -1, length.out = k)
+    pooled_y = min(study_y) - 0.62
+    separator_y = pooled_y - 0.65
+    groups[[i]] = c(obj, list(
+      label = spec$label,
+      section = spec$section,
+      colour = spec$colour,
+      header_y = header_y,
+      study_y = study_y,
+      pooled_y = pooled_y,
+      separator_y = separator_y
+    ))
+    cursor = separator_y - 1.05
+  }
+
+  min_y = min(vapply(groups, function(g) g$separator_y, numeric(1)))
+  offset = 2.1 - min_y
+  for (i in seq_along(groups)) {
+    groups[[i]]$header_y = groups[[i]]$header_y + offset
+    groups[[i]]$study_y = groups[[i]]$study_y + offset
+    groups[[i]]$pooled_y = groups[[i]]$pooled_y + offset
+    groups[[i]]$separator_y = groups[[i]]$separator_y + offset
+  }
+
+  yi_all = unlist(lapply(groups, function(g) as.numeric(g$dat$yi)))
+  vi_all = unlist(lapply(groups, function(g) as.numeric(g$dat$vi)))
+  slab_all = unlist(lapply(groups, function(g) as.character(g$dat$slab)))
+  rows_all = unlist(lapply(groups, function(g) g$study_y))
+  col_study = "#34495E"
+  max_header = max(vapply(groups, function(g) g$header_y, numeric(1)))
+
+  draw = function() {
+    par(
+      mar = c(5.0, 0.5, 2.8, 0.5),
+      oma = c(4.0, 0.6, 1.4, 0.6),
+      xpd = NA, family = "sans", cex = 1.0, lend = "butt"
+    )
+
+    # All four endpoints share a display scale, but each has its own model.
+    # There is deliberately no overall effect across different outcomes.
+    forest(
+      yi_all, vi = vi_all,
+      slab = slab_all, rows = rows_all,
+      atransf = exp,
+      at = log(c(0.05, 0.25, 0.5, 1, 2, 4, 20)),
+      alim = log(c(0.05, 20)),
+      xlim = c(-18.2, 8.7),
+      ylim = c(0, max_header + 2.65),
+      textpos = c(-13.15, 8.15),
+      header = FALSE,
+      pch = 15, col = col_study, colci = col_study,
+      cex = 1.12, cex.axis = 1.05,
+      digits = 2, refline = 0,
+      shade = FALSE, xlab = ""
+    )
+
+    # Minimal two-column header; no arm counts or redundant table columns.
+    text(-13.15, max_header + 1.65, "Study",
+         adj = c(0, 0.5), cex = 1.04, font = 2)
+    text(8.15, max_header + 1.65, "RR [95% CI]",
+         adj = c(1, 0.5), cex = 1.04, font = 2)
+
+    for (g in groups) {
+      # Category marker and endpoint heading on the left.
+      segments(-17.55, g$header_y + 0.22,
+               -17.55, min(g$study_y) - 0.92,
+               col = g$colour, lwd = 3.2)
+      text(-17.1, g$header_y,
+           paste0(g$section, "  |  ", g$label),
+           adj = c(0, 0.5), cex = 1.03, font = 2, col = g$colour)
+
+      # A smaller, compact pooled diamond for presentation use.
+      pooled_label = paste0(
+        "Pooled (p=", fmtp(g$res$pval), "; ",
+        p_stars(g$res$pval), ")"
+      )
+      addpoly(
+        g$res, row = g$pooled_y, atransf = exp,
+        mlab = pooled_label, annotate = TRUE,
+        col = g$colour, border = g$colour,
+        efac = 0.38, cex = 0.82, digits = 2
+      )
+
+      segments(-17.55, g$separator_y, 8.35, g$separator_y,
+               col = "grey82", lwd = 0.65, lty = 1)
+    }
+
+    mtext(
+      "Key outcomes after EUS-CDS versus ERCP",
+      side = 3, outer = TRUE, line = 0.45, cex = 1.48, font = 2
+    )
+    mtext(
+      "Study estimates and separate outcome-specific random-effects estimates",
+      side = 3, outer = TRUE, line = -0.35, cex = 1.00
+    )
+    mtext(
+      "RR < 1 favours EUS-CDS for adverse outcomes. Diamonds are pooled estimates; each outcome is analysed separately.",
+      side = 1, line = 2.2, cex = 0.94, font = 2
+    )
+    mtext(
+      "† Mortality follow-up differs by study (in-hospital or 90-day). * p<0.05; ** p<0.01; *** p<0.001; nominal p-values, not multiplicity-adjusted.",
+      side = 1, outer = TRUE, line = 1.65, cex = 0.82, adj = 0
+    )
+    mtext(
+      "Crude observational associations; not adjusted causal effects. No estimate is pooled across different outcome definitions.",
+      side = 1, outer = TRUE, line = 0.45, cex = 0.82, adj = 0
+    )
+  }
+
+  stem = file.path(figure_dir, filename)
+  pdf(paste0(stem, ".pdf"), width = width, height = height,
+      onefile = FALSE, useDingbats = FALSE, family = "Helvetica")
+  draw()
+  dev.off()
+
+  png(paste0(stem, ".png"), width = width, height = height,
+      units = "in", res = dpi, type = "cairo", bg = "white")
+  draw()
+  dev.off()
+
+  tiff(paste0(stem, ".tiff"), width = width, height = height,
+       units = "in", res = dpi, compression = "lzw",
+       type = "cairo", bg = "white")
+  draw()
+  dev.off()
+
+  # Keep the omitted methodological detail available for audit/review.
+  summary_lines = c(
+    "Abstract / presentation figure - full outcome-specific model summaries",
+    "The graphic suppresses counts, Q, df, p(Q), I-squared, tau-squared, source dataset and pooling caveat to improve presentation clarity.",
+    "All four analyses remain separate REML random-effects models with Hartung-Knapp inference.",
+    "Stars refer to nominal treatment-effect p-values only; no multiplicity adjustment.",
+    vapply(groups, function(g) {
+      paste0(
+        g$label, ": k=", g$res$k,
+        "; RR=", fmtx(exp(g$res$b), 2),
+        " [", fmtx(exp(g$res$ci.lb), 2), ", ", fmtx(exp(g$res$ci.ub), 2), "]",
+        "; p=", fmtp(g$res$pval), " ", p_stars(g$res$pval),
+        "; Q=", fmtx(g$res$QE), "; df=", g$res$k - g$res$p,
+        "; p(Q)=", fmtp(g$res$QEp), "; I2=", fmtx(g$res$I2, 1),
+        "%; tau2=", fmtx(g$res$tau2, 3),
+        "; cohorts=", paste(unique(paste(g$d$study, g$d$dataset, sep = ": ")), collapse = " | "),
+        "; caveat=", unique(g$d$pooling_caveat)[1]
+      )
+    }, character(1))
+  )
+  writeLines(summary_lines, con = paste0(stem, "_model_summaries.txt"))
+  message("Created abstract figure with ", length(groups), " concise endpoint blocks.")
+}
+
+
 # =============================================================================
 # INPUTS AND FIGURE SELECTION
 # =============================================================================
@@ -542,6 +728,12 @@ supplementary_binary = rbind(
     "Preoperative cholangitis / biliary infection",
     "Post-drainage pancreatitis"
   ), , drop = FALSE]
+)
+
+make_abstract_figure(
+  key_binary, abstract_specifications,
+  "Figure_Abstract_Key_results",
+  width = 14, height = 12.4, dpi = 450
 )
 
 make_long_binary_figure(
