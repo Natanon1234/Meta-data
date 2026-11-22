@@ -134,7 +134,7 @@ plot_binary <- function(z) {
   count <- if (z$event_only) cbind(raw$Exp_value,raw$Exp_n,raw$Ctrl_value,raw$Ctrl_n) else
     cbind(raw$Exp_value,raw$Exp_n-raw$Exp_value,raw$Ctrl_value,raw$Ctrl_n-raw$Ctrl_value)
   par(mar=c(5.8,.5,2.5,.5),xpd=NA,family="sans",cex=.9)
-  args <- list(slab=d$slab,rows=rows,atransf=exp,
+  args <- list(slab=raw$Study,rows=rows,atransf=exp,
     at=log(c(.05,.25,1,4)),alim=log(c(.05,20)),xlim=c(-16,6),
     ylim=c(-2.2,k+3.2),ilab=count,
     ilab.lab=if (z$event_only) c("Events","n","Events","n") else c("Events","No events","Events","No events"),
@@ -184,13 +184,13 @@ plot_cont <- function(z) {
   ilab <- cbind(fmt(d$mean_eus,1),fmt(d$sd_eus,1),d$n_eus,
                 fmt(d$mean_ercp,1),fmt(d$sd_ercp,1),d$n_ercp)
   if (!is.null(z$fit)) {
-    forest(z$fit,rows=seq(k,1),at=pretty(alim,5),alim=alim,
+    forest(z$fit,slab=d$Study,rows=seq(k,1),at=pretty(alim,5),
       xlim=c(left-4.8*span,right+1.8*span),ylim=c(-2.2,k+3.2),
       textpos=c(left-4.55*span,right+1.65*span),ilab=ilab,ilab.xpos=xpos,
       ilab.lab=rep(c("Mean","SD","n"),2),cex=.78,header="Author(s) and Year",
       mlab="",shade=TRUE,refline=0,efac=.55)
   } else {
-    forest(d$yi,vi=d$vi,slab=d$slab,rows=seq(k,1),at=pretty(alim,5),
+    forest(d$yi,vi=d$vi,slab=d$Study,rows=seq(k,1),at=pretty(alim,5),
       alim=alim,xlim=c(left-4.8*span,right+1.8*span),ylim=c(-2.2,k+3.2),
       textpos=c(left-4.55*span,right+1.65*span),ilab=ilab,ilab.xpos=xpos,
       ilab.lab=rep(c("Mean","SD","n"),2),cex=.78,header="Author(s) and Year",
