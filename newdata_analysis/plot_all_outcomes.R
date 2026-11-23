@@ -347,7 +347,7 @@ continuous_summary <- function() {
     xlim=c(-16,6),ilab=ilab,ilab.lab=c("Mean (SD)","n","Mean (SD)","n"),
     ilab.xpos=c(-9.5,-8,-6,-4.5),cex=.75,header="Author(s) and Year",
     xlab="Hedges g (EUS-CDS minus ERCP)",
-    mlab="",shade=TRUE,col=studycols,colci=studycols,
+    shade=TRUE,col=studycols,colci=studycols,
     ylim=c(bottom-1.1,top+4.4))
   text(c(-8.75,-5.25),top+2.8,c("EUS-CDS","ERCP"),cex=.75,font=2)
   for (a in g) {
