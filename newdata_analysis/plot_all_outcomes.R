@@ -167,16 +167,16 @@ plot_binary <- function(z) {
     forest(res,atransf=exp,at=log(c(0.05,0.25,1,4)),xlim=c(-16,6),
       ilab=ilab,ilab.lab=ilab_labels,
       ilab.xpos=c(-9.5,-8,-6,-4.5),cex=0.75,
-      header="Author(s) and Year",mlab="",shade=TRUE,xlab="")
-    text(c(-8.75,-5.25),res$k+2.8,c("EUS-CDS","ERCP"),cex=0.75,font=2)
+      header="Author(s) and Year",mlab="",shade=TRUE,xlab="",top=2)
+    text(c(-8.75,-5.25),res$k+1.8,c("EUS-CDS","ERCP"),cex=0.75,font=2)
     text(-16,-1,labels=heterogeneity_text(res),pos=4,cex=0.75)
   } else {
     forest(d$yi,vi=d$vi,slab=paste(raw$Study),
       atransf=exp,at=log(c(0.05,0.25,1,4)),xlim=c(-16,6),
       ilab=ilab,ilab.lab=ilab_labels,
       ilab.xpos=c(-9.5,-8,-6,-4.5),cex=0.75,
-      header="Author(s) and Year",shade=TRUE,xlab="",ylim=c(-3,nrow(d)+3))
-    text(c(-8.75,-5.25),nrow(d)+2.8,c("EUS-CDS","ERCP"),cex=0.75,font=2)
+      header="Author(s) and Year",shade=TRUE,xlab="",top=2,ylim=c(-3,nrow(d)+2))
+    text(c(-8.75,-5.25),nrow(d)+1.8,c("EUS-CDS","ERCP"),cex=0.75,font=2)
     if (!is.null(z$res)) {
       addpoly(z$res,row=-1,atransf=exp,mlab="",efac=.55,cex=.82)
       text(-16,-2,labels=heterogeneity_text(z$res),pos=4,cex=.75)
@@ -216,7 +216,7 @@ plot_continuous <- function(z) {
     res <- z$res
     forest(res,at=pretty(alim,n=4),alim=alim,xlim=xlim,textpos=textpos,
       ilab=ilab,ilab.lab=c("Mean (SD)","n","Mean (SD)","n"),
-      ilab.xpos=xpos,cex=0.75,header="Author(s) and Year",mlab="",shade=TRUE)
+      ilab.xpos=xpos,cex=0.75,header="Author(s) and Year",mlab="",shade=TRUE,top=2)
     text(c(mean(xpos[1:2]),mean(xpos[3:4])),res$k+2.8,
          c("EUS-CDS","ERCP"),cex=0.75,font=2)
     text(textpos[1],-1,labels=heterogeneity_text(res),pos=4,cex=0.75)
@@ -224,8 +224,8 @@ plot_continuous <- function(z) {
     forest(d$yi,vi=d$vi,slab=paste(z$raw$Study),
       at=pretty(alim,n=4),alim=alim,xlim=xlim,textpos=textpos,
       ilab=ilab,ilab.lab=c("Mean (SD)","n","Mean (SD)","n"),
-      ilab.xpos=xpos,cex=0.75,header="Author(s) and Year",shade=TRUE)
-    text(c(mean(xpos[1:2]),mean(xpos[3:4])),nrow(d)+2.8,
+      ilab.xpos=xpos,cex=0.75,header="Author(s) and Year",shade=TRUE,top=2)
+    text(c(mean(xpos[1:2]),mean(xpos[3:4])),nrow(d)+1.8,
          c("EUS-CDS","ERCP"),cex=0.75,font=2)
     text(textpos[1],-1,labels="Single-study outcome; no pooled estimate",
          pos=4,cex=0.75)
