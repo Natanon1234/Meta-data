@@ -200,25 +200,35 @@ plot_continuous <- function(z) {
                 z$raw$n_eus,
                 paste0(fmtx(z$raw$mean_ercp,1)," (",fmtx(z$raw$sd_ercp,1),")"),
                 z$raw$n_ercp)
-  xlim <- c(-16,6)
   lim <- range(c(d$yi-1.96*sqrt(d$vi),d$yi+1.96*sqrt(d$vi),
                  if (!is.null(z$res)) z$res$ci.lb else 0,
-                 if (!is.null(z$res)) z$res$ci.ub else 0,0))
-  if (!is.finite(diff(lim)) || diff(lim)==0) lim <- c(-1,1)
+                 if (!is.null(z$res)) z$res$ci.ub else 0,0),finite=TRUE)
+  span <- diff(lim)
+  if (!is.finite(span) || span<=0) span <- 1
+  alim <- lim+c(-.12,.12)*span
+  left <- min(alim); right <- max(alim)
+  xpos <- left-span*c(3.35,2.8,2.25,1.55)
+  xlim <- c(left-4.8*span,right+1.8*span)
+  textpos <- c(left-4.55*span,right+1.65*span)
   par(mar=c(5.4,.5,2.5,.5),family="sans")
+
   if (!is.null(z$res)) {
     res <- z$res
-    forest(res,at=pretty(lim,n=4),xlim=xlim,
+    forest(res,at=pretty(alim,n=4),alim=alim,xlim=xlim,textpos=textpos,
       ilab=ilab,ilab.lab=c("Mean (SD)","n","Mean (SD)","n"),
-      ilab.xpos=c(-9.5,-8,-6,-4.5),cex=0.75,
-      header="Author(s) and Year",mlab="",shade=TRUE)
-    text(c(-8.75,-5.25),res$k+2.8,c("EUS-CDS","ERCP"),cex=0.75,font=2)
-    text(-16,-1,labels=heterogeneity_text(res),pos=4,cex=0.75)
+      ilab.xpos=xpos,cex=0.75,header="Author(s) and Year",mlab="",shade=TRUE)
+    text(c(mean(xpos[1:2]),mean(xpos[3:4])),res$k+2.8,
+         c("EUS-CDS","ERCP"),cex=0.75,font=2)
+    text(textpos[1],-1,labels=heterogeneity_text(res),pos=4,cex=0.75)
   } else {
-    forest(d$yi,vi=d$vi,slab=paste(z$raw$Study),at=pretty(lim,n=4),xlim=xlim,
+    forest(d$yi,vi=d$vi,slab=paste(z$raw$Study),
+      at=pretty(alim,n=4),alim=alim,xlim=xlim,textpos=textpos,
       ilab=ilab,ilab.lab=c("Mean (SD)","n","Mean (SD)","n"),
-      ilab.xpos=c(-9.5,-8,-6,-4.5),cex=0.75,header="Author(s) and Year",shade=TRUE)
-    text(-16,-1,labels="Single-study outcome; no pooled estimate",pos=4,cex=0.75)
+      ilab.xpos=xpos,cex=0.75,header="Author(s) and Year",shade=TRUE)
+    text(c(mean(xpos[1:2]),mean(xpos[3:4])),nrow(d)+2.8,
+         c("EUS-CDS","ERCP"),cex=0.75,font=2)
+    text(textpos[1],-1,labels="Single-study outcome; no pooled estimate",
+         pos=4,cex=0.75)
   }
   title(z$label,cex.main=1.05,font.main=2)
 }
