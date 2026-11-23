@@ -146,8 +146,8 @@ heterogeneity_text <- function(res) {
 favours_rr <- function(success=FALSE) {
   left <- if (success) "Favours ERCP (control)" else "Favours EUS-CDS"
   right <- if (success) "Favours EUS-CDS" else "Favours ERCP (control)"
-  mtext(left,side=1,at=log(.05),line=2.0,adj=0,cex=.9,font=2)
-  mtext(right,side=1,at=log(4),line=2.0,adj=1,cex=.9,font=2)
+  mtext(left,side=1,at=log(.05),line=2.2,adj=0,cex=.9,font=2)
+  mtext(right,side=1,at=log(4),line=2.2,adj=1,cex=.9,font=2)
 }
 
 # One exploratory plot per labelled binary outcome.
@@ -279,11 +279,11 @@ binary_summary <- function(labels, direction="adverse") {
   for (i in seq_along(groups)) {
     z <- groups[[i]]; k <- nrow(z$pool)
     studyrows <- cursor-seq_len(k)
-    pooledrow <- min(studyrows)-.7
-    heterow <- pooledrow-.65
+    pooledrow <- min(studyrows)-.85
+    heterow <- pooledrow-.85
     g[[i]] <- list(z=z,rows=studyrows,poolrow=pooledrow,
                    hetrow=heterow,col=colour_for(i))
-    cursor <- heterow-1.05
+    cursor <- heterow-1.2
   }
 
   yi <- unlist(lapply(g,function(a)a$z$pool$yi))
@@ -293,12 +293,12 @@ binary_summary <- function(labels, direction="adverse") {
   studycols <- unlist(lapply(g,function(a)rep(a$col,length(a$rows))))
   top <- max(rows)
   bottom <- min(vapply(g,function(a)a$hetrow,numeric(1)))
-  par(mar=c(4.2,.35,1.8,.35),family="sans")
+  par(mar=c(3.6,.35,.9,.35),family="sans")
   forest(yi,vi=vi,slab=slab,rows=rows,atransf=exp,
     at=log(c(0.05,0.25,1,4)),xlim=c(-11,6),textpos=c(-10.8,5.2),
     cex=.92,header="Author(s) and Year",xlab="",
     shade=TRUE,col=studycols,colci=studycols,
-    ylim=c(bottom-.65,top+3.0))
+    ylim=c(bottom-1.8,top+1.6))
 
   for (a in g) {
     text(-10.8,a$poolrow,a$z$label,adj=c(0,.5),cex=.98,font=2,col=a$col)
@@ -322,10 +322,10 @@ continuous_summary <- function() {
   for (i in seq_along(groups)) {
     z <- groups[[i]]; k <- nrow(z$smd)
     studyrows <- cursor-seq_len(k)
-    pooledrow <- min(studyrows)-.7; heterow <- pooledrow-.65
+    pooledrow <- min(studyrows)-.85; heterow <- pooledrow-.85
     g[[i]] <- list(z=z,rows=studyrows,poolrow=pooledrow,
                    hetrow=heterow,col=colour_for(i))
-    cursor <- heterow-1.05
+    cursor <- heterow-1.2
   }
   yi <- unlist(lapply(g,function(a)a$z$smd$yi))
   vi <- unlist(lapply(g,function(a)a$z$smd$vi))
@@ -338,12 +338,12 @@ continuous_summary <- function() {
     vapply(g,function(a)a$z$smd_res$ci.lb,numeric(1)),
     vapply(g,function(a)a$z$smd_res$ci.ub,numeric(1)),0))
   alim <- lim+c(-.12,.12)*diff(lim)
-  par(mar=c(4.2,.35,1.8,.35),family="sans")
+  par(mar=c(4.6,.35,.9,.35),family="sans")
   forest(yi,vi=vi,slab=slab,rows=rows,at=pretty(alim,n=5),alim=alim,
     xlim=c(-11,6),textpos=c(-10.8,5.2),cex=.92,annotate=TRUE,
     header="Author(s) and Year",xlab="Hedges g (EUS-CDS minus ERCP)",
     shade=TRUE,col=studycols,colci=studycols,
-    ylim=c(bottom-.65,top+3.0))
+    ylim=c(bottom-1.8,top+1.6))
   for (a in g) {
     text(-10.8,a$poolrow,a$z$label,adj=c(0,.5),cex=.98,font=2,col=a$col)
     addpoly(a$z$smd_res,row=a$poolrow,mlab="",annotate=TRUE,
@@ -367,10 +367,14 @@ save_plot <- function(stem,draw,width,height) {
 figure1 <- function() {
   par(oma=c(.6,.5,2,.5))
   layout(matrix(1:2,ncol=1),heights=c(1,1))
-  # Key postoperative outcomes only; retain two balanced panels.
-  binary_summary(c(popf,"Major postoperative complications"),"adverse")
-  binary_summary(c("Any postoperative complication",
+  # Core postoperative endpoints, including mortality.
+  binary_summary(c(popf,"Major postoperative complications",
+                   "Any postoperative complication",
                    "Postoperative mortality after PD"),"adverse")
+  # Key specific postoperative complications, each with its own pooled model.
+  binary_summary(c("Biliary leak","Delayed gastric emptying",
+                   "Postoperative hemorrhage",
+                   "Intra-abdominal infection/abscess (PD)"),"adverse")
   mtext("Key postoperative Whipple outcomes: EUS-CDS versus ERCP",
         side=3,outer=TRUE,line=.35,cex=1.35,font=2)
 }
@@ -384,8 +388,8 @@ figure2 <- function() {
   mtext("Key procedural and perioperative outcomes: EUS-CDS versus ERCP",
         side=3,outer=TRUE,line=.35,cex=1.35,font=2)
 }
-save_plot(file.path(out,"figures/summary/Summary_Figure_1_Postoperative"),figure1,13.5,11.5)
-save_plot(file.path(out,"figures/summary/Summary_Figure_2_Procedural"),figure2,13.5,11.5)
+save_plot(file.path(out,"figures/summary/Summary_Figure_1_Postoperative"),figure1,13.5,17)
+save_plot(file.path(out,"figures/summary/Summary_Figure_2_Procedural"),figure2,13.5,13)
 
 # Complete model table and a plain-language interpretation for every variable.
 tab <- list()
