@@ -18,7 +18,8 @@ The individual exploratory plots reproduce the supplied BCG template: `forest(re
 - Each endpoint has its own model; unlike outcomes are not pooled together.
 - Binary outcomes use risk ratios calculated from event counts and arm denominators. A 0.5 continuity correction is applied only to zero cells.
 - Continuous exploratory analyses report mean differences in native units. Reported mean/SD values are retained; medians/IQRs are converted using the QE method in `estmeansd`; Fritzsche's mean 95% bootstrap CI is converted approximately to an SD.
-- The graphical-abstract summaries are deliberately restricted to key outcomes: postoperative POPF, major complications, any postoperative complication and mortality; procedural clinical success, technical success and R0 resection; and continuous operative time and postoperative length of stay. Each outcome retains its own model and pooled diamond. Less central outcomes (including blood loss, drainage-to-surgery time, minor morbidity and individual postoperative complications) remain in the full exploratory collection, not the summary figures.
+- The graphical-abstract summaries focus on key outcomes. The postoperative figure includes POPF, major complications, any postoperative complication, mortality, biliary leak, delayed gastric emptying, postoperative hemorrhage, and intra-abdominal infection/abscess. The procedural figure includes clinical success, technical success, R0 resection, operative time, and postoperative length of stay. Each endpoint retains its own model and pooled diamond; unlike outcomes are never combined into one estimate. Less central outcomes remain in the full exploratory collection.
+- Summary-figure spacing is tuned separately for the upper and lower panels: reduced header whitespace, extra room beneath the final pooled estimate/heterogeneity line, and consistent space for axis and favour labels. The postoperative figure is taller to accommodate the wider set of important endpoints without crowding.
 - The continuous summary displays separate Hedges g models for operative time and postoperative length of stay on a common standardised axis. This does not pool the two outcomes with one another.
 - Models use the supplied call `rma(yi, vi, data=...)`: default REML and normal-based inference, without a Hartung-Knapp override. These intervals can be optimistic when only two to four studies contribute.
 - Broad POPF includes Janet 2023 at the user's request even though its grade was not stated; strict B/C sensitivity excludes Janet.
@@ -29,7 +30,7 @@ The individual exploratory plots reproduce the supplied BCG template: `forest(re
 ## Outputs
 
 - `figures/exploratory/All_Exploratory_Outcomes.pdf`: all outcome-specific forests; individual PNGs are also exported.
-- `figures/summary/Summary_Figure_1_Postoperative`: PDF, 400-dpi PNG and TIFF; key postoperative outcomes only (POPF, major complications, any postoperative complication and mortality).
+- `figures/summary/Summary_Figure_1_Postoperative`: PDF, 400-dpi PNG and TIFF; eight key postoperative outcomes including mortality and important specific complications.
 - `figures/summary/Summary_Figure_2_Procedural`: PDF, 400-dpi PNG and TIFF; clinical/technical success, R0 resection, operative time and postoperative length of stay.
 - `model_summary.csv`: estimates, confidence intervals, p-values and heterogeneity.
 - `outcome_conclusions.csv`: a plain-language conclusion for every variable.
