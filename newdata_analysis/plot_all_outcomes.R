@@ -286,7 +286,7 @@ binary_summary <- function(labels, direction="adverse") {
 
   yi <- unlist(lapply(g,function(a)a$z$pool$yi))
   vi <- unlist(lapply(g,function(a)a$z$pool$vi))
-  slab <- unlist(lapply(g,function(a)a$z$pool$slab))
+  slab <- unlist(lapply(g,function(a)paste(a$z$pool$Study)))
   rows <- unlist(lapply(g,function(a)a$rows))
   ilab <- do.call(rbind,lapply(g,function(a) {
     d <- a$z$pool
@@ -300,7 +300,7 @@ binary_summary <- function(labels, direction="adverse") {
     at=log(c(0.05,0.25,1,4)),xlim=c(-16,6),
     ilab=ilab,ilab.lab=c("Events","No events","Events","No events"),
     ilab.xpos=c(-9.5,-8,-6,-4.5),cex=.75,header="Author(s) and Year",xlab="",
-    mlab="",shade=TRUE,col=studycols,colci=studycols,
+    shade=TRUE,col=studycols,colci=studycols,
     ylim=c(bottom-1.1,top+4.4))
 
   text(c(-8.75,-5.25),top+2.8,c("EUS-CDS","ERCP"),cex=.75,font=2)
