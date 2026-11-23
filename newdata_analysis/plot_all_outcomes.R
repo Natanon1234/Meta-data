@@ -291,7 +291,7 @@ binary_summary <- function(labels, direction="adverse") {
     text(-15.8,a$poolrow,a$z$label,adj=c(0,.5),cex=.78,font=2,col=a$col)
     addpoly(a$z$res,row=a$poolrow,atransf=exp,mlab="",annotate=TRUE,
             col=a$col,border=a$col,efac=.55,cex=.82)
-    text(-16,a$hetrow,pos=4,cex=.66,heterogeneity_text(a$z$res))
+    text(-16,a$hetrow,labels=heterogeneity_text(a$z$res),pos=4,cex=.66)
   }
   favours_rr(direction=="success")
 }
@@ -329,7 +329,7 @@ continuous_summary <- function() {
   forest(yi,vi=vi,slab=slab,rows=rows,at=pretty(alim,n=5),alim=alim,
     xlim=c(-16,6),ilab=ilab,ilab.lab=c("Mean (SD)","n","Mean (SD)","n"),
     ilab.xpos=c(-9.5,-8,-6,-4.5),cex=.75,header="Author(s) and Year",
-    xlab="Hedges g (EUS-CDS minus ERCP)",xlab="Risk Ratio (log scale)",
+    xlab="Hedges g (EUS-CDS minus ERCP)",
     mlab="",shade=TRUE,col=studycols,colci=studycols,
     ylim=c(bottom-1.1,top+4.4))
   text(c(-8.75,-5.25),top+2.8,c("EUS-CDS","ERCP"),cex=.75,font=2)
