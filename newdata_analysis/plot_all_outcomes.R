@@ -146,8 +146,8 @@ heterogeneity_text <- function(res) {
 favours_rr <- function(success=FALSE) {
   left <- if (success) "Favours ERCP (control)" else "Favours EUS-CDS"
   right <- if (success) "Favours EUS-CDS" else "Favours ERCP (control)"
-  mtext(left,side=1,at=log(.05),line=1.75,adj=0,cex=.75,font=2)
-  mtext(right,side=1,at=log(4),line=1.75,adj=1,cex=.75,font=2)
+  mtext(left,side=1,at=log(.05),line=2.2,adj=0,cex=.75,font=2)
+  mtext(right,side=1,at=log(4),line=2.2,adj=1,cex=.75,font=2)
 }
 
 # One exploratory plot per labelled binary outcome.
