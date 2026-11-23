@@ -435,6 +435,10 @@ if (!is.null(popf_strict)) {
   row <- add_model("Strict POPF grade B/C (Janet excluded)","RR",
                    popf_strict,c("Belfil 2026","Fritzsche 2025"))
   tab[[length(tab)+1]] <- row
+  conclusions[[length(conclusions)+1]] <- data.frame(
+    outcome="Strict POPF grade B/C (Janet excluded)",measure="RR",k=popf_strict$k,
+    estimate=row$estimate,ci_low=row$ci_low,ci_high=row$ci_high,p=row$p,
+    conclusion=interpret("RR",row$estimate,row$ci_low,row$ci_high))
 }
 write.csv(do.call(rbind,tab),file.path(out,"model_summary.csv"),row.names=FALSE)
 write.csv(do.call(rbind,conclusions),file.path(out,"outcome_conclusions.csv"),row.names=FALSE)
