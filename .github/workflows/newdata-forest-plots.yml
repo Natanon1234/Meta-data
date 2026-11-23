@@ -45,9 +45,14 @@ jobs:
         with:
           name: newdata-outcome-forests-and-summary-figures
           path: |
+            newdata.csv
+            newdata_analysis/plot_all_outcomes.R
+            newdata_analysis/README.md
+            newdata_analysis/data_change_log.csv
             newdata_analysis/figures/
             newdata_analysis/conversion_audit.csv
             newdata_analysis/continuous_analysis_data.csv
+            newdata_analysis/continuous_sensitivity_excluding_Chen.csv
             newdata_analysis/model_summary.csv
             newdata_analysis/outcome_conclusions.csv
             newdata_analysis/data_quality_and_methods.txt
