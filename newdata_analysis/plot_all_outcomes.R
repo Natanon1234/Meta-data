@@ -153,13 +153,19 @@ favours_rr <- function(success=FALSE) {
 # One exploratory plot per labelled binary outcome.
 plot_binary <- function(z) {
   d <- z$data; raw <- z$raw
-  ilab <- cbind(raw$Exp_value,raw$Exp_n-raw$Exp_value,
-                raw$Ctrl_value,raw$Ctrl_n-raw$Ctrl_value)
+  ilab <- if (z$event_only) {
+    cbind(raw$Exp_value,raw$Exp_n,raw$Ctrl_value,raw$Ctrl_n)
+  } else {
+    cbind(raw$Exp_value,raw$Exp_n-raw$Exp_value,
+          raw$Ctrl_value,raw$Ctrl_n-raw$Ctrl_value)
+  }
+  ilab_labels <- if (z$event_only) c("Events","n","Events","n") else
+    c("Events","No events","Events","No events")
   par(mar=c(5.4,.5,2.5,.5),family="sans")
   if (!is.null(z$res) && nrow(z$pool)==nrow(d)) {
     res <- z$res
     forest(res,atransf=exp,at=log(c(0.05,0.25,1,4)),xlim=c(-16,6),
-      ilab=ilab,ilab.lab=c("Events","No events","Events","No events"),
+      ilab=ilab,ilab.lab=ilab_labels,
       ilab.xpos=c(-9.5,-8,-6,-4.5),cex=0.75,
       header="Author(s) and Year",mlab="",shade=TRUE)
     text(c(-8.75,-5.25),res$k+2.8,c("EUS-CDS","ERCP"),cex=0.75,font=2)
@@ -173,11 +179,11 @@ plot_binary <- function(z) {
     text(c(-8.75,-5.25),nrow(d)+2.8,c("EUS-CDS","ERCP"),cex=0.75,font=2)
     if (!is.null(z$res)) {
       addpoly(z$res,row=-1,atransf=exp,mlab="",efac=.55,cex=.82)
-      text(-16,-2,pos=4,cex=.75,heterogeneity_text(z$res))
+      text(-16,-2,labels=heterogeneity_text(z$res),pos=4,cex=.75)
     } else {
-      text(-16,-1,pos=4,cex=.75,
-        if (z$event_only) "Descriptive event-count ratio only; not pooled"
-        else "Single-study outcome; no pooled estimate")
+      text(-16,-1,labels=if (z$event_only)
+        "Descriptive event-count ratio only; not pooled"
+        else "Single-study outcome; no pooled estimate",pos=4,cex=.75)
     }
   }
   title(z$label,cex.main=1.05,font.main=2)
@@ -207,7 +213,7 @@ plot_continuous <- function(z) {
       ilab.xpos=c(-9.5,-8,-6,-4.5),cex=0.75,
       header="Author(s) and Year",mlab="",shade=TRUE)
     text(c(-8.75,-5.25),res$k+2.8,c("EUS-CDS","ERCP"),cex=0.75,font=2)
-    text(-16,-1,pos=4,cex=0.75,heterogeneity_text(res))
+    text(-16,-1,labels=heterogeneity_text(res),pos=4,cex=0.75)
   } else {
     forest(d$yi,vi=d$vi,slab=paste(z$raw$Study),at=pretty(lim,n=4),xlim=xlim,
       ilab=ilab,ilab.lab=c("Mean (SD)","n","Mean (SD)","n"),
