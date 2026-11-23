@@ -1,8 +1,8 @@
 ES_number,Study,Outcome,Source_outcome,Type,Exp_value,Exp_disp,Exp_n,Ctrl_value,Ctrl_disp,Ctrl_n,note
-1,Chen 2023 (ELEMENT),Operative time (min),Operative time (min),mean+sd,437.4,133.2,73,486,76.2,71,Supplementary Table 4 reports n=73 EUS-CDS and n=71 ERCP for this outcome; time converted from hours to minutes.
-2,Chen 2023 (ELEMENT),Postoperative length of stay (days),Postop stay (days),mean+sd,7.4,1.5,73,11.3,9.3,71,ITT; control-arm SD 9.3 supplied by user.
+1,Chen 2023 (ELEMENT),Operative time (min),Operative time (min),mean+sd,437.4,133.2,73,486,76.2,71,"Supplementary Table 4 reports 7.29 (2.22) vs 8.10 (1.27) h and postoperative hospitalization 7.40 (1.50) vs 11.30 (9.30) d under column headings n=73/71. However, the main trial reports PD in only 6/73 vs 4/71; true surgery-specific Ns are unclear. Retained n=73/71 per prior extraction instruction; interpret cautiously and consider excluding Chen in sensitivity analysis."
+2,Chen 2023 (ELEMENT),Postoperative length of stay (days),Postop stay (days),mean+sd,7.4,1.5,73,11.3,9.3,71,"Supplementary Table 4 reports postoperative hospitalization 7.40 (1.50) vs 11.30 (9.30) d under column headings n=73/71; control SD 9.3 retained as supplied. Main article reports PD in only 6/73 vs 4/71, so true surgery-specific Ns are unclear. Retained n=73/71 per prior extraction instruction; interpret cautiously."
 3,Chen 2023 (ELEMENT),Clinical success (stent),Clinical success (stent),counts,62,,73,61,,71,"ITT, all pop"
-4,Chen 2023 (ELEMENT),Stent dysfunction,Stent dysfunction,counts,5,,31,2,,25,"1-year follow-up; resectable-only subset (31/25), unlike full-population cohorts; show separately and exclude from pooled dysfunction estimate."
+4,Chen 2023 (ELEMENT),Stent dysfunction,Stent dysfunction,counts,5,,31,2,,25,"1-y follow-up; 5/31 vs 2/25 is the locally advanced/borderline-resectable subgroup in Supplementary Table 3, not a resectable-only subgroup. Displayed separately and excluded from pooled stent-dysfunction estimate."
 5,Chen 2023 (ELEMENT),PD rate,PD rate,counts,6,,73,4,,71,ITT
 6,Chen 2023 (ELEMENT),Drainage AE,Drainage AE,counts,9,,73,9,,71,Raw event count may include >1 event per patient. Display separately as event-count ratio; no pooled patient-level risk estimate.
 7,Chen 2023 (ELEMENT),Drainage pancreatitis,Drainage pancreatitis,counts,0,,73,4,,71,Raw event count may include >1 event per patient. Display separately as event-count ratio; no pooled patient-level risk estimate.
@@ -38,20 +38,20 @@ ES_number,Study,Outcome,Source_outcome,Type,Exp_value,Exp_disp,Exp_n,Ctrl_value,
 38,Fritzsche 2025,Major postoperative complications,Major postoperative complications,counts,8,,42,40,,126,
 39,Fritzsche 2025,Any postoperative complication,Any postoperative complication,counts,27,,42,85,,126,
 40,Fritzsche 2025,Intraoperative blood loss (mL),Intraoperative blood loss (mL),med-iqr,310,200-600,42,500,250-800,126,
-41,Fritzsche 2025,Postoperative length of stay (days),Post-pancreatectomy postoperative stay (days),mean+ci,13.3,10.4-18.8,42,15.6,13.6-18.2,126,Mean hospital stay with 95% bootstrap CI; sample sizes 42/126 as confirmed for this extraction. CI-to-SD conversion is approximate.
+41,Fritzsche 2025,Postoperative length of stay (days),Post-pancreatectomy postoperative stay (days),mean+ci,13.3,10.4-18.8,40,15.6,13.6-18.2,121,Matched-cohort postoperative length-of-stay values; Table 3 footnote reports EUS-CDS n=40 and ERCP n=121. Mean and 95% bootstrap CI; SD conversion is approximate.
 42,Fritzsche 2025,Readmission,Readmission,counts,8,,42,17,,126,30-day readmission.
 43,Fritzsche 2025,Pneumonia,Pneumonia,counts,2,,42,5,,126,
-44,Fritzsche 2025,Intra-abdominal infection/abscess (PD),Intra-abdominal infection/abscess (PD),counts,7,,42,6,,126,
+44,Fritzsche 2025,Surgical site infection (PD),Surgical site infection,counts,7,,42,6,,126,"Table 3 reports surgical site infection, 7/42 vs 6/126. This is not an intra-abdominal infection/abscess endpoint; it is kept separate."
 45,Fritzsche 2025,Postoperative mortality after PD,Postoperative mortality after PD,counts,1,,42,4,,126,In-hospital mortality.
 46,Fritzsche 2025,Reintervention,Reintervention,counts,6,,42,39,,126,
 47,Fritzsche 2025,ICU admission,ICU admission,counts,4,,42,9,,126,
-48,Fritzsche 2025,R0 resection rate,R0 resection rate,counts,15,,42,51,,126,
+48,Fritzsche 2025,R0 resection rate,R0 resection rate,counts,15,,38,51,,118,Table 2 reports R0 as 15 (39.5%) vs 51 (43.2%); outcome denominators inferred as 38 and 118 because percentages exclude missing margin-status data.
 49,Fritzsche 2025,Operative time (min),Operative time (min),med-iqr,309,245.75-353.5,42,363,293-437,126,
-51,Fritzsche 2025,Days from drainage to surgery,Days from drainage to surgery,med-iqr,32,22-39.25,42,43,28-54.75,126,
-52,Janet 2023,Clinical success (stent),Clinical success (stent),counts,25,,28,80,,128,ITT of first groups
-53,Janet 2023,Technical success (stent),Technical success (stent),counts,28,,28,106,,128,ITT of first groups
+51,Fritzsche 2025,Days from drainage to surgery (without neoadjuvant therapy),Time between biliary drainage and surgery without neoadjuvant therapy,med-iqr,32,22-39.25,32,43,28-54.75,70,Matched-cohort patients without neoadjuvant therapy; Table 2 footnote gives EUS-CDS n=32 and ERCP n=70. Medians 32 (22–39.25) vs 43 (28–54.75) days.
+52,Janet 2023,Clinical success (stent),Clinical success (stent),counts,25,,28,80,,114,ITT: first-LAMS 25/28 (89.3%); first-cannulation 80/114 (70.2%). ERCP denominator 114 is implied by the published percentage; total group size is 128.
+53,Janet 2023,Technical success (stent),Technical success (stent),counts,28,,28,106,,127,ITT: first-LAMS 28/28 (100%); first-cannulation 106/127 (83.5%). ERCP denominator 127 is implied by the published percentage; total group size is 128.
 54,Janet 2023,Drainage AE,Drainage AE,counts,5,,28,39,,128,ITT of first groups; event count definition may not be identical to patient-level incidence.
-55,Janet 2023,Days from drainage to surgery,Days from drainage to surgery,med-iqr,13.5,10.7-16.2,28,27,18-47,128,ITT of first groups
+55,Janet 2023,Time from drainage to neoadjuvant therapy (days),Delay between biliary drainage and neoadjuvant treatment,med-iqr,13.5,10.7-16.2,5,27,18-47,31,"Neoadjuvant-treatment subgroup only: first-LAMS n=5, first-cannulation n=31. Medians 13.5 (10.7–16.2) vs 27 (18–47) days. Not time to surgery."
 56,Janet 2023,Any postoperative complication,Any postoperative complication,counts,21,,28,118,,128,ITT of first groups
 57,Janet 2023,Postoperative mortality after PD,Postoperative mortality after PD,counts,2,,28,5,,128,ITT of first groups
 58,Janet 2023,Postoperative length of stay (days),Post-pancreatectomy postoperative stay (days),med-iqr,17,13-23,28,20,15.5-28,128,ITT of first groups
@@ -62,3 +62,6 @@ ES_number,Study,Outcome,Source_outcome,Type,Exp_value,Exp_disp,Exp_n,Ctrl_value,
 63,Janet 2023,Postoperative hemorrhage,Postoperative hemorrhage,counts,7,,28,16,,128,
 64,Janet 2023,Drainage pancreatitis,Drainage pancreatitis,counts,1,,28,12,,128,
 65,Janet 2023,Stent dysfunction,Stent dysfunction,counts,1,,28,17,,128,Obstruction + migration composite; source definition may differ from other cohorts.
+66,Chen 2023 (ELEMENT),Technical success (stent),Technical success,counts,66,,73,59,,71,ITT technical success: 90.4% vs 83.1%; event counts correspond to 66/73 and 59/71.
+67,Janet 2023,Days from drainage to surgery (without neoadjuvant therapy),Delay between biliary drainage and surgery without neoadjuvant treatment,med-iqr,21,15.5-33.5,23,43,28-62,97,ITT upfront-surgery subgroup: 23 first-LAMS and 97 first-cannulation patients (156 total minus 5 and 31 who received neoadjuvant treatment); medians 21 vs 43 days.
+68,Janet 2023,Days from drainage to surgery (with neoadjuvant therapy),Delay between biliary drainage and surgery with neoadjuvant treatment,med-iqr,155,150-191,5,169,128.7-233.7,31,ITT neoadjuvant-treatment subgroup: first-LAMS n=5 and first-cannulation n=31; medians 155 vs 169 days.
