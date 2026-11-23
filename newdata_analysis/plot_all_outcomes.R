@@ -281,7 +281,7 @@ binary_summary <- function(labels, direction="adverse", last_panel=FALSE) {
     at=log(c(0.05,0.25,1,4)),xlim=c(-11,6),textpos=c(-10.8,5.2),
     cex=.92,header="Author(s) and Year",xlab="",
     shade=TRUE,col=studycols,colci=studycols,
-    ylim=c(bottom-1.8,top+1.6))
+    ylim=c(bottom-1.8,top+3.0),top=3,lty=c("solid","dotted","blank"))
 
   for (a in g) {
     text(-10.8,a$poolrow,a$z$label,adj=c(0,.5),cex=.98,font=2,col=a$col)
@@ -322,7 +322,7 @@ continuous_summary <- function() {
     xlim=c(-11,6),textpos=c(-10.8,5.2),cex=.92,annotate=TRUE,
     header="Author(s) and Year",xlab="Hedges g (EUS-CDS minus ERCP)",
     shade=TRUE,col=studycols,colci=studycols,
-    ylim=c(bottom-1.8,top+1.6))
+    ylim=c(bottom-1.8,top+3.0),top=3,lty=c("solid","dotted","blank"))
   for (a in g) {
     text(-10.8,a$poolrow,a$z$label,adj=c(0,.5),cex=.98,font=2,col=a$col)
     addpoly(a$z$smd_res,row=a$poolrow,mlab="",annotate=TRUE,
