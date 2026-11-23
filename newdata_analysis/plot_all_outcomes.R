@@ -144,10 +144,10 @@ heterogeneity_text <- function(res) {
     tau^2," = ",.(fmtx(res$tau2,digits=2)),")"))
 }
 favours_rr <- function(success=FALSE) {
-  left <- if (success) "Favours ERCP (control)" else "Favours EUS-CDS"
-  right <- if (success) "Favours EUS-CDS" else "Favours ERCP (control)"
-  mtext(left,side=1,at=log(.05),line=2.2,adj=0,cex=.9,font=2)
-  mtext(right,side=1,at=log(4),line=2.2,adj=1,cex=.9,font=2)
+  left <- if (success) "Favours ERCP" else "Favours EUS-CDS"
+  right <- if (success) "Favours EUS-CDS" else "Favours ERCP"
+  mtext(left,side=1,at=log(.05),line=2.4,adj=0,cex=.78,font=2)
+  mtext(right,side=1,at=log(4),line=2.4,adj=1,cex=.78,font=2)
 }
 
 # One exploratory plot per labelled binary outcome.
@@ -161,7 +161,7 @@ plot_binary <- function(z) {
   }
   ilab_labels <- if (z$event_only) c("Events","n","Events","n") else
     c("Events","No events","Events","No events")
-  par(mar=c(5.4,.5,2.5,.5),family="sans")
+  par(mar=c(6.2,.5,4.2,.5),family="sans")
   if (!is.null(z$res) && nrow(z$pool)==nrow(d)) {
     res <- z$res
     forest(res,atransf=exp,at=log(c(0.05,0.25,1,4)),xlim=c(-16,6),
@@ -186,7 +186,7 @@ plot_binary <- function(z) {
         else "Single-study outcome; no pooled estimate",pos=4,cex=.75)
     }
   }
-  title(z$label,cex.main=1.05,font.main=2)
+  title(z$label,cex.main=1.05,font.main=2,line=1.2)
   if (!z$event_only && z$label!="PD rate") {
     success <- z$label %in% c("Clinical success (stent)","Technical success (stent)","R0 resection rate")
     favours_rr(success)
@@ -210,7 +210,7 @@ plot_continuous <- function(z) {
   xpos <- left-span*c(3.35,2.8,2.25,1.55)
   xlim <- c(left-4.8*span,right+1.8*span)
   textpos <- c(left-4.55*span,right+1.65*span)
-  par(mar=c(5.4,.5,2.5,.5),family="sans")
+  par(mar=c(5.4,.5,4.2,.5),family="sans")
 
   if (!is.null(z$res)) {
     res <- z$res
@@ -230,7 +230,7 @@ plot_continuous <- function(z) {
     text(textpos[1],-1,labels="Single-study outcome; no pooled estimate",
          pos=4,cex=0.75)
   }
-  title(z$label,cex.main=1.05,font.main=2)
+  title(z$label,cex.main=1.05,font.main=2,line=1.2)
 }
 
 # Create the exploratory collection and individual outcome images.
@@ -283,7 +283,7 @@ binary_summary <- function(labels, direction="adverse", last_panel=FALSE) {
     heterow <- pooledrow-.85
     g[[i]] <- list(z=z,rows=studyrows,poolrow=pooledrow,
                    hetrow=heterow,col=colour_for(i))
-    cursor <- heterow-1.2
+    cursor <- heterow-.5
   }
 
   yi <- unlist(lapply(g,function(a)a$z$pool$yi))
@@ -325,7 +325,7 @@ continuous_summary <- function() {
     pooledrow <- min(studyrows)-.85; heterow <- pooledrow-.85
     g[[i]] <- list(z=z,rows=studyrows,poolrow=pooledrow,
                    hetrow=heterow,col=colour_for(i))
-    cursor <- heterow-1.2
+    cursor <- heterow-.5
   }
   yi <- unlist(lapply(g,function(a)a$z$smd$yi))
   vi <- unlist(lapply(g,function(a)a$z$smd$vi))
