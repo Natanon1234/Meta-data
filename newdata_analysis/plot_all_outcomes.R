@@ -157,7 +157,7 @@ plot_binary <- function(z) {
       ilab=ilab,ilab.lab=ilab_labels,
       ilab.xpos=c(-9.5,-8,-6,-4.5),cex=0.75,
       header="Author(s) and Year",mlab="",shade=TRUE,xlab="",
-      ylim=c(-2,nrow(d)+3),top=3.5)
+      ylim=c(min(-2,nrow(d)-5),nrow(d)+3),top=3.5)
     text(c(-8.75,-5.25),res$k+2.8,c("EUS-CDS","ERCP"),cex=0.75,font=2)
     text(-16,-1,labels=heterogeneity_text(res),pos=4,cex=0.75)
   } else {
@@ -166,7 +166,7 @@ plot_binary <- function(z) {
       ilab=ilab,ilab.lab=ilab_labels,
       ilab.xpos=c(-9.5,-8,-6,-4.5),cex=0.75,
       header="Author(s) and Year",shade=TRUE,xlab="",
-      ylim=c(-3,nrow(d)+3),top=3.5)
+      ylim=c(min(-2,nrow(d)-5),nrow(d)+3),top=3.5)
     text(c(-8.75,-5.25),nrow(d)+2.8,c("EUS-CDS","ERCP"),cex=0.75,font=2)
     if (!is.null(z$res)) {
       addpoly(z$res,row=-1,atransf=exp,mlab="",efac=.55,cex=.82)
@@ -207,7 +207,7 @@ plot_continuous <- function(z) {
     forest(res,at=pretty(alim,n=4),alim=alim,xlim=xlim,textpos=textpos,
       ilab=ilab,ilab.lab=c("Mean (SD)","n","Mean (SD)","n"),
       ilab.xpos=xpos,cex=0.75,header="Author(s) and Year",mlab="",shade=TRUE,
-      ylim=c(-2,nrow(d)+3),top=3.5)
+      ylim=c(min(-2,nrow(d)-5),nrow(d)+3),top=3.5)
     text(c(mean(xpos[1:2]),mean(xpos[3:4])),res$k+2.8,
          c("EUS-CDS","ERCP"),cex=0.75,font=2)
     text(textpos[1],-1,labels=heterogeneity_text(res),pos=4,cex=0.75)
@@ -216,7 +216,7 @@ plot_continuous <- function(z) {
       at=pretty(alim,n=4),alim=alim,xlim=xlim,textpos=textpos,
       ilab=ilab,ilab.lab=c("Mean (SD)","n","Mean (SD)","n"),
       ilab.xpos=xpos,cex=0.75,header="Author(s) and Year",shade=TRUE,
-      ylim=c(0,nrow(d)+3),top=3.5)
+      ylim=c(min(-2,nrow(d)-5),nrow(d)+3),top=3.5)
     text(c(mean(xpos[1:2]),mean(xpos[3:4])),nrow(d)+2.8,
          c("EUS-CDS","ERCP"),cex=0.75,font=2)
     text(textpos[1],-1,labels="Single-study outcome; no pooled estimate",
