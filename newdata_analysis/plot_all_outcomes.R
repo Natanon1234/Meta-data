@@ -376,13 +376,18 @@ add_model <- function(label,measure,res,studies) {
     p=res$pval,Q=res$QE,Q_df=res$k-res$p,Q_p=res$QEp,
     I2=res$I2,tau2=res$tau2,studies=paste(studies,collapse=" | "))
 }
-interpret <- function(measure,est,lo,hi,event_only=FALSE) {
+interpret <- function(measure,est,lo,hi,event_only=FALSE,success=FALSE) {
   if (event_only) return("Descriptive event-count ratio only; repeat events may occur and this is not a patient-level risk.")
   null <- if (measure=="RR") 1 else 0
   if (lo<=null && hi>=null) return("No clear difference detected; the confidence interval includes the null.")
-  if (measure=="RR" && est<1) return("The estimate favours EUS-CDS and the confidence interval excludes the null.")
-  if (measure=="RR" && est>1) return("The estimate favours ERCP (control) and the confidence interval excludes the null.")
-  if (measure!="RR" && est<0) return("The estimate indicates a lower value with EUS-CDS and the confidence interval excludes no difference.")
+  if (measure=="RR") {
+    favours_eus <- if (success) est>1 else est<1
+    return(if (favours_eus)
+      "The estimate favours EUS-CDS and the confidence interval excludes the null."
+    else
+      "The estimate favours ERCP (control) and the confidence interval excludes the null.")
+  }
+  if (est<0) return("The estimate indicates a lower value with EUS-CDS and the confidence interval excludes no difference.")
   "The estimate indicates a lower value with ERCP and the confidence interval excludes no difference."
 }
 conclusions <- list()
@@ -393,7 +398,8 @@ for (z in binary) {
     conclusions[[length(conclusions)+1]] <- data.frame(
       outcome=z$label,measure="RR",k=z$res$k,estimate=row$estimate,
       ci_low=row$ci_low,ci_high=row$ci_high,p=row$p,
-      conclusion=interpret("RR",row$estimate,row$ci_low,row$ci_high))
+      conclusion=interpret("RR",row$estimate,row$ci_low,row$ci_high,
+        success=z$label %in% c("Clinical success (stent)","Technical success (stent)","R0 resection rate")))
   } else {
     conclusions[[length(conclusions)+1]] <- data.frame(
       outcome=z$label,measure=if(z$event_only)"event-count ratio" else "RR",
