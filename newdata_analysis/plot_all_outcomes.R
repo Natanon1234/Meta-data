@@ -312,7 +312,12 @@ binary_summary <- function(labels, direction="adverse") {
 # Continuous summary uses standardised mean differences for a common axis;
 # each outcome has its own pool. No overall continuous pool is calculated.
 continuous_summary <- function() {
-  groups <- Filter(function(z)!is.null(z$smd_res),cont_models)
+  # Graphical-abstract summary is restricted to the key perioperative outcomes.
+  # All other continuous outcomes remain available in individual exploratory plots.
+  key_continuous <- c("Operative time (min)",
+                      "Postoperative length of stay (days)")
+  groups <- Filter(function(z)!is.null(z$smd_res) && z$label %in% key_continuous,
+                   cont_models)
   cursor <- 0; g <- vector("list",length(groups))
   for (i in seq_along(groups)) {
     z <- groups[[i]]; k <- nrow(z$smd)
@@ -361,23 +366,22 @@ save_plot <- function(stem,draw,width,height) {
 
 figure1 <- function() {
   par(oma=c(.6,.5,2,.5))
-  layout(matrix(1:2,ncol=1),heights=c(1.1,2))
-  binary_summary(c(popf,"Major postoperative complications",
-    "Any postoperative complication","Postoperative mortality after PD"),"adverse")
-  binary_summary(c("Minor postoperative complications","Biliary leak",
-    "Delayed gastric emptying","Postoperative hemorrhage",
-    "Gastric/biliary/digestive fistula (PD)",
-    "Intra-abdominal infection/abscess (PD)","Readmission","Stent dysfunction"),"adverse")
-  mtext("Postoperative Whipple outcomes: EUS-CDS versus ERCP",
+  layout(matrix(1:2,ncol=1),heights=c(1,1))
+  # Key postoperative outcomes only; retain two balanced panels.
+  binary_summary(c(popf,"Major postoperative complications"),"adverse")
+  binary_summary(c("Any postoperative complication",
+                   "Postoperative mortality after PD"),"adverse")
+  mtext("Key postoperative Whipple outcomes: EUS-CDS versus ERCP",
         side=3,outer=TRUE,line=.35,cex=1.15,font=2)
 }
 figure2 <- function() {
   par(oma=c(.6,.5,2,.5))
-  layout(matrix(1:2,ncol=1),heights=c(1,1.45))
+  layout(matrix(1:2,ncol=1),heights=c(1,1))
+  # Key success/resection outcomes and the principal perioperative measures.
   binary_summary(c("Clinical success (stent)","Technical success (stent)",
                    "R0 resection rate"),"success")
   continuous_summary()
-  mtext("Procedural and perioperative outcomes: EUS-CDS versus ERCP",
+  mtext("Key procedural and perioperative outcomes: EUS-CDS versus ERCP",
         side=3,outer=TRUE,line=.35,cex=1.15,font=2)
 }
 save_plot(file.path(out,"figures/summary/Summary_Figure_1_Postoperative"),figure1,16,18)
