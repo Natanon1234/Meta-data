@@ -275,7 +275,7 @@ binary_summary <- function(labels, direction="adverse") {
 
   cursor <- 0; g <- vector("list",length(groups))
   for (i in seq_along(groups)) {
-    z <- groups[[i]]; k <- nrow(z$data)
+    z <- groups[[i]]; k <- nrow(z$pool)
     studyrows <- cursor-seq_len(k)
     pooledrow <- min(studyrows)-.7
     heterow <- pooledrow-.65
@@ -284,12 +284,12 @@ binary_summary <- function(labels, direction="adverse") {
     cursor <- heterow-1.05
   }
 
-  yi <- unlist(lapply(g,function(a)a$z$data$yi))
-  vi <- unlist(lapply(g,function(a)a$z$data$vi))
-  slab <- unlist(lapply(g,function(a)a$z$raw$Study))
+  yi <- unlist(lapply(g,function(a)a$z$pool$yi))
+  vi <- unlist(lapply(g,function(a)a$z$pool$vi))
+  slab <- unlist(lapply(g,function(a)a$z$pool$slab))
   rows <- unlist(lapply(g,function(a)a$rows))
   ilab <- do.call(rbind,lapply(g,function(a) {
-    d <- a$z$raw
+    d <- a$z$pool
     cbind(d$Exp_value,d$Exp_n-d$Exp_value,d$Ctrl_value,d$Ctrl_n-d$Ctrl_value)
   }))
   studycols <- unlist(lapply(g,function(a)rep(a$col,length(a$rows))))
