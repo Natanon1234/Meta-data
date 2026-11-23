@@ -293,7 +293,7 @@ binary_summary <- function(labels, direction="adverse", last_panel=FALSE) {
   studycols <- unlist(lapply(g,function(a)rep(a$col,length(a$rows))))
   top <- max(rows)
   bottom <- min(vapply(g,function(a)a$hetrow,numeric(1)))
-  par(mar=c(if (last_panel) 5.0 else 3.0,.35,.8,.35),family="sans")
+  par(mar=c(if (last_panel) 6.2 else 3.0,.35,.8,.35),family="sans")
   forest(yi,vi=vi,slab=slab,rows=rows,atransf=exp,
     at=log(c(0.05,0.25,1,4)),xlim=c(-11,6),textpos=c(-10.8,5.2),
     cex=.92,header="Author(s) and Year",xlab="",
@@ -338,7 +338,7 @@ continuous_summary <- function() {
     vapply(g,function(a)a$z$smd_res$ci.lb,numeric(1)),
     vapply(g,function(a)a$z$smd_res$ci.ub,numeric(1)),0))
   alim <- lim+c(-.12,.12)*diff(lim)
-  par(mar=c(5.2,.35,.8,.35),family="sans")
+  par(mar=c(6.2,.35,.8,.35),family="sans")
   forest(yi,vi=vi,slab=slab,rows=rows,at=pretty(alim,n=5),alim=alim,
     xlim=c(-11,6),textpos=c(-10.8,5.2),cex=.92,annotate=TRUE,
     header="Author(s) and Year",xlab="Hedges g (EUS-CDS minus ERCP)",
@@ -388,8 +388,8 @@ figure2 <- function() {
   mtext("Key procedural and perioperative outcomes: EUS-CDS versus ERCP",
         side=3,outer=TRUE,line=.35,cex=1.35,font=2)
 }
-save_plot(file.path(out,"figures/summary/Summary_Figure_1_Postoperative"),figure1,13.5,17.5)
-save_plot(file.path(out,"figures/summary/Summary_Figure_2_Procedural"),figure2,13.5,13.7)
+save_plot(file.path(out,"figures/summary/Summary_Figure_1_Postoperative"),figure1,13.5,17.8)
+save_plot(file.path(out,"figures/summary/Summary_Figure_2_Procedural"),figure2,13.5,14.0)
 
 # Complete model table and a plain-language interpretation for every variable.
 tab <- list()
