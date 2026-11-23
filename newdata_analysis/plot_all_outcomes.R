@@ -140,6 +140,10 @@ favours_rr <- function(success=FALSE) {
   mtext(right,side=1,at=log(4),line=2.4,adj=1,cex=.78,font=2)
 }
 
+add_header_rule <- function(plot, top=3.5) {
+  abline(h=plot$ylim[2]-(top-1),lty="solid")
+}
+
 plot_binary <- function(z) {
   d <- z$data; raw <- z$raw
   ilab <- if (z$event_only) {
@@ -153,11 +157,13 @@ plot_binary <- function(z) {
   par(mar=c(6.2,.5,5.0,.5),family="sans")
   if (!is.null(z$res) && nrow(z$pool)==nrow(d)) {
     res <- z$res
-    forest(res,atransf=exp,at=log(c(0.05,0.25,1,4)),xlim=c(-16,6),
+    fp <- forest(res,atransf=exp,at=log(c(0.05,0.25,1,4)),xlim=c(-16,6),
       ilab=ilab,ilab.lab=ilab_labels,
       ilab.xpos=c(-9.5,-8,-6,-4.5),cex=0.75,
       header="Author(s) and Year",mlab="",shade=TRUE,xlab="",
-      ylim=c(min(-2,nrow(d)-5),nrow(d)+3),top=3.5)
+      ylim=c(min(-2,nrow(d)-5),nrow(d)+3),top=3.5,
+      lty=c("solid","dotted","blank"))
+    add_header_rule(fp)
     text(c(-8.75,-5.25),res$k+2.8,c("EUS-CDS","ERCP"),cex=0.75,font=2)
     text(-16,-1,labels=heterogeneity_text(res),pos=4,cex=0.75)
   } else {
@@ -204,10 +210,12 @@ plot_continuous <- function(z) {
 
   if (!is.null(z$res)) {
     res <- z$res
-    forest(res,at=pretty(alim,n=4),alim=alim,xlim=xlim,textpos=textpos,
+    fp <- forest(res,at=pretty(alim,n=4),alim=alim,xlim=xlim,textpos=textpos,
       ilab=ilab,ilab.lab=c("Mean (SD)","n","Mean (SD)","n"),
       ilab.xpos=xpos,cex=0.75,header="Author(s) and Year",mlab="",shade=TRUE,
-      ylim=c(min(-2,nrow(d)-5),nrow(d)+3),top=3.5)
+      ylim=c(min(-2,nrow(d)-5),nrow(d)+3),top=3.5,
+      lty=c("solid","dotted","blank"))
+    add_header_rule(fp)
     text(c(mean(xpos[1:2]),mean(xpos[3:4])),res$k+2.8,
          c("EUS-CDS","ERCP"),cex=0.75,font=2)
     text(textpos[1],-1,labels=heterogeneity_text(res),pos=4,cex=0.75)
