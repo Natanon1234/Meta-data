@@ -160,7 +160,7 @@ plot_binary <- function(z) {
     fp <- forest(res,atransf=exp,at=log(c(0.05,0.25,1,4)),xlim=c(-16,6),
       ilab=ilab,ilab.lab=ilab_labels,
       ilab.xpos=c(-9.5,-8,-6,-4.5),cex=0.75,
-      header="Author(s) and Year",mlab="",shade=TRUE,xlab="",
+      header="First Author and Year",mlab="",shade=TRUE,xlab="",
       ylim=c(min(-3,nrow(d)-5),nrow(d)+3),top=3.5,
       lty=c("solid","dotted","blank"))
     add_header_rule(fp)
@@ -171,7 +171,7 @@ plot_binary <- function(z) {
       atransf=exp,at=log(c(0.05,0.25,1,4)),xlim=c(-16,6),
       ilab=ilab,ilab.lab=ilab_labels,
       ilab.xpos=c(-9.5,-8,-6,-4.5),cex=0.75,
-      header="Author(s) and Year",shade=TRUE,xlab="",
+      header="First Author and Year",shade=TRUE,xlab="",
       ylim=c(min(-3,nrow(d)-5),nrow(d)+3),top=3.5)
     text(c(-8.75,-5.25),nrow(d)+2.8,c("EUS-CDS","ERCP"),cex=0.75,font=2)
     if (!is.null(z$res)) {
@@ -212,7 +212,7 @@ plot_continuous <- function(z) {
     res <- z$res
     fp <- forest(res,at=pretty(alim,n=4),alim=alim,xlim=xlim,textpos=textpos,
       ilab=ilab,ilab.lab=c("Mean (SD)","n","Mean (SD)","n"),
-      ilab.xpos=xpos,cex=0.75,header="Author(s) and Year",mlab="",shade=TRUE,
+      ilab.xpos=xpos,cex=0.75,header="First Author and Year",mlab="",shade=TRUE,
       ylim=c(min(-3,nrow(d)-5),nrow(d)+3),top=3.5,
       lty=c("solid","dotted","blank"))
     add_header_rule(fp)
@@ -223,7 +223,7 @@ plot_continuous <- function(z) {
     forest(d$yi,vi=d$vi,slab=paste(z$raw$Study),
       at=pretty(alim,n=4),alim=alim,xlim=xlim,textpos=textpos,
       ilab=ilab,ilab.lab=c("Mean (SD)","n","Mean (SD)","n"),
-      ilab.xpos=xpos,cex=0.75,header="Author(s) and Year",shade=TRUE,
+      ilab.xpos=xpos,cex=0.75,header="First Author and Year",shade=TRUE,
       ylim=c(min(-3,nrow(d)-5),nrow(d)+3),top=3.5)
     text(c(mean(xpos[1:2]),mean(xpos[3:4])),nrow(d)+2.8,
          c("EUS-CDS","ERCP"),cex=0.75,font=2)
@@ -291,7 +291,7 @@ binary_summary <- function(labels, direction="adverse", last_panel=FALSE) {
   par(mar=c(if (last_panel) 6.2 else 3.0,.35,.8,.35),family="sans")
   forest(yi,vi=vi,slab=slab,rows=rows,atransf=exp,
     at=log(c(0.05,0.25,1,4)),xlim=c(-11,6),textpos=c(-10.8,5.2),
-    cex=.92,header="Author(s) and Year",xlab="",
+    cex=.92,header="First Author and Year",xlab="",
     shade=TRUE,col=studycols,colci=studycols,
     ylim=c(bottom-1.8,top+3.0),top=3.5,lty=c("solid","dotted","blank"))
 
@@ -332,7 +332,7 @@ continuous_summary <- function() {
   par(mar=c(6.2,.35,.8,.35),family="sans")
   forest(yi,vi=vi,slab=slab,rows=rows,at=pretty(alim,n=5),alim=alim,
     xlim=c(-11,6),textpos=c(-10.8,5.2),cex=.92,annotate=TRUE,
-    header="Author(s) and Year",xlab="Hedges g (EUS-CDS minus ERCP)",
+    header="First Author and Year",xlab="Hedges g (EUS-CDS minus ERCP)",
     shade=TRUE,col=studycols,colci=studycols,
     ylim=c(bottom-1.8,top+3.0),top=3.5,lty=c("solid","dotted","blank"))
   for (a in g) {
