@@ -146,8 +146,8 @@ heterogeneity_text <- function(res) {
 favours_rr <- function(success=FALSE) {
   left <- if (success) "Favours ERCP (control)" else "Favours EUS-CDS"
   right <- if (success) "Favours EUS-CDS" else "Favours ERCP (control)"
-  mtext(left,side=1,at=log(.05),line=2.2,adj=0,cex=.75,font=2)
-  mtext(right,side=1,at=log(4),line=2.2,adj=1,cex=.75,font=2)
+  mtext(left,side=1,at=log(.05),line=2.0,adj=0,cex=.9,font=2)
+  mtext(right,side=1,at=log(4),line=2.0,adj=1,cex=.9,font=2)
 }
 
 # One exploratory plot per labelled binary outcome.
@@ -293,18 +293,18 @@ binary_summary <- function(labels, direction="adverse") {
   studycols <- unlist(lapply(g,function(a)rep(a$col,length(a$rows))))
   top <- max(rows)
   bottom <- min(vapply(g,function(a)a$hetrow,numeric(1)))
-  par(mar=c(4.8,.5,2.4,.5),family="sans")
+  par(mar=c(4.2,.35,1.8,.35),family="sans")
   forest(yi,vi=vi,slab=slab,rows=rows,atransf=exp,
     at=log(c(0.05,0.25,1,4)),xlim=c(-11,6),textpos=c(-10.8,5.2),
-    cex=.75,header="Author(s) and Year",xlab="",
+    cex=.92,header="Author(s) and Year",xlab="",
     shade=TRUE,col=studycols,colci=studycols,
-    ylim=c(bottom-1.1,top+4.4))
+    ylim=c(bottom-.65,top+3.0))
 
   for (a in g) {
-    text(-10.8,a$poolrow,a$z$label,adj=c(0,.5),cex=.78,font=2,col=a$col)
+    text(-10.8,a$poolrow,a$z$label,adj=c(0,.5),cex=.98,font=2,col=a$col)
     addpoly(a$z$res,row=a$poolrow,atransf=exp,mlab="",annotate=TRUE,
-            col=a$col,border=a$col,efac=.55,cex=.82)
-    text(-10.8,a$hetrow,labels=heterogeneity_text(a$z$res),pos=4,cex=.66)
+            col=a$col,border=a$col,efac=.65,cex=.95)
+    text(-10.8,a$hetrow,labels=heterogeneity_text(a$z$res),pos=4,cex=.82)
   }
   favours_rr(direction=="success")
 }
@@ -338,17 +338,17 @@ continuous_summary <- function() {
     vapply(g,function(a)a$z$smd_res$ci.lb,numeric(1)),
     vapply(g,function(a)a$z$smd_res$ci.ub,numeric(1)),0))
   alim <- lim+c(-.12,.12)*diff(lim)
-  par(mar=c(4.8,.5,2.4,.5),family="sans")
+  par(mar=c(4.2,.35,1.8,.35),family="sans")
   forest(yi,vi=vi,slab=slab,rows=rows,at=pretty(alim,n=5),alim=alim,
-    xlim=c(-11,6),textpos=c(-10.8,5.2),cex=.75,
+    xlim=c(-11,6),textpos=c(-10.8,5.2),cex=.92,annotate=TRUE,annotate=TRUE,
     header="Author(s) and Year",xlab="Hedges g (EUS-CDS minus ERCP)",
     shade=TRUE,col=studycols,colci=studycols,
-    ylim=c(bottom-1.1,top+4.4))
+    ylim=c(bottom-.65,top+3.0))
   for (a in g) {
-    text(-10.8,a$poolrow,a$z$label,adj=c(0,.5),cex=.78,font=2,col=a$col)
+    text(-10.8,a$poolrow,a$z$label,adj=c(0,.5),cex=.98,font=2,col=a$col)
     addpoly(a$z$smd_res,row=a$poolrow,mlab="",annotate=TRUE,
-            col=a$col,border=a$col,efac=.55,cex=.82)
-    text(-10.8,a$hetrow,labels=heterogeneity_text(a$z$smd_res),pos=4,cex=.66)
+            col=a$col,border=a$col,efac=.65,cex=.95)
+    text(-10.8,a$hetrow,labels=heterogeneity_text(a$z$smd_res),pos=4,cex=.82)
   }
 
 }
@@ -372,7 +372,7 @@ figure1 <- function() {
   binary_summary(c("Any postoperative complication",
                    "Postoperative mortality after PD"),"adverse")
   mtext("Key postoperative Whipple outcomes: EUS-CDS versus ERCP",
-        side=3,outer=TRUE,line=.35,cex=1.15,font=2)
+        side=3,outer=TRUE,line=.35,cex=1.35,font=2)
 }
 figure2 <- function() {
   par(oma=c(.6,.5,2,.5))
@@ -382,10 +382,10 @@ figure2 <- function() {
                    "R0 resection rate"),"success")
   continuous_summary()
   mtext("Key procedural and perioperative outcomes: EUS-CDS versus ERCP",
-        side=3,outer=TRUE,line=.35,cex=1.15,font=2)
+        side=3,outer=TRUE,line=.35,cex=1.35,font=2)
 }
-save_plot(file.path(out,"figures/summary/Summary_Figure_1_Postoperative"),figure1,16,18)
-save_plot(file.path(out,"figures/summary/Summary_Figure_2_Procedural"),figure2,16,15)
+save_plot(file.path(out,"figures/summary/Summary_Figure_1_Postoperative"),figure1,13.5,11.5)
+save_plot(file.path(out,"figures/summary/Summary_Figure_2_Procedural"),figure2,13.5,11.5)
 
 # Complete model table and a plain-language interpretation for every variable.
 tab <- list()
