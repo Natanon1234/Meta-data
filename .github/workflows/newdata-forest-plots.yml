@@ -56,6 +56,6 @@ jobs:
             newdata_analysis/model_summary.csv
             newdata_analysis/outcome_conclusions.csv
             newdata_analysis/data_quality_and_methods.txt
-            newdata_analysis/data_change_log.csv
+            newdata_analysis/original_to_current_data_diff.csv
           if-no-files-found: error
           retention-days: 30

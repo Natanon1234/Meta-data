@@ -23,7 +23,7 @@ The script reads `newdata.csv` and produces individual outcome forests, two two-
 
 ## Data provenance
 
-`data_change_log.csv` records the row-level differences from the original uploaded `newdata.csv`, including changed values, added rows, removed duplicate rows and column changes. `Source_outcome` retains the source endpoint wording alongside the harmonized analysis label.
+`data_change_log.csv` retains the cumulative, source-annotated change history. `original_to_current_data_diff.csv` is an exact comparison of the first committed CSV with the current file, listing every changed field, added row and removed row. `Source_outcome` retains the source endpoint wording alongside the harmonized analysis label.
 
 The original file contained 65 rows; the final extract contains 67 unique study-outcome rows. Two duplicate Fritzsche records were removed: a second copy of the surgical-site-infection counts and a second copy of intraoperative blood loss. Four distinct endpoints were added: Chen technical success; Janet time to surgery without neoadjuvant therapy; Janet time to surgery after neoadjuvant therapy; and Janet gastric fistula.
 
@@ -32,6 +32,6 @@ The original file contained 65 rows; the final extract contains 67 unique study-
 - `figures/exploratory/All_Exploratory_Outcomes.pdf`: all individual forests; individual PNGs are also saved.
 - `figures/summary/Summary_Figure_1_Postoperative` and `Summary_Figure_2_Procedural`: PDF, 400-dpi PNG and TIFF.
 - `model_summary.csv`, `outcome_conclusions.csv`, `continuous_sensitivity_excluding_Chen.csv`.
-- `continuous_analysis_data.csv`, `conversion_audit.csv`, `data_quality_and_methods.txt`, `data_change_log.csv`.
+- `continuous_analysis_data.csv`, `conversion_audit.csv`, `data_quality_and_methods.txt`, `data_change_log.csv`, `original_to_current_data_diff.csv`.
 
 All comparisons are crude arm-level estimates across observational studies and one small randomized trial. Definitions, populations, follow-up and treatment pathways differ. Confidence intervals can be optimistic with only two to four studies. Non-significance is not evidence of equivalence or non-inferiority.
