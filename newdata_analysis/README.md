@@ -1,4 +1,4 @@
-# Whipple outcomes: EUS-CDS versus ERCP
+# EUS-CDS vs ERCP before pancreaticoduodenectomy
 
 Run from the repository root:
 
@@ -7,32 +7,31 @@ install.packages(c("metafor", "estmeansd"))
 Rscript --vanilla newdata_analysis/plot_all_outcomes.R
 ```
 
-The script reads `newdata.csv` and creates one exploratory forest plot per endpoint plus two two-panel summary figures. It exports model estimates, outcome-level conclusions, continuous-data conversions, and a methods/caveats file.
-
-## Plot layout
-
-Exploratory forests follow the supplied BCG template. `metafor::forest()` places the study-label and `ilab.lab` headers using its native `header`, `top`, and `ilab.lab` arguments. Arm-group labels retain the BCG row coordinate (`k + 2.8`). The summary figures omit numeric arm-data columns but preserve study labels, outcome-specific colours, individual pooled diamonds, confidence intervals, and the right-hand estimate column.
+The script reads `newdata.csv` and produces individual outcome forests, two two-panel summary figures, model tables, continuous-data conversion audits and methods notes.
 
 ## Analysis
 
-- Each endpoint is modelled separately. Different clinical outcomes are never combined into one pooled estimate.
-- Binary endpoints use risk ratios from event counts and denominators, with a 0.5 continuity correction only for zero cells. The model call is `rma(yi, vi, data=...)` (default REML and normal-based inference; no Hartung–Knapp adjustment).
-- Continuous endpoints are analysed as mean differences in native units. Reported mean/SD values are retained; medians/IQRs use the QE conversion in `estmeansd`; the Fritzsche mean and 95% bootstrap CI are converted approximately to an SD. The continuous summary displays separate Hedges g models for operative time and postoperative length of stay on a common axis.
-- The postoperative summary shows POPF, major complications, any postoperative complication, mortality, biliary leak, delayed gastric emptying, postoperative hemorrhage, and intra-abdominal infection/abscess. The procedural summary shows clinical success, technical success, R0 resection, operative time, and postoperative length of stay. Less central endpoints remain in the exploratory collection.
-- Broad POPF includes Janet 2023 although its grade was not stated; the strict grade B/C sensitivity analysis excludes Janet.
-- Chen operative time and postoperative LOS retain the Supplementary Table 4 headings n=73/71, although the main trial reports PD in only 6/73 vs 4/71. These values are therefore not clearly surgery-only; interpret cautiously. The supplied postoperative-LOS ERCP SD of 9.3 is retained.
-- Chen 1-year stent dysfunction is corrected to the full ITT count (7/73 vs 7/71). Because the trial includes patients who did not undergo PD, it is shown separately and excluded from the PD-only pooled dysfunction estimate.
-- Fritzsche postoperative LOS uses outcome-specific n=40/121; time to surgery without neoadjuvant therapy uses n=32/70; R0 denominators 38/118 are inferred from the reported percentages. Surgical site infection is kept separate from intra-abdominal infection/abscess.
-- Janet clinical success uses n=28/114 and technical success n=28/127 (denominators implied by reported percentages). Postoperative LOS uses n=28/128, mortality n=27/128, and delayed gastric emptying n=27/127. Time to start neoadjuvant treatment (n=5/31), surgery without neoadjuvant treatment (n=23/97), and surgery after neoadjuvant treatment (n=5/31) are distinct intervals. Biliary and gastric fistulas are recorded separately.
-- Belfil continuous-outcome denominators are not separately reported; arm Ns 32/78 are assumed.
-- Drainage AE and drainage pancreatitis may include repeat events; they are descriptive only and are not pooled as patient-level risks.
+- Each outcome has its own random-effects model; unlike outcomes are not combined.
+- Binary outcomes use risk ratios; a 0.5 continuity correction is used only for zero cells.
+- Continuous outcomes use mean differences in native units. Median/IQR conversions use the QE method from `estmeansd`; the Fritzsche bootstrap CI-to-SD conversion is approximate.
+- Models use `rma(yi, vi, data=...)`: default REML and normal-based inference, without Hartung–Knapp adjustment.
+- Summary Figure 1 shows POPF, major and any postoperative complications, mortality, biliary leak, delayed gastric emptying, hemorrhage and intra-abdominal infection/abscess. Figure 2 shows clinical and technical success, R0 resection, operative time and postoperative stay. Every diamond is an outcome-specific estimate.
+- The continuous summary uses separate Hedges g models for operative time and postoperative stay. `continuous_sensitivity_excluding_Chen.csv` repeats their MD and Hedges g models without Chen because the RCT reports only 6/73 and 4/71 pancreaticoduodenectomies while Supplementary Table 4 labels the surgery outcomes with n=73/71.
+- Broad POPF includes Janet 2023 although its grade was not stated; strict grade B/C sensitivity excludes Janet.
+- Chen's full-ITT stent-dysfunction counts are shown descriptively but excluded from the PD-only dysfunction pool. Drainage AE and pancreatitis may include repeat events and are not pooled as patient-level risks.
+- Several study-specific denominators are outcome-specific or inferred from published percentages. Their provenance is recorded in each CSV row and in `data_quality_and_methods.txt`.
 
-All binary estimates are crude arm-level comparisons. Study populations, definitions, follow-up, and treatment pathways differ. A confidence interval crossing the null does not demonstrate equivalence or non-inferiority.
+## Data provenance
+
+`data_change_log.csv` records the row-level differences from the original uploaded `newdata.csv`, including changed values, added rows, removed duplicate rows and column changes. `Source_outcome` retains the source endpoint wording alongside the harmonized analysis label.
+
+The original file contained 65 rows; the final extract contains 67 unique study-outcome rows. Two duplicate Fritzsche records were removed: a second copy of the surgical-site-infection counts and a second copy of intraoperative blood loss. Four distinct endpoints were added: Chen technical success; Janet time to surgery without neoadjuvant therapy; Janet time to surgery after neoadjuvant therapy; and Janet gastric fistula.
 
 ## Outputs
 
-- `figures/exploratory/All_Exploratory_Outcomes.pdf` and individual exploratory PNGs.
-- `figures/summary/Summary_Figure_1_Postoperative`: PDF, 400-dpi PNG, and TIFF.
-- `figures/summary/Summary_Figure_2_Procedural`: PDF, 400-dpi PNG, and TIFF.
-- `model_summary.csv`, `outcome_conclusions.csv`, `continuous_analysis_data.csv`, `conversion_audit.csv`, and `data_quality_and_methods.txt`.
-- `data_change_log.csv`: cumulative row-level record of changes to the original extracted CSV, including old/new values and source rationale.
+- `figures/exploratory/All_Exploratory_Outcomes.pdf`: all individual forests; individual PNGs are also saved.
+- `figures/summary/Summary_Figure_1_Postoperative` and `Summary_Figure_2_Procedural`: PDF, 400-dpi PNG and TIFF.
+- `model_summary.csv`, `outcome_conclusions.csv`, `continuous_sensitivity_excluding_Chen.csv`.
+- `continuous_analysis_data.csv`, `conversion_audit.csv`, `data_quality_and_methods.txt`, `data_change_log.csv`.
+
+All comparisons are crude arm-level estimates across observational studies and one small randomized trial. Definitions, populations, follow-up and treatment pathways differ. Confidence intervals can be optimistic with only two to four studies. Non-significance is not evidence of equivalence or non-inferiority.
