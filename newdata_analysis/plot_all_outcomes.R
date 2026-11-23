@@ -146,8 +146,8 @@ heterogeneity_text <- function(res) {
 favours_rr <- function(success=FALSE) {
   left <- if (success) "Favours ERCP (control)" else "Favours EUS-CDS"
   right <- if (success) "Favours EUS-CDS" else "Favours ERCP (control)"
-  mtext(left,side=1,at=log(.05),line=1.35,adj=0,cex=.75,font=2)
-  mtext(right,side=1,at=log(4),line=1.35,adj=1,cex=.75,font=2)
+  mtext(left,side=1,at=log(.05),line=1.75,adj=0,cex=.75,font=2)
+  mtext(right,side=1,at=log(4),line=1.75,adj=1,cex=.75,font=2)
 }
 
 # One exploratory plot per labelled binary outcome.
@@ -185,15 +185,6 @@ plot_binary <- function(z) {
     success <- z$label %in% c("Clinical success (stent)","Technical success (stent)","R0 resection rate")
     favours_rr(success)
   }
-  if (z$label==popf)
-    mtext("Janet 2023 included in broad POPF although grade is unstated; strict B/C sensitivity excludes Janet.",
-          side=1,line=2.35,cex=.68)
-  if (z$label=="Stent dysfunction")
-    mtext("Chen 2023 1-year resectable-only subset shown but excluded from the pooled model.",
-          side=1,line=2.35,cex=.68)
-  if (z$event_only)
-    mtext("Event counts may include repeat events; this is not a patient-level risk estimate.",
-          side=1,line=2.35,cex=.68)
 }
 
 # One exploratory plot per continuous outcome, retaining the same BCG layout.
@@ -291,7 +282,7 @@ binary_summary <- function(labels, direction="adverse") {
   forest(yi,vi=vi,slab=slab,rows=rows,atransf=exp,
     at=log(c(0.05,0.25,1,4)),xlim=c(-16,6),
     ilab=ilab,ilab.lab=c("Events","No events","Events","No events"),
-    ilab.xpos=c(-9.5,-8,-6,-4.5),cex=.75,header="Author(s) and Year",
+    ilab.xpos=c(-9.5,-8,-6,-4.5),cex=.75,header="Author(s) and Year",xlab="Risk Ratio (log scale)",
     mlab="",shade=TRUE,col=studycols,colci=studycols,
     ylim=c(bottom-1.1,top+4.4))
 
@@ -338,6 +329,7 @@ continuous_summary <- function() {
   forest(yi,vi=vi,slab=slab,rows=rows,at=pretty(alim,n=5),alim=alim,
     xlim=c(-16,6),ilab=ilab,ilab.lab=c("Mean (SD)","n","Mean (SD)","n"),
     ilab.xpos=c(-9.5,-8,-6,-4.5),cex=.75,header="Author(s) and Year",
+    xlab="Hedges g (EUS-CDS minus ERCP)",xlab="Risk Ratio (log scale)",
     mlab="",shade=TRUE,col=studycols,colci=studycols,
     ylim=c(bottom-1.1,top+4.4))
   text(c(-8.75,-5.25),top+2.8,c("EUS-CDS","ERCP"),cex=.75,font=2)
@@ -347,10 +339,7 @@ continuous_summary <- function() {
             col=a$col,border=a$col,efac=.55,cex=.82)
     text(-16,a$hetrow,labels=heterogeneity_text(a$z$smd_res),pos=4,cex=.66)
   }
-  mtext("Hedges g / standardised mean difference (EUS-CDS minus ERCP)",
-        side=1,line=3.0,cex=.78)
-  mtext("Negative values indicate lower values with EUS-CDS; drainage-to-surgery is a process measure.",
-        side=1,line=1.35,cex=.72)
+
 }
 
 save_plot <- function(stem,draw,width,height) {
