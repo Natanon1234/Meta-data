@@ -13,9 +13,10 @@ dir.create(file.path(out, "figures/summary"), recursive=TRUE, showWarnings=FALSE
 
 dat <- read.csv("newdata.csv", stringsAsFactors=FALSE, check.names=FALSE,
                 na.strings=c("", "NA"))
-required <- c("ES_number","Study","Outcome","Type","Exp_value","Exp_disp",
-              "Exp_n","Ctrl_value","Ctrl_disp","Ctrl_n","note")
-stopifnot(all(required %in% names(dat)), !anyDuplicated(dat$ES_number))
+required <- c("ES_number","Study","Outcome","Source_outcome","Type",
+              "Exp_value","Exp_disp","Exp_n","Ctrl_value","Ctrl_disp","Ctrl_n","note")
+stopifnot(all(required %in% names(dat)), !anyDuplicated(dat$ES_number),
+          !anyDuplicated(paste(dat$Study,dat$Outcome,sep="|")))
 for (v in c("Exp_value","Exp_n","Ctrl_value","Ctrl_n")) dat[[v]] <- as.numeric(dat[[v]])
 stopifnot(all(dat$Type %in% c("counts","mean+sd","mean+ci","med-iqr")))
 
@@ -426,6 +427,28 @@ if (!is.null(popf_strict)) {
     estimate=row$estimate,ci_low=row$ci_low,ci_high=row$ci_high,p=row$p,
     conclusion=interpret("RR",row$estimate,row$ci_low,row$ci_high))
 }
+# Sensitivity for key surgical continuous outcomes: omit Chen because PD Ns conflict.
+sensitivity <- list()
+for (nm in c("Operative time (min)","Postoperative length of stay (days)")) {
+  d <- continuous[continuous$Outcome==nm & continuous$Study!="Chen 2023 (ELEMENT)",]
+  for (measure in c("MD","SMD")) {
+    es <- if (measure=="MD") {
+      escalc(measure="MD",m1i=mean_eus,sd1i=sd_eus,n1i=n_eus,
+             m2i=mean_ercp,sd2i=sd_ercp,n2i=n_ercp,data=d)
+    } else {
+      escalc(measure="SMD",m1i=mean_eus,sd1i=sd_eus,n1i=n_eus,
+             m2i=mean_ercp,sd2i=sd_ercp,n2i=n_ercp,data=d)
+    }
+    res <- if (nrow(es)>=2) rma(yi,vi,data=es) else NULL
+    if (!is.null(res)) sensitivity[[length(sensitivity)+1]] <- data.frame(
+      outcome=nm,analysis="Chen excluded",measure=measure,k=res$k,
+      estimate=as.numeric(res$b),ci_low=res$ci.lb,ci_high=res$ci.ub,
+      p=res$pval,Q=res$QE,Q_df=res$k-res$p,Q_p=res$QEp,
+      I2=res$I2,tau2=res$tau2,studies=paste(d$Study,collapse=" | "))
+  }
+}
+write.csv(do.call(rbind,sensitivity),file.path(out,"continuous_sensitivity_excluding_Chen.csv"),row.names=FALSE)
+
 write.csv(do.call(rbind,tab),file.path(out,"model_summary.csv"),row.names=FALSE)
 write.csv(do.call(rbind,conclusions),file.path(out,"outcome_conclusions.csv"),row.names=FALSE)
 
@@ -436,7 +459,7 @@ writeLines(c(
   "Continuous conversions: reported mean/SD retained; medians/IQR use estmeansd QE; Fritzsche mean 95% bootstrap CI converted approximately to SD.",
   "The model call follows the supplied example: rma(yi, vi, data=...). Default REML and normal-based inference; no Hartung-Knapp adjustment.",
   "Broad POPF includes Janet 2023 although grade was not stated; strict grade B/C sensitivity excludes Janet.",
-  "Chen operative time and postoperative LOS retain the Supplementary Table 4 headings n=73/71, although the main trial reports PD in only 6/73 vs 4/71; interpret cautiously. Chen postoperative LOS control SD=9.3.",
+  "Chen operative time and postoperative LOS retain Supplementary Table 4 headings n=73/71, although the main trial reports PD in only 6/73 vs 4/71; interpret cautiously. Chen LOS control SD=9.3. A sensitivity file repeats the MD and Hedges g models without Chen.",
   "Fritzsche postoperative LOS uses n=40/121; time to surgery without neoadjuvant therapy uses n=32/70; R0 denominators 38/118 are inferred from reported percentages. Surgical site infection is kept separate from intra-abdominal infection.",
   "Janet clinical success uses n=28/114 and technical success n=28/127; postoperative LOS remains n=28/128, mortality n=27/128, and delayed gastric emptying n=27/127. Time to neoadjuvant therapy uses n=5/31; surgery intervals are separate for upfront surgery n=23/97 and after neoadjuvant therapy n=5/31. Biliary and gastric fistulas are recorded separately.",
   "Belfil continuous outcome-specific Ns are not reported separately; arm Ns 32/78 are assumed.",
