@@ -340,7 +340,7 @@ continuous_summary <- function() {
   alim <- lim+c(-.12,.12)*diff(lim)
   par(mar=c(4.2,.35,1.8,.35),family="sans")
   forest(yi,vi=vi,slab=slab,rows=rows,at=pretty(alim,n=5),alim=alim,
-    xlim=c(-11,6),textpos=c(-10.8,5.2),cex=.92,annotate=TRUE,annotate=TRUE,
+    xlim=c(-11,6),textpos=c(-10.8,5.2),cex=.92,annotate=TRUE,
     header="Author(s) and Year",xlab="Hedges g (EUS-CDS minus ERCP)",
     shade=TRUE,col=studycols,colci=studycols,
     ylim=c(bottom-.65,top+3.0))
