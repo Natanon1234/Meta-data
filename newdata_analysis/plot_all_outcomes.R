@@ -217,7 +217,7 @@ plot_continuous <- function(z) {
     forest(res,at=pretty(alim,n=4),alim=alim,xlim=xlim,textpos=textpos,
       ilab=ilab,ilab.lab=c("Mean (SD)","n","Mean (SD)","n"),
       ilab.xpos=xpos,cex=0.75,header="Author(s) and Year",mlab="",shade=TRUE,top=2)
-    text(c(mean(xpos[1:2]),mean(xpos[3:4])),res$k+2.8,
+    text(c(mean(xpos[1:2]),mean(xpos[3:4])),res$k+1.8,
          c("EUS-CDS","ERCP"),cex=0.75,font=2)
     text(textpos[1],-1,labels=heterogeneity_text(res),pos=4,cex=0.75)
   } else {
