@@ -11,7 +11,7 @@ The script reads `newdata.csv`, creates one exploratory forest per outcome and t
 
 ## Forest-plot style
 
-The plots reproduce the supplied BCG template: `forest(res, atransf=exp, at=log(c(0.05,0.25,1,4)), xlim=c(-16,6), ilab=..., ilab.lab=..., ilab.xpos=..., cex=0.75, header="Author(s) and Year", mlab="", shade=TRUE)`. The study-arm headers and heterogeneity line use the same positions and annotations as the example. In the combined summary forests, all contributing study rows are shown and one separate pooled diamond is added for each endpoint. Distinct colours identify each endpoint's study rows and its separate pooled diamond in the combined figures. The only additions to the RR axis are the two "Favours ..." labels beneath its left and right endpoints.
+The individual exploratory plots reproduce the supplied BCG template: `forest(res, atransf=exp, at=log(c(0.05,0.25,1,4)), xlim=c(-16,6), ilab=..., ilab.lab=..., ilab.xpos=..., cex=0.75, header="Author(s) and Year", mlab="", shade=TRUE)`. Their study-arm data tables and heterogeneity annotations retain the example's layout. The two combined summary figures (graphical abstracts) omit numeric arm-data columns to simplify the display and widen the forest area; they retain study names, coloured study estimates and confidence intervals, one separate pooled diamond per endpoint, and the right-hand estimate/95% CI. Distinct colours identify each endpoint's study rows and its separate pooled diamond in the combined figures. The only additions to the RR axis are the two "Favours ..." labels beneath its left and right endpoints.
 
 ## Analysis
 
