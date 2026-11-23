@@ -21,11 +21,7 @@ stopifnot(all(dat$Type %in% c("counts","mean+sd","mean+ci","med-iqr")))
 
 fmtx <- function(x, digits=2) sprintf(paste0("%.",digits,"f"), as.numeric(x))
 fmtp2 <- function(p) ifelse(p < .001, "p < 0.001", paste0("p = ",sprintf("%.3f",p)))
-fmtp <- function(p) ifelse(p < .001, "<0.001", sprintf("%.3f",p))
-rr_text <- function(f) paste0(fmtx(exp(f$b)), " [",fmtx(exp(f$ci.lb)),", ",fmtx(exp(f$ci.ub)),"]")
-md_text <- function(f) paste0(fmtx(f$b), " [",fmtx(f$ci.lb),", ",fmtx(f$ci.ub),"]")
 
-# Same QE conversion for all median/IQR arms; use reported mean/SD unchanged.
 parse_range <- function(x) {
   z <- as.numeric(strsplit(gsub("[–—−]","-",gsub("\\s+","",x)),"-",fixed=TRUE)[[1]])
   if (length(z)!=2L || any(!is.finite(z)) || z[1]>=z[2]) stop("Cannot parse: ",x)
@@ -78,7 +74,6 @@ continuous <- do.call(rbind,continuous)
 write.csv(continuous,file.path(out,"continuous_analysis_data.csv"),row.names=FALSE)
 write.csv(do.call(rbind,audit),file.path(out,"conversion_audit.csv"),row.names=FALSE)
 
-# Binary outcomes. The model call intentionally matches the supplied example.
 bin <- dat[dat$Type=="counts",,drop=FALSE]
 stopifnot(all(bin$Exp_value>=0),all(bin$Ctrl_value>=0),
           all(bin$Exp_value<=bin$Exp_n),all(bin$Ctrl_value<=bin$Ctrl_n))
@@ -88,7 +83,6 @@ for (nm in unique(bin$Outcome)) {
   event_only <- nm %in% c("Drainage AE","Drainage pancreatitis")
 
   if (event_only) {
-    # May include repeat events: descriptive rate ratios, never patient-level pools.
     cc <- ifelse(d$Exp_value==0 | d$Ctrl_value==0,.5,0)
     es <- data.frame(yi=log(((d$Exp_value+cc)/d$Exp_n)/
                             ((d$Ctrl_value+cc)/d$Ctrl_n)),
@@ -101,7 +95,6 @@ for (nm in unique(bin$Outcome)) {
                  slab=paste(Study))
     pool <- es
 
-    # Chen's 1-year resectable-only stent subgroup is displayed but not pooled.
     if (nm=="Stent dysfunction")
       pool <- es[d$Study!="Chen 2023 (ELEMENT)",,drop=FALSE]
 
@@ -110,8 +103,6 @@ for (nm in unique(bin$Outcome)) {
   binary[[nm]] <- list(label=nm,raw=d,data=es,pool=pool,res=res,event_only=event_only)
 }
 
-# Continuous outcomes: native mean differences plus standardised effects for the
-# cross-unit summary panel. Each endpoint still has its own model and diamond.
 cont_models <- list()
 for (nm in unique(continuous$Outcome)) {
   d <- continuous[continuous$Outcome==nm,,drop=FALSE]
@@ -124,7 +115,6 @@ for (nm in unique(continuous$Outcome)) {
   cont_models[[nm]] <- list(label=nm,data=es,res=res,smd=hs,smd_res=hres,raw=d)
 }
 
-# Broad POPF includes Janet by request; strict B/C sensitivity excludes Janet.
 popf <- "Postoperative pancreatic fistula (POPF; grade B/C where specified)"
 popf_strict <- NULL
 if (popf %in% names(binary)) {
@@ -136,7 +126,6 @@ if (popf %in% names(binary)) {
   }
 }
 
-# Helpers copied in structure and layout from the supplied BCG forest template.
 heterogeneity_text <- function(res) {
   bquote(paste("RE Model (Q = ",.(fmtx(res$QE,digits=2)),
     ", df = ",.(res$k-res$p),", ",.(fmtp2(res$QEp)),"; ",
@@ -150,7 +139,6 @@ favours_rr <- function(success=FALSE) {
   mtext(right,side=1,at=log(4),line=2.4,adj=1,cex=.78,font=2)
 }
 
-# One exploratory plot per labelled binary outcome.
 plot_binary <- function(z) {
   d <- z$data; raw <- z$raw
   ilab <- if (z$event_only) {
@@ -193,7 +181,6 @@ plot_binary <- function(z) {
   }
 }
 
-# One exploratory plot per continuous outcome, retaining the same BCG layout.
 plot_continuous <- function(z) {
   d <- z$data
   ilab <- cbind(paste0(fmtx(z$raw$mean_eus,1)," (",fmtx(z$raw$sd_eus,1),")"),
@@ -233,7 +220,6 @@ plot_continuous <- function(z) {
   title(z$label,cex.main=1.05,font.main=2,line=3.0)
 }
 
-# Create the exploratory collection and individual outcome images.
 pdf(file.path(out,"figures/exploratory/All_Exploratory_Outcomes.pdf"),
     width=13.5,height=8.5,onefile=TRUE,useDingbats=FALSE)
 for (z in binary) plot_binary(z)
@@ -260,10 +246,6 @@ if (!is.null(popf_strict)) {
   dev.off()
 }
 
-# Summary forest (graphical abstract): retain study labels and each separate pooled diamond,
-# but omit numeric arm-data columns to simplify the display and widen the forest area.
-# Individual exploratory forests above retain the full BCG-style data table.
-# Keep distinct colours for each outcome's rows and pooled diamond.
 outcome_cols <- c("#24527A","#24766F","#A65B35","#72558A","#4C78A8",
   "#B45F06","#2A9D8F","#8C564B","#6C757D","#7A5195","#3B7A57","#C44536",
   "#567189","#9C755F","#4D908E","#BC6C25","#577590","#8D6E63",
@@ -309,11 +291,7 @@ binary_summary <- function(labels, direction="adverse", last_panel=FALSE) {
   favours_rr(direction=="success")
 }
 
-# Continuous summary uses standardised mean differences for a common axis;
-# each outcome has its own pool. No overall continuous pool is calculated.
 continuous_summary <- function() {
-  # Graphical-abstract summary is restricted to the key perioperative outcomes.
-  # All other continuous outcomes remain available in individual exploratory plots.
   key_continuous <- c("Operative time (min)",
                       "Postoperative length of stay (days)")
   groups <- Filter(function(z)!is.null(z$smd_res) && z$label %in% key_continuous,
@@ -367,11 +345,9 @@ save_plot <- function(stem,draw,width,height) {
 figure1 <- function() {
   par(oma=c(.6,.5,2,.5))
   layout(matrix(1:2,ncol=1),heights=c(1,1))
-  # Core postoperative endpoints, including mortality.
   binary_summary(c(popf,"Major postoperative complications",
                    "Any postoperative complication",
                    "Postoperative mortality after PD"),"adverse",last_panel=FALSE)
-  # Key specific postoperative complications, each with its own pooled model.
   binary_summary(c("Biliary leak","Delayed gastric emptying",
                    "Postoperative hemorrhage",
                    "Intra-abdominal infection/abscess (PD)"),"adverse",last_panel=TRUE)
@@ -381,7 +357,6 @@ figure1 <- function() {
 figure2 <- function() {
   par(oma=c(.6,.5,2,.5))
   layout(matrix(1:2,ncol=1),heights=c(1,1))
-  # Key success/resection outcomes and the principal perioperative measures.
   binary_summary(c("Clinical success (stent)","Technical success (stent)",
                    "R0 resection rate"),"success",last_panel=FALSE)
   continuous_summary()
@@ -391,7 +366,6 @@ figure2 <- function() {
 save_plot(file.path(out,"figures/summary/Summary_Figure_1_Postoperative"),figure1,13.5,17.8)
 save_plot(file.path(out,"figures/summary/Summary_Figure_2_Procedural"),figure2,13.5,14.0)
 
-# Complete model table and a plain-language interpretation for every variable.
 tab <- list()
 add_model <- function(label,measure,res,studies) {
   data.frame(outcome=label,measure=measure,k=res$k,
@@ -431,12 +405,16 @@ for (z in cont_models) {
   if (!is.null(z$res)) {
     row <- add_model(z$label,"MD",z$res,z$raw$Study)
     tab[[length(tab)+1]] <- row
+    tab[[length(tab)+1]] <- add_model(z$label,"Hedges g",z$smd_res,z$raw$Study)
     conclusions[[length(conclusions)+1]] <- data.frame(
       outcome=z$label,measure="MD",k=z$res$k,estimate=row$estimate,
       ci_low=row$ci_low,ci_high=row$ci_high,p=row$p,
       conclusion=interpret("MD",row$estimate,row$ci_low,row$ci_high))
-    hrow <- add_model(z$label,"Hedges g",z$smd_res,z$raw$Study)
-    tab[[length(tab)+1]] <- hrow
+  } else {
+    conclusions[[length(conclusions)+1]] <- data.frame(
+      outcome=z$label,measure="MD",k=nrow(z$data),estimate=NA,
+      ci_low=NA,ci_high=NA,p=NA,
+      conclusion="Single-study outcome; displayed descriptively without a pooled estimate.")
   }
 }
 if (!is.null(popf_strict)) {
@@ -458,10 +436,12 @@ writeLines(c(
   "Continuous conversions: reported mean/SD retained; medians/IQR use estmeansd QE; Fritzsche mean 95% bootstrap CI converted approximately to SD.",
   "The model call follows the supplied example: rma(yi, vi, data=...). Default REML and normal-based inference; no Hartung-Knapp adjustment.",
   "Broad POPF includes Janet 2023 although grade was not stated; strict grade B/C sensitivity excludes Janet.",
-  "Chen operative time and postoperative LOS use n=73/71; Chen postoperative LOS ERCP SD=9.3. Fritzsche postoperative LOS uses n=42/126.",
-  "Janet postoperative LOS uses n=28/128 as entered in newdata.csv. Belfil continuous outcome-specific Ns are not separately reported; full arm Ns 32/78 are assumed.",
-  "Chen 1-year resectable-only stent dysfunction is displayed separately and excluded from the pooled estimate.",
-  "Drainage AE and drainage pancreatitis may count repeat events; they are descriptive only, not pooled as patient-level risks.",
+  "Chen operative time and postoperative LOS retain the Supplementary Table 4 headings n=73/71, although the main trial reports PD in only 6/73 vs 4/71; interpret cautiously. Chen postoperative LOS control SD=9.3.",
+  "Fritzsche postoperative LOS uses n=40/121; time to surgery without neoadjuvant therapy uses n=32/70; R0 denominators 38/118 are inferred from reported percentages. Surgical site infection is kept separate from intra-abdominal infection.",
+  "Janet clinical success uses n=28/114 and technical success n=28/127; postoperative LOS remains n=28/128. Time to neoadjuvant therapy uses n=5/31; surgery intervals are separated into upfront surgery n=23/97 and surgery after neoadjuvant therapy n=5/31.",
+  "Belfil continuous outcome-specific Ns are not reported separately; arm Ns 32/78 are assumed.",
+  "Chen 1-year stent dysfunction is from the locally advanced/borderline-resectable subgroup (31/25), displayed separately and excluded from pooled dysfunction.",
+  "Drainage AE and drainage pancreatitis may include repeat events; they are descriptive only, not pooled as patient-level risks.",
   "All binary comparisons are crude observational arm-level comparisons. Study populations, definitions, and follow-up differ; non-significance is not equivalence or non-inferiority."
 ),file.path(out,"data_quality_and_methods.txt"))
 
