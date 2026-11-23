@@ -18,7 +18,8 @@ The individual exploratory plots reproduce the supplied BCG template: `forest(re
 - Each endpoint has its own model; unlike outcomes are not pooled together.
 - Binary outcomes use risk ratios calculated from event counts and arm denominators. A 0.5 continuity correction is applied only to zero cells.
 - Continuous exploratory analyses report mean differences in native units. Reported mean/SD values are retained; medians/IQRs are converted using the QE method in `estmeansd`; Fritzsche's mean 95% bootstrap CI is converted approximately to an SD.
-- The continuous summary displays separate Hedges g models on a common standardised axis. This does not pool continuous outcomes with one another.
+- The graphical-abstract summaries are deliberately restricted to key outcomes: postoperative POPF, major complications, any postoperative complication and mortality; procedural clinical success, technical success and R0 resection; and continuous operative time and postoperative length of stay. Each outcome retains its own model and pooled diamond. Less central outcomes (including blood loss, drainage-to-surgery time, minor morbidity and individual postoperative complications) remain in the full exploratory collection, not the summary figures.
+- The continuous summary displays separate Hedges g models for operative time and postoperative length of stay on a common standardised axis. This does not pool the two outcomes with one another.
 - Models use the supplied call `rma(yi, vi, data=...)`: default REML and normal-based inference, without a Hartung-Knapp override. These intervals can be optimistic when only two to four studies contribute.
 - Broad POPF includes Janet 2023 at the user's request even though its grade was not stated; strict B/C sensitivity excludes Janet.
 - Chen's 1-year resectable-only stent-dysfunction subgroup is shown in its exploratory forest but excluded from that pooled estimate.
