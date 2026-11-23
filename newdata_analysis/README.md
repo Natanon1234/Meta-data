@@ -29,8 +29,8 @@ The individual exploratory plots reproduce the supplied BCG template: `forest(re
 ## Outputs
 
 - `figures/exploratory/All_Exploratory_Outcomes.pdf`: all outcome-specific forests; individual PNGs are also exported.
-- `figures/summary/Summary_Figure_1_Postoperative`: PDF, 400-dpi PNG and TIFF; all comparable postoperative adverse endpoints.
-- `figures/summary/Summary_Figure_2_Procedural`: PDF, 400-dpi PNG and TIFF; success/resection and continuous perioperative endpoints.
+- `figures/summary/Summary_Figure_1_Postoperative`: PDF, 400-dpi PNG and TIFF; key postoperative outcomes only (POPF, major complications, any postoperative complication and mortality).
+- `figures/summary/Summary_Figure_2_Procedural`: PDF, 400-dpi PNG and TIFF; clinical/technical success, R0 resection, operative time and postoperative length of stay.
 - `model_summary.csv`: estimates, confidence intervals, p-values and heterogeneity.
 - `outcome_conclusions.csv`: a plain-language conclusion for every variable.
 - `continuous_analysis_data.csv` and `conversion_audit.csv`: converted arm values and conversion decisions.
