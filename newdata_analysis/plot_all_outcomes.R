@@ -438,9 +438,9 @@ writeLines(c(
   "Broad POPF includes Janet 2023 although grade was not stated; strict grade B/C sensitivity excludes Janet.",
   "Chen operative time and postoperative LOS retain the Supplementary Table 4 headings n=73/71, although the main trial reports PD in only 6/73 vs 4/71; interpret cautiously. Chen postoperative LOS control SD=9.3.",
   "Fritzsche postoperative LOS uses n=40/121; time to surgery without neoadjuvant therapy uses n=32/70; R0 denominators 38/118 are inferred from reported percentages. Surgical site infection is kept separate from intra-abdominal infection.",
-  "Janet clinical success uses n=28/114 and technical success n=28/127; postoperative LOS remains n=28/128. Time to neoadjuvant therapy uses n=5/31; surgery intervals are separated into upfront surgery n=23/97 and surgery after neoadjuvant therapy n=5/31.",
+  "Janet clinical success uses n=28/114 and technical success n=28/127; postoperative LOS remains n=28/128, mortality n=27/128, and delayed gastric emptying n=27/127. Time to neoadjuvant therapy uses n=5/31; surgery intervals are separate for upfront surgery n=23/97 and after neoadjuvant therapy n=5/31. Biliary and gastric fistulas are recorded separately.",
   "Belfil continuous outcome-specific Ns are not reported separately; arm Ns 32/78 are assumed.",
-  "Chen 1-year stent dysfunction is from the locally advanced/borderline-resectable subgroup (31/25), displayed separately and excluded from pooled dysfunction.",
+  "Chen 1-year stent dysfunction uses full ITT counts (7/73 vs 7/71); the trial includes patients who did not undergo PD, so it is displayed separately and excluded from PD-only pooled dysfunction.",
   "Drainage AE and drainage pancreatitis may include repeat events; they are descriptive only, not pooled as patient-level risks.",
   "All binary comparisons are crude observational arm-level comparisons. Study populations, definitions, and follow-up differ; non-significance is not equivalence or non-inferiority."
 ),file.path(out,"data_quality_and_methods.txt"))
