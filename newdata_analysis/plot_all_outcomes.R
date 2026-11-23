@@ -173,9 +173,9 @@ plot_binary <- function(z) {
   } else {
     forest(d$yi,vi=d$vi,slab=paste(raw$Study),
       atransf=exp,at=log(c(0.05,0.25,1,4)),xlim=c(-16,6),
-      ilab=ilab,ilab.lab=c("Events","No events","Events","No events"),
+      ilab=ilab,ilab.lab=ilab_labels,
       ilab.xpos=c(-9.5,-8,-6,-4.5),cex=0.75,
-      header="Author(s) and Year",shade=TRUE,xlab="")
+      header="Author(s) and Year",shade=TRUE,xlab="",ylim=c(-3,nrow(d)+3))
     text(c(-8.75,-5.25),nrow(d)+2.8,c("EUS-CDS","ERCP"),cex=0.75,font=2)
     if (!is.null(z$res)) {
       addpoly(z$res,row=-1,atransf=exp,mlab="",efac=.55,cex=.82)
