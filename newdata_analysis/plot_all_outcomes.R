@@ -270,7 +270,7 @@ outcome_cols <- c("#24527A","#24766F","#A65B35","#72558A","#4C78A8",
   "#355070","#6A994E","#9A6D38","#4361A8","#AA4465","#588157")
 colour_for <- function(i) outcome_cols[(i-1) %% length(outcome_cols)+1]
 
-binary_summary <- function(labels, direction="adverse") {
+binary_summary <- function(labels, direction="adverse", last_panel=FALSE) {
   groups <- Filter(function(z) !is.null(z) && !is.null(z$res),binary[labels])
   groups <- groups[vapply(groups,function(z)nrow(z$pool)>=2,logical(1))]
   if (!length(groups)) { plot.new(); return(invisible(NULL)) }
@@ -293,7 +293,7 @@ binary_summary <- function(labels, direction="adverse") {
   studycols <- unlist(lapply(g,function(a)rep(a$col,length(a$rows))))
   top <- max(rows)
   bottom <- min(vapply(g,function(a)a$hetrow,numeric(1)))
-  par(mar=c(3.6,.35,.9,.35),family="sans")
+  par(mar=c(if (last_panel) 5.0 else 3.0,.35,.8,.35),family="sans")
   forest(yi,vi=vi,slab=slab,rows=rows,atransf=exp,
     at=log(c(0.05,0.25,1,4)),xlim=c(-11,6),textpos=c(-10.8,5.2),
     cex=.92,header="Author(s) and Year",xlab="",
@@ -338,7 +338,7 @@ continuous_summary <- function() {
     vapply(g,function(a)a$z$smd_res$ci.lb,numeric(1)),
     vapply(g,function(a)a$z$smd_res$ci.ub,numeric(1)),0))
   alim <- lim+c(-.12,.12)*diff(lim)
-  par(mar=c(4.6,.35,.9,.35),family="sans")
+  par(mar=c(5.2,.35,.8,.35),family="sans")
   forest(yi,vi=vi,slab=slab,rows=rows,at=pretty(alim,n=5),alim=alim,
     xlim=c(-11,6),textpos=c(-10.8,5.2),cex=.92,annotate=TRUE,
     header="Author(s) and Year",xlab="Hedges g (EUS-CDS minus ERCP)",
@@ -370,11 +370,11 @@ figure1 <- function() {
   # Core postoperative endpoints, including mortality.
   binary_summary(c(popf,"Major postoperative complications",
                    "Any postoperative complication",
-                   "Postoperative mortality after PD"),"adverse")
+                   "Postoperative mortality after PD"),"adverse",last_panel=FALSE)
   # Key specific postoperative complications, each with its own pooled model.
   binary_summary(c("Biliary leak","Delayed gastric emptying",
                    "Postoperative hemorrhage",
-                   "Intra-abdominal infection/abscess (PD)"),"adverse")
+                   "Intra-abdominal infection/abscess (PD)"),"adverse",last_panel=TRUE)
   mtext("Key postoperative Whipple outcomes: EUS-CDS versus ERCP",
         side=3,outer=TRUE,line=.35,cex=1.35,font=2)
 }
@@ -383,13 +383,13 @@ figure2 <- function() {
   layout(matrix(1:2,ncol=1),heights=c(1,1))
   # Key success/resection outcomes and the principal perioperative measures.
   binary_summary(c("Clinical success (stent)","Technical success (stent)",
-                   "R0 resection rate"),"success")
+                   "R0 resection rate"),"success",last_panel=FALSE)
   continuous_summary()
   mtext("Key procedural and perioperative outcomes: EUS-CDS versus ERCP",
         side=3,outer=TRUE,line=.35,cex=1.35,font=2)
 }
-save_plot(file.path(out,"figures/summary/Summary_Figure_1_Postoperative"),figure1,13.5,17)
-save_plot(file.path(out,"figures/summary/Summary_Figure_2_Procedural"),figure2,13.5,13)
+save_plot(file.path(out,"figures/summary/Summary_Figure_1_Postoperative"),figure1,13.5,17.5)
+save_plot(file.path(out,"figures/summary/Summary_Figure_2_Procedural"),figure2,13.5,13.7)
 
 # Complete model table and a plain-language interpretation for every variable.
 tab <- list()
