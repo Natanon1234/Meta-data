@@ -22,7 +22,7 @@ ES_number,Study,Outcome,Source_outcome,Type,Exp_value,Exp_disp,Exp_n,Ctrl_value,
 21,Belfil 2026,R0 resection rate,R0 resection rate,counts,18,,32,44,,78,
 22,Belfil 2026,RBC transfusions,RBC transfusions,counts,2,,32,4,,78,
 23,Belfil 2026,Intraoperative blood loss (mL),Intraoperative blood loss (mL),med-iqr,200,110-460,32,200,110-325,78,
-24,Belfil 2026,Days from drainage to surgery,Days from drainage to surgery,med-iqr,55,35-98,32,42.5,25-72,78,
+24,Belfil 2026,Days from drainage to surgery (overall cohort),Time from biliary drainage to surgery (overall cohort),med-iqr,55,35-98,32,42.5,25-72,78,Overall cohort estimate; not stratified by neoadjuvant-treatment status.
 25,Belfil 2026,Clinical success (stent),Clinical success (stent),counts,30,,32,71,,78,
 26,Belfil 2026,Technical success (stent),Technical success (stent),counts,32,,32,75,,78,
 27,Belfil 2026,Drainage pancreatitis,Drainage pancreatitis,counts,0,,32,6,,78,Event count treated as patient incidence only where source definition supports this; interpret cautiously.
