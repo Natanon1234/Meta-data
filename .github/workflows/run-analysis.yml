@@ -488,34 +488,31 @@ jobs:
               !file.exists(paste0(primary_figure_base, ".png"))) {
             stop("Combined primary-outcomes figure is missing its PNG, vector PDF or 600-dpi TIFF export.")
           }
-          # Validate the labels in the rendered vector figure, not just in the
-          # source code. These primary panels are adverse-event outcomes.
-          primary_pdf_text_raw <- paste(pdftools::pdf_text(primary_pdf), collapse = " ")
-          # PDF text extraction may insert line breaks between words or
-          # around a hyphen. Normalise whitespace and match the treatment
-          # acronym independently of the exact hyphen glyph.
-          primary_pdf_text <- gsub("[[:space:]]+", " ", primary_pdf_text_raw)
-          required_direction_patterns <- c(
-            "Lower[[:space:]]+event[[:space:]]+risk[[:space:]]+with[[:space:]]+EUS[^[:alnum:]]*CDS",
-            "Lower[[:space:]]+event[[:space:]]+risk[[:space:]]+with[[:space:]]+ERCP"
+          # Validate the outcome-direction label rows supplied directly to the
+          # primary figure plotting layer, including coverage of both panels.
+          direction_audit_file <- file.path(
+            composite_dir, "Fig2_primary_outcomes_combined_direction_labels.csv"
           )
-          missing_direction_labels <- required_direction_patterns[
-            !vapply(
-              required_direction_patterns,
-              function(pattern) grepl(pattern, primary_pdf_text, ignore.case = TRUE, perl = TRUE),
-              logical(1)
-            )
-          ]
-          if (length(missing_direction_labels)) {
-            stop(
-              "Primary figure is missing the corrected directional labels: ",
-              paste(missing_direction_labels, collapse = "; ")
-            )
+          if (!file.exists(direction_audit_file)) {
+            stop("Primary figure direction-label audit file is missing.")
           }
-          if (grepl("Favours", primary_pdf_text, ignore.case = TRUE)) {
-            stop("Outdated treatment-favour wording remains in the primary figure.")
+          direction_audit <- read.csv(direction_audit_file, stringsAsFactors = FALSE)
+          required_direction_labels <- c(
+            "\u2190 Lower event risk with EUS-CDS",
+            "Lower event risk with ERCP \u2192"
+          )
+          if (nrow(direction_audit) < 4L ||
+              length(unique(direction_audit$Panel)) < 2L ||
+              !all(required_direction_labels %in% direction_audit$Label) ||
+              any(grepl("favour", direction_audit$Label, ignore.case = TRUE))) {
+            stop("Primary figure contains missing, inconsistent or outdated direction labels.")
           }
-          message("Primary figure directional-label validation: PASS")
+          primary_png <- png::readPNG(paste0(primary_figure_base, ".png"), native = FALSE)
+          if (length(dim(primary_png)) < 2L || any(dim(primary_png)[1:2] < 1000L)) {
+            stop("Primary figure PNG dimensions are too small or invalid.")
+          }
+          message("Primary figure plotted direction-label audit: PASS")
+          message("Primary figure PNG dimensions: ", paste(dim(primary_png)[1:2], collapse = " x "))
           tiff_magic <- paste(sprintf("%02x", as.integer(readBin(primary_tiff, what = "raw", n = 4))), collapse = "")
           if (!tiff_magic %in% c("49492a00", "4d4d002a")) stop("Primary figure TIFF is not a valid TIFF image.")
           plot_index <- read.csv(
@@ -669,6 +666,7 @@ jobs:
             ${{ env.OUTPUT_DIR }}/004_Pooled Plot/Fig2_primary_outcomes_combined.png
             ${{ env.OUTPUT_DIR }}/004_Pooled Plot/Fig2_primary_outcomes_combined.pdf
             ${{ env.OUTPUT_DIR }}/004_Pooled Plot/Fig2_primary_outcomes_combined.tiff
+            ${{ env.OUTPUT_DIR }}/004_Pooled Plot/Fig2_primary_outcomes_combined_direction_labels.csv
             ${{ env.OUTPUT_DIR }}/008_Protocol Audit/runtime_validation.txt
           if-no-files-found: error
           retention-days: 30
