@@ -1060,6 +1060,27 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
   null_data = do.call(rbind, null_rows)
   tick_data = do.call(rbind, tick_rows)
   direction_data = do.call(rbind, direction_rows)
+  if (identical(filename, "Fig2_primary_outcomes_combined")) {
+    required_direction_labels = c(
+      "\u2190 Lower event risk with EUS-CDS",
+      "Lower event risk with ERCP \u2192"
+    )
+    observed_labels = as.character(direction_data$Label)
+    missing_labels = setdiff(required_direction_labels, unique(observed_labels))
+    if (length(missing_labels) || any(grepl("favour", observed_labels, ignore.case = TRUE))) {
+      stop(
+        "Primary figure direction-label data failed validation: ",
+        paste(missing_labels, collapse = "; "),
+        call. = FALSE
+      )
+    }
+    direction_label_audit = unique(direction_data[, c("Panel", "Label"), drop = FALSE])
+    utils::write.csv(
+      direction_label_audit,
+      file.path(output_path, folder, paste0(filename, "_direction_labels.csv")),
+      row.names = FALSE, fileEncoding = "UTF-8"
+    )
+  }
   diamond_data = if (length(diamond_rows)) do.call(rbind, diamond_rows) else data.frame()
   table_rule_data = do.call(rbind, table_rule_rows)
 
@@ -1162,7 +1183,11 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
                                 expand = ggplot2::expansion(mult = 0)) +
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(add = c(0.08, 0.10))) +
     ggplot2::labs(
-      title = title, x = NULL, y = NULL,
+      title = title,
+      subtitle = if (identical(filename, "Fig2_primary_outcomes_combined")) {
+        "RR < 1: lower event risk with EUS-CDS  |  RR > 1: lower event risk with ERCP"
+      } else NULL,
+      x = NULL, y = NULL,
       caption = paste(
         c(
           "Squares: studies; diamonds: pooled 95% CIs; dashed line: no effect.",
