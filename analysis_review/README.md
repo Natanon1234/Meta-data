@@ -1,30 +1,42 @@
-# EUS-CDS versus ERCP before PD — full-text verified update
+# EUS-CDS vs ERCP before PD — full-text-verified review
 
-This review update replaces the earlier provisional correction set. Janet (2023) and Belfil (2026) full texts were checked against the original tables and flow diagrams; Chen (2023) full text and supplementary tables were supplied in the conversation; Fritzsche (2025) full text was also checked.
+The original 16-column extraction structure is retained. The curated CSV contains the study–outcome rows used in the analyses, with source wording, analysis-set tags, verification status, source locations and notes retained. Outcomes are pooled by clinical generalization where appropriate; strict and exploratory definitions are kept separate.
 
 ## Files
-- `newdata_corrected.csv` — corrected extraction with source locations, analysis-set flags and verification status.
-- `meta_analysis_corrections.csv` — row-by-row corrections linked to original Excel rows/ES numbers.
-- `model_summary.csv` — primary full-text-verified pooled outcomes only.
-- `model_summary_ITT_sensitivity.csv` — Janet Table 6 ITT sensitivity for broad fistula and any morbidity.
-- `outcome_conclusions.csv` — concise outcome interpretations.
-- `abstract_revised_underlined.md` — minimally revised abstract with changes underlined.
-- `data_quality_and_methods.txt` — source, denominator and pooling decisions.
-- `plot_all_outcomes_corrected.R` — R script to regenerate five primary models, two Janet ITT sensitivity models and forest plots.
+- \`newdata_corrected.csv\` — curated 73-row extraction, retaining the original 16-column layout.
+- \`meta_analysis_corrections.csv\` — row-level corrections linked to original Excel rows and ES numbers.
+- \`model_summary.csv\` — pooled binary models, component outcomes and ITT sensitivity analyses.
+- \`continuous_summary.csv\` — continuous-outcome estimates and conversion notes.
+- \`outcome_conclusions.csv\` — endpoint interpretation and pooling notes.
+- \`abstract_revised_underlined.md\` — revised abstract; changed text is underlined.
+- \`data_quality_and_methods.txt\` — source, denominator and analysis decisions.
+- \`plot_all_outcomes_corrected.R\` — R/metafor script for reproducible model summaries and forest plots.
 
-## Analysis population
-Primary postoperative comparisons use Janet Table 7 PP (all-LAMS 44; all-stent 112), Belfil Table 3 full as-treated cohort (32;78), and Fritzsche propensity-matched cohort (42;126). This sums to 434 study-arm observations (118 EUS-CDS;316 ERCP). Possible patient overlap between Janet and Belfil cannot be excluded; 434 is not a confirmed unique-patient count.
+## Cohorts and analysis populations
+Primary postoperative data use Janet Table 7 per-protocol/actual-treatment groups (all-LAMS 44; all-stent 112), Belfil Table 3 full as-treated cohort (EUS-CD 32; ERCP 78), and Fritzsche's propensity-matched cohort (42;126). This sums to 434 study-arm observations (118 EUS-CDS;316 ERCP). It is not a confirmed unique-patient count because possible overlap between the French cohorts cannot be excluded.
 
-Chen randomized 73 vs71 participants, but only 6 vs4 underwent PD. Chen is not included in postoperative PD outcomes. Its drainage and one-year stent outcomes remain descriptive and are not pooled with cohort drainage endpoints.
+Janet Table 6 first-intent ITT data are retained as sensitivity analyses. Chen randomized 73 vs71 participants, but only 6 vs4 underwent PD; it is excluded from postoperative PD totals. Chen's drainage outcomes contribute to the drainage-success models, while its PD operative time and postoperative stay are sensitivity-only.
 
-## Primary pooled results
-- Strict grade B/C CR-POPF: RR0.85 (95% CI0.50–1.44), 2 studies.
-- Exploratory broad reported fistula including ungraded Janet events: RR0.87 (0.59–1.28), 3 studies; not CR-POPF.
-- Major morbidity: RR0.93 (0.40–2.15), 2 studies.
-- Any postoperative morbidity: RR0.93 (0.82–1.05), 3 studies.
-- R0 resection: RR1.02 (0.89–1.17), 2 studies.
+## Pooling decisions
+- Strict CR-POPF uses grade B/C data from Belfil and Fritzsche (2 studies). Janet's fistula grade was not reported.
+- A separate exploratory three-study pancreatic-fistula analysis includes Janet's ungraded events; it must not be described as strict CR-POPF.
+- Major and minor morbidity are separate grade-based outcomes; any postoperative morbidity is generalized across studies.
+- Biliary leak/fistula, postoperative haemorrhage/bleeding, delayed gastric emptying, intra-abdominal abscess/collection, chyle leak/ascites and digestive/gastric fistula are generalized outcomes. Source-specific wording and grades remain in the extraction.
+- Fritzsche surgical-site infection (SSI) is not pooled with intra-abdominal abscess/collection.
+- Stent obstruction and migration are reported separately. The combined stent-dysfunction estimate sums the two components and assumes no patient overlap; interpret cautiously.
+- Readmission windows and mortality follow-up windows differ across studies. The pooled estimates are descriptive generalized comparisons, not equivalent fixed-time risks.
+- Continuous medians/IQRs are converted approximately to means/SDs. Continuous pooled results are exploratory.
 
-Postoperative mortality was not pooled because time windows differ. Technical/clinical drainage success was not pooled because definitions and analysis denominators/populations differ. Stent obstruction and migration remain separate. Infection/collection and other secondary surgical outcomes were not pooled because definitions, grades or summary formats differ.
+## Key estimates
+- Strict CR-POPF: RR 0.85 (95% CI 0.50–1.44), 2 studies.
+- Broad reported pancreatic fistula: RR 0.87 (0.59–1.28), 3 studies; exploratory, not CR-POPF.
+- Major morbidity: RR 0.93 (0.40–2.15), 2 studies.
+- Any postoperative morbidity: RR 0.93 (0.82–1.05), 3 studies.
+- Reported postoperative mortality: RR 1.77 (0.67–4.67), 3 studies; follow-up windows differ.
+- Intra-abdominal abscess/collection: RR 0.65 (0.39–1.07), 2 studies.
+- Stent-dysfunction composite: RR 0.17 (0.03–0.87), 2 studies; constructed from obstruction plus migration with no overlap assumed.
+- Drainage technical success: RR 1.14 (1.07–1.22), 3 studies; denominator/attempt definitions differ.
+- Drainage clinical success: RR 1.08 (0.94–1.23), 3 studies; definitions differ.
 
 ## Reproducibility
-The Excel `Stats formulas` sheet links calculations to the corrected extraction. It shows the pooled endpoints and labels non-comparable outcomes as not pooled. The R script uses `metafor` and DerSimonian–Laird random effects. R was not available in the current environment, so forest plots have not been regenerated.
+The Excel \`Stats formulas\` sheet calculates the reported pooled estimates from linked extraction rows. The R script uses inverse-variance log risk ratios and DerSimonian–Laird random effects (metafor), with zero-cell correction where required. The script has been prepared but was not run here because Rscript is unavailable. The supplied PNG forest plots were generated from the workbook's recalculated estimates.
