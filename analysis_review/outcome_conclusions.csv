@@ -1,9 +1,21 @@
-outcome,measure,k,estimate,ci_low,ci_high,p,conclusion,notes
-Strict CR-POPF (grade B/C),RR,2,0.8471793885,0.4984357748,1.4399305841,0.5400164,No statistically significant difference; two studies only.,14/74 vs46/204; Janet excluded (grade not reported)
-Broad reported pancreatic fistula (exploratory),RR,3,0.8711112227,0.5930499799,1.2795460553,0.4818132,No statistically significant difference; exploratory because Janet events are not graded.,26/118 vs80/316; includes Janet grade-unspecified events; not CR-POPF
-Major morbidity (Clavien-Dindo >=III),RR,2,0.9303291867,0.4024941433,2.150372645,0.8658489,No statistically significant difference; substantial heterogeneity and two studies.,19/74 vs59/204; I2 70.2%; only two studies
-Any postoperative morbidity,RR,3,0.9272618571,0.8225948993,1.0452466365,0.2165309,No statistically significant difference.,91/118 vs264/316; definitions/follow-up vary
-Reported postoperative mortality,RR,3,1.7654074428,0.6667668767,4.6742925422,0.2525816,No statistically significant difference; follow-up windows differ and Janet denominator is inferred.,7/117 vs11/316; Janet EUS n=43 inferred; mortality windows differ
-R0 resection,RR,2,1.0169179041,0.8874473121,1.1652770926,0.8092072,No statistically significant difference; denominators are outcome-specific/inferred.,43/69 vs116/192; outcome denominators partly inferred; definitions may differ
-Drainage technical success,RR,3,1.1561481698,1.0905744061,1.2256647352,1.1e-06,"Statistically higher technical success with EUS-CDS; this is a drainage endpoint, not a postoperative PD outcome.",126/135 vs240/287; procedural denominator inferred for Belfil and Janet
-Drainage clinical success,RR,3,1.076346764,0.9427752546,1.2288425586,0.2764626,No clear difference; the confidence interval includes 1 and heterogeneity is substantial.,117/133 vs212/263; I2 63.2%; clinical success definitions differ
+outcome,RR,CI_low,CI_high,k,interpretation
+Strict CR-POPF (grade B/C),0.847,0.498,1.440,2,"No significant difference; Janet excluded because grade is not reported."
+Broad pancreatic fistula (exploratory),0.871,0.593,1.280,3,"No significant difference; exploratory and not strict CR-POPF."
+Major morbidity (Clavien-Dindo >=III),0.930,0.402,2.150,2,"No significant difference; heterogeneity is substantial."
+Minor morbidity (Clavien-Dindo I-II),1.012,0.680,1.507,2,"No significant difference."
+Any postoperative morbidity,0.927,0.823,1.045,3,"No significant difference."
+Postoperative mortality,1.765,0.667,4.674,3,"No significant difference; mortality windows differ."
+Biliary leak/fistula,0.977,0.422,2.264,3,"No significant difference; generalized outcome."
+Postoperative haemorrhage/bleeding,1.203,0.696,2.080,3,"No significant difference; generalized outcome."
+Delayed gastric emptying,1.029,0.768,1.378,3,"No significant difference."
+Intra-abdominal abscess/collection,0.646,0.391,1.066,2,"Numerically lower with EUS-CDS; not statistically significant."
+Chyle leak/ascites,0.700,0.243,2.013,2,"No significant difference."
+Readmission,1.094,0.639,1.873,2,"No significant difference; follow-up windows differ."
+R0 resection,1.017,0.887,1.165,2,"No significant difference."
+Digestive/gastric fistula,1.509,0.369,6.176,2,"No significant difference; rare events."
+Any endoscopic complication,0.494,0.241,1.015,2,"Borderline; not statistically significant."
+Drainage technical success,1.140,1.070,1.215,3,"Favours EUS-CDS; denominators/attempt definitions differ."
+Drainage clinical success,1.076,0.943,1.229,3,"No significant difference; definitions differ."
+Stent obstruction,0.277,0.052,1.465,2,"Component only; not significant."
+Stent migration,0.271,0.034,2.138,2,"Component only; not significant."
+Stent dysfunction composite,0.169,0.033,0.865,2,"Favours EUS-CDS under no-overlap assumption; interpret cautiously."
