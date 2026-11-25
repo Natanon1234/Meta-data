@@ -1,40 +1,35 @@
-STUDY POPULATION
-- Janet 2023: 28 EUS-CDS and 128 ERCP in the first-intent cohort.
-- Fritzsche 2025: propensity-matched cohort of 42 EUS-CDS and 126 ERCP.
-- Belfil 2026: abstract confirms 32 EUS-CD and 78 ERCP; detailed postoperative event counts and matched denominators cannot be checked from the accessible abstract.
-- Cohort denominators sum to 102 EUS-CDS and 332 ERCP (434 study-arm records). This is not a verified unique-patient total because possible overlap between Janet and Belfil has not been excluded.
-- Chen 2023 ELEMENT randomized 73 EUS-CDS and 71 ERCP participants; only 6 and 4 underwent PD. It contributes to drainage-success outcomes but not the postoperative PD denominator. Chen's supplementary operative-time and postoperative-stay data are excluded from PD continuous pooling because surgery-specific denominators are unavailable.
+SOURCE VERIFICATION AND ANALYSIS DECISIONS
 
-ENDPOINT CORRECTIONS
-- Broad reported pancreatic fistula: three studies, including Janet's ungraded fistula events. Do not label as CR-POPF.
-- Strict grade B/C CR-POPF: two studies (Belfil and Fritzsche); Janet excluded because grade is not reported. Belfil values remain provisional.
-- Janet's intra-abdominal endpoint is collection, not confirmed infection/abscess.
-- Fritzsche 7/42 versus 6/126 is surgical-site infection (SSI), not intra-abdominal infection/abscess. Duplicate copy removed.
-- Duplicate Fritzsche intraoperative blood-loss record removed.
-- Janet's combined gastric/biliary fistula record was split into separately reported biliary and gastric fistulas.
-- Janet's 13.5 versus 27 day interval is time from drainage to neoadjuvant therapy, not time to surgery.
-- Janet's pancreatic fistula is grade-unspecified.
-- The originally quoted mortality percentages 0.34% versus 0.32% do not match the extracted death counts. Current outcome-specific crude rates are 5/101 (5.0%) versus 13/332 (3.9%).
-- The original length-of-stay CI (-0.58 to 0.14) was a standardized effect-size CI (Hedges g), not a mean difference in days. It is removed from the abstract pending harmonization.
-- Preoperative stent dysfunction excludes Chen's overall ITT trial result because this is not a PD-only cohort endpoint. Janet's endpoint combines obstruction/migration and needs compatibility review.
+The full texts for Belfil et al. (2026) and Janet et al. (2023) were supplied and checked against the original tables and flow diagrams. Chen et al. (2023) full text and supplementary tables were supplied in the conversation. Fritzsche et al. (2025) full text was checked separately.
 
-DENOMINATOR PROVENANCE
-- Fritzsche postoperative length of stay: n=40/121 from Table 3 footnote.
-- Fritzsche R0: n=38/118 inferred from 15 (39.5%) and 51 (43.2%); verify.
-- Fritzsche time to surgery without neoadjuvant therapy: n=32/70.
-- Janet clinical success control n=114 inferred from 80 (70.2%); technical success control n=127 inferred from 106 (83.5%).
-- Janet mortality EUS n=27 inferred from 2 deaths (7.4%), despite a 28-patient cohort arm.
-- Janet delayed gastric emptying n=27/127 inferred from reported rates 51.9%/44.9%.
-- Janet drainage adverse-event denominators do not match full cohort arm sizes; descriptive only until verified.
-- Belfil currently extracted event counts use 32/78. The abstract says postoperative comparisons were performed after propensity matching; verify actual matched denominators and events from the full article.
+PRIMARY POSTOPERATIVE ANALYSIS
+- Janet: Table 7 per-protocol/actual-treatment groups (all-LAMS n=44; all-stent n=112). Table 6 first-intent ITT results are retained as sensitivity data.
+- Belfil: Table 3 postoperative outcomes are reported for the full as-treated cohort (EUS-CD n=32; ERCP n=78). The PSM subset is n=24/44 in Figure 1 and Table 1; Table 3 does not provide matched postoperative event counts.
+- Fritzsche: propensity-matched cohort (EUS-CDS n=42; ERCP n=126).
+- These groups sum to 434 study-arm observations (118 EUS-CDS; 316 ERCP). This is not confirmed to represent 434 unique patients because possible overlap between Janet and Belfil cannot be excluded: the cohorts have overlapping recruitment periods and both include a Clermont-Ferrand centre.
 
-STATISTICAL METHODS
-- Current R analysis: inverse-variance risk ratios for binary outcomes and REML random-effects models with normal-based 95% CIs; no Hartung–Knapp adjustment. With only 2–3 studies, confidence intervals may be optimistic.
-- A 0.5 continuity correction is used for zero cells.
-- Continuous medians/IQRs are converted using estmeansd QE; Fritzsche mean/95% bootstrap CI is converted approximately to SD. These conversions and cross-study formats limit interpretability.
-- Excel Stats formulas tab provides an independent, transparent DerSimonian–Laird calculation. Small differences from REML are expected.
-- Non-significance does not establish equivalence or non-inferiority.
-- Small-study effects cannot be assessed with fewer than 10 studies.
+SOURCE-SPECIFIC CORRECTIONS
+- Chen: 73/71 were randomized, but only 6/4 underwent PD. The RCT population is excluded from postoperative PD totals. Supplementary Table 4 PD values are retained for sensitivity only with PD n=6/4 inferred from the surgical subgroup. Drainage success and 1-year stent dysfunction remain ITT drainage outcomes.
+- Janet: Table 7 PP is primary for surgical outcomes; Table 6 ITT is sensitivity. Table 7 pancreatic fistula has no grade and is excluded from strict CR-POPF. Table 7 mortality shows 4 (9.3%) in an all-LAMS group header n=44; n=43 is inferred from the percentage. Table 7 DGE denominators 43/111 are inferred from the percentages. Table 4 endoscopic complications reports 39 (40.0%) with n=128; 39/128=30.5%, consistent with the abstract/results, so the printed 40.0% is flagged as an internal inconsistency. Stent obstruction and migration are separate and not summed.
+- Belfil: Table 3 reports CR-POPF grade B/C (9/32 vs22/78), major Clavien-Dindo III-IV (11/32 vs19/78), any morbidity (30/32 vs74/78), 90-day mortality (2/32 vs4/78), and abdominal abscess (7/32 vs26/78). Do not label Table 3 postoperative outcomes as matched. R0 n=31/74 and procedural technical-success n=34/89 are inferred from reported percentages.
+- Fritzsche: the extracted cohort is the matched cohort. The 7/42 vs6/126 event is surgical-site infection (SSI), not intra-abdominal infection.
 
-OUTPUT STATUS
-The R script is updated to exclude Chen's unsupported PD continuous denominators and keep Janet's collection separate from infection/abscess. Forest plots were not regenerated in this environment. Existing figures are historical and must be regenerated by running the corrected script before use.
+PRIMARY POOLED RESULTS (DER SIMONIAN-LAIRD RANDOM EFFECTS, INVERSE-VARIANCE LOG RR)
+- Strict CR-POPF: 14/74 vs46/204; RR0.85 (95% CI0.50–1.44); I2=0%; 2 studies.
+- Exploratory broad pancreatic fistula including Janet ungraded PP events: 26/118 vs80/316; RR0.87 (95% CI0.59–1.28); I2=0%; 3 studies. Do not call this CR-POPF.
+- Major morbidity: 19/74 vs59/204; RR0.93 (95% CI0.40–2.15); I2=70.2%; 2 studies.
+- Any postoperative morbidity: 91/118 vs264/316; RR0.93 (95% CI0.82–1.05); I2=39.1%; 3 studies.
+- Reported postoperative mortality: 7/117 vs11/316; RR1.77 (95% CI0.67–4.67); I2=0%; 3 studies. Follow-up differs (Belfil 90-day, Fritzsche in-hospital, Janet complications to discharge/90 days); interpret cautiously.
+- R0 resection: 43/69 vs116/192; RR1.02 (95% CI0.89–1.17); I2=0%; 2 studies.
+- Drainage technical success: 126/135 vs240/287; RR1.16 (95% CI1.09–1.23); I2=0%; 3 studies.
+- Drainage clinical success: 117/133 vs212/263; RR1.08 (95% CI0.94–1.23); I2=63.2%; 3 studies.
+
+NOT POOLED
+- Stent dysfunction: obstruction and migration are reported as separate component outcomes; no de-duplicated patient-level composite can be reconstructed.
+- Bile leak, PPH, DGE and postoperative LOS: definitions/grades and continuous summary formats are not sufficiently harmonized for a defensible common estimate.
+- Infection: Belfil abdominal abscess, Janet intra-abdominal collection and Fritzsche SSI are distinct endpoints.
+
+STATISTICAL NOTES
+- Excel Stats formulas tab calculates inverse-variance log-RR DerSimonian-Laird random-effects models with conventional normal 95% CIs.
+- With only 2–3 studies, estimates are imprecise; non-significance is not evidence of equivalence.
+- The R script (metafor) is prepared to regenerate model summaries and forest plots, but it was not executed in this environment because Rscript is unavailable. Existing plots are not updated by these files.
