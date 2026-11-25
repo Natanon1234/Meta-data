@@ -18,11 +18,11 @@ This is a review branch containing the corrected extraction, explicit correction
 
 - newdata_corrected.csv — corrected extraction, analysis-set flag, verification status and source URL.
 - meta_analysis_corrections.csv — row-by-row changes with original Excel row, exact proposed correction, reason, source and confidence.
-- abstract_revised_underlined.md — minimal-change abstract with changes underlined.
+- abstract_revised_underlined.md — minimal-change abstract with changes underlined. The downloadable Word version is supplied separately in this chat.
 - data_quality_and_methods.txt — denominator, endpoint, methods and limitation notes.
 - model_summary.csv and outcome_conclusions.csv — current model estimates and interpretations.
 - plot_all_outcomes_corrected.R — updated analysis script; it reads this folder's corrected CSV and excludes Chen's non-PD continuous data.
-- continuous_analysis_data.csv, conversion_audit.csv and continuous_excluded_from_PD_models.csv — continuous-outcome analysis inputs, conversion audit, and explicit exclusion audit.
+- When the R script is run, it creates continuous_analysis_data.csv, conversion_audit.csv, and continuous_excluded_from_PD_models.csv inside this folder. These distinguish the retained continuous analyses, conversion assumptions, and excluded Chen PD-denominator data.
 
 ## Caution with current estimates
 
