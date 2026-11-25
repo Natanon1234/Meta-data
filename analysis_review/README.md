@@ -1,39 +1,48 @@
-# Statistical correction review — EUS-CDS versus ERCP before PD
+# EUS-CDS versus ERCP before PD — full-text verified update
 
-This is a review branch containing the corrected extraction, explicit correction log, and minimally revised abstract. It does not replace the original workbook or the current main-branch files.
+This review update replaces the earlier provisional correction set. It uses the full texts supplied for Janet (2023) and Belfil (2026), Chen's full text and supplementary tables supplied in the conversation, and the accessible Fritzsche (2025) full text.
 
-## Main decisions
+## Files
 
-- The three cohort denominators currently extracted sum to 434 study-arm records (102 EUS-CDS and 332 ERCP), not 578. This is not yet a confirmed unique-patient count because potential overlap between the two French cohorts has not been excluded.
-- Chen et al. randomized 73 versus 71 participants, but only 6 versus 4 underwent PD. The randomized trial population is not added to the postoperative PD denominator. Chen contributes to drainage outcomes; its ITT stent-dysfunction result is descriptive and not PD-only.
-- The three-study pancreatic-fistula estimate includes Janet's ungraded fistula events. It must not be described as a three-study CR-POPF estimate. The strict grade B/C estimate includes two studies and remains provisional pending confirmation of Belfil's detailed table.
-- Major morbidity is available from two studies, not three.
-- Fritzsche's 7/42 versus 6/126 event is surgical-site infection (SSI), not intra-abdominal infection. A duplicate SSI record and duplicate blood-loss record have been removed from the corrected extraction.
-- Janet reports intra-abdominal collection, not confirmed infection/abscess. These endpoints are kept separate.
-- Janet's 13.5 versus 27 day interval is time from drainage to neoadjuvant therapy, not time to surgery.
-- Outcome-specific denominators are used where supported or inferred from published percentages; inferred values are explicitly flagged.
-- Belfil's abstract confirms cohort sizes of 32 and 78 and states that postoperative outcomes were compared after propensity matching. The detailed outcome table is not available in the accessible source. Its extracted event counts therefore remain provisional.
+- `newdata_corrected.csv` — 88-row corrected extraction with outcome labels, analysis-set flags, source locations, verification status and DOI URLs.
+- `meta_analysis_corrections.csv` — 51-entry correction log linked to the original Excel row/ES numbers where applicable.
+- `model_summary.csv` — primary full-text-verified DerSimonian–Laird estimates.
+- `model_summary_ITT_sensitivity.csv` — Janet Table 6 ITT sensitivity estimates.
+- `outcome_conclusions.csv` — concise outcome interpretations.
+- `abstract_revised_underlined.md` — minimal-change abstract with revised text underlined.
+- `data_quality_and_methods.txt` — study population, endpoint and methods notes.
+- `plot_all_outcomes_corrected.R` — R script to regenerate primary models, Janet ITT sensitivity models and forest plots.
 
-## Files in this review folder
+## Analysis population
 
-- newdata_corrected.csv — corrected extraction, analysis-set flag, verification status and source URL.
-- meta_analysis_corrections.csv — row-by-row changes with original Excel row, exact proposed correction, reason, source and confidence.
-- abstract_revised_underlined.md — minimal-change abstract with changes underlined. The downloadable Word version is supplied separately in this chat.
-- data_quality_and_methods.txt — denominator, endpoint, methods and limitation notes.
-- model_summary.csv and outcome_conclusions.csv — current model estimates and interpretations.
-- plot_all_outcomes_corrected.R — updated analysis script; it reads this folder's corrected CSV and excludes Chen's non-PD continuous data.
-- When the R script is run, it creates continuous_analysis_data.csv, conversion_audit.csv, and continuous_excluded_from_PD_models.csv inside this folder. These distinguish the retained continuous analyses, conversion assumptions, and excluded Chen PD-denominator data.
+Primary postoperative comparisons use actual treatment received: Janet Table 7 PP (all-LAMS 44; all-stent 112), Belfil Table 3 full as-treated cohort (32; 78), and Fritzsche propensity-matched cohort (42; 126). This sums to 434 study-arm observations (118 EUS-CDS; 316 ERCP). Possible patient overlap between Janet and Belfil cannot be excluded because both include a Clermont-Ferrand centre and overlapping recruitment years; 434 should not be claimed as a confirmed unique-patient count.
 
-## Caution with current estimates
+Chen randomized 73 versus 71, but only 6 versus 4 underwent PD. Chen is not included in postoperative PD outcomes; its drainage outcomes are analysed separately. Supplementary Table 4 surgical continuous outcomes are retained as very small-N sensitivity data with PD n=6/4 inferred.
 
-The current R model uses inverse-variance risk ratios and REML random effects with normal-based confidence intervals, without Hartung–Knapp adjustment. The Excel review workbook independently calculates DerSimonian–Laird estimates using visible formulas, so small model differences are expected. With only two or three studies, confidence intervals are uncertain.
+## Key corrections
 
-Belfil's detailed matched-table event counts and the possible overlap between Janet and Belfil remain unresolved. The abstract is therefore a working draft, not a final submission-ready claim.
+- Strict CR-POPF is a two-study grade B/C analysis; Janet's pancreatic fistula is ungraded.
+- Broad fistula is shown separately as an exploratory three-study analysis.
+- Janet Table 7 actual-treatment outcomes are primary; Table 6 first-intent outcomes are sensitivity only.
+- Belfil Table 3 postoperative outcomes use the full as-treated cohort (32/78), not the PSM subset (24/44). The matched outcome counts are not tabulated there.
+- Belfil R0 denominators (31/74) and procedural technical-success denominators (34/89) are inferred from reported percentages.
+- Janet Table 7 EUS mortality n=43 is inferred from 4 (9.3%); the group header says44 and the narrative says9.9%. This remains flagged.
+- Janet Table 4 endoscopic complication percentage 40.0% is inconsistent with 39/128; the count/arm denominator gives 30.5%, matching the abstract/results.
+- Stent obstruction and migration are separate source outcomes and are not combined into a patient-level dysfunction estimate.
 
-## Running the analysis
+## Main pooled results
 
-Install the R packages metafor and estmeansd, then run the corrected script from the repository root:
+- CR-POPF B/C: RR0.85 (95% CI0.50–1.44), I²0%, 2 studies.
+- Broad reported fistula (exploratory): RR0.87 (0.59–1.28), I²0%, 3 studies.
+- Major morbidity: RR0.93 (0.40–2.15), I²70.2%, 2 studies.
+- Any postoperative morbidity: RR0.93 (0.82–1.05), I²39.1%, 3 studies.
+- Reported postoperative mortality: RR1.77 (0.67–4.67), I²0%, 3 studies; follow-up windows differ.
+- R0 resection: RR1.02 (0.89–1.17), I²0%, 2 studies.
+- Drainage technical success: RR1.16 (1.09–1.23), I²0%, 3 studies.
+- Drainage clinical success: RR1.08 (0.94–1.23), I²63.2%, 3 studies.
 
-Rscript --vanilla analysis_review/plot_all_outcomes_corrected.R
+## Reproducibility
 
-The script generates updated analysis tables and figures inside analysis_review. Forest plots were not regenerated in the current environment; existing plots must not be treated as corrected results until this script is run successfully.
+The Excel `Stats formulas` sheet links the study-level input counts directly to `Corrected extraction` and calculates log-RR, variance, fixed-effect weights, Q, DL tau-squared, random-effects weights, pooled RR and 95% CI. A separate ITT sensitivity block is also included.
+
+The R script is prepared to regenerate the tables and forest plots with `metafor` using DL random effects. It has not been run in this environment because `Rscript` is unavailable; existing figures are therefore not represented as updated.
