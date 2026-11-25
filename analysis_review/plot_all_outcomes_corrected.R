@@ -55,6 +55,8 @@ arm_stats <- function(r, arm, seed) {
 }
 
 rawc <- dat[dat$Type!="counts" & dat$Analysis_set!="EXCLUDE_PD_CONTINUOUS",,drop=FALSE]
+excluded_continuous <- dat[dat$Type!="counts" & dat$Analysis_set=="EXCLUDE_PD_CONTINUOUS",,drop=FALSE]
+write.csv(excluded_continuous,file.path(out,"continuous_excluded_from_PD_models.csv"),row.names=FALSE)
 continuous <- vector("list",nrow(rawc))
 audit <- vector("list",2*nrow(rawc))
 for (i in seq_len(nrow(rawc))) {
