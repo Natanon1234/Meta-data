@@ -482,11 +482,37 @@ jobs:
           }
           primary_figure_base <- file.path(composite_dir, "Fig2_primary_outcomes_combined")
           primary_tiff <- paste0(primary_figure_base, ".tiff")
+          primary_pdf <- paste0(primary_figure_base, ".pdf")
           if (!file.exists(primary_tiff) || file.info(primary_tiff)$size < 10000 ||
-              !file.exists(paste0(primary_figure_base, ".pdf")) ||
+              !file.exists(primary_pdf) ||
               !file.exists(paste0(primary_figure_base, ".png"))) {
             stop("Combined primary-outcomes figure is missing its PNG, vector PDF or 600-dpi TIFF export.")
           }
+          # Validate the outcome-direction label rows supplied directly to the
+          # primary figure plotting layer, including coverage of both panels.
+          direction_audit_file <- file.path(
+            composite_dir, "Fig2_primary_outcomes_combined_direction_labels.csv"
+          )
+          if (!file.exists(direction_audit_file)) {
+            stop("Primary figure direction-label audit file is missing.")
+          }
+          direction_audit <- read.csv(direction_audit_file, stringsAsFactors = FALSE)
+          required_direction_labels <- c(
+            "\u2190 Lower event risk with EUS-CDS",
+            "Lower event risk with ERCP \u2192"
+          )
+          if (nrow(direction_audit) < 4L ||
+              length(unique(direction_audit$Panel)) < 2L ||
+              !all(required_direction_labels %in% direction_audit$Label) ||
+              any(grepl("favour", direction_audit$Label, ignore.case = TRUE))) {
+            stop("Primary figure contains missing, inconsistent or outdated direction labels.")
+          }
+          primary_png <- png::readPNG(paste0(primary_figure_base, ".png"), native = FALSE)
+          if (length(dim(primary_png)) < 2L || any(dim(primary_png)[1:2] < 1000L)) {
+            stop("Primary figure PNG dimensions are too small or invalid.")
+          }
+          message("Primary figure plotted direction-label audit: PASS")
+          message("Primary figure PNG dimensions: ", paste(dim(primary_png)[1:2], collapse = " x "))
           tiff_magic <- paste(sprintf("%02x", as.integer(readBin(primary_tiff, what = "raw", n = 4))), collapse = "")
           if (!tiff_magic %in% c("49492a00", "4d4d002a")) stop("Primary figure TIFF is not a valid TIFF image.")
           plot_index <- read.csv(
@@ -630,13 +656,19 @@ jobs:
           cat(paste(report, collapse = "\\n"), "\\n")
           RS
 
-      - name: Upload analysis output artifact
+      - name: Upload primary figure artifact
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: meta-analysis-V1.4.0
-          path: ${{ env.OUTPUT_DIR }}/
-          if-no-files-found: warn
+          name: primary-outcomes-figure-${{ github.run_number }}
+          path: |
+            ${{ env.OUTPUT_DIR }}/004_Pooled Plot/Fig2_primary_outcomes_combined.png
+            ${{ env.OUTPUT_DIR }}/004_Pooled Plot/Fig2_primary_outcomes_combined.pdf
+            ${{ env.OUTPUT_DIR }}/004_Pooled Plot/Fig2_primary_outcomes_combined.tiff
+            ${{ env.OUTPUT_DIR }}/004_Pooled Plot/Fig2_primary_outcomes_combined_direction_labels.csv
+            ${{ env.OUTPUT_DIR }}/008_Protocol Audit/runtime_validation.txt
+          if-no-files-found: error
           retention-days: 30
 
       - name: Commit verified analysis outputs to main
@@ -652,10 +684,12 @@ jobs:
             git push origin HEAD:main
           fi
 
-      - name: Delete feature branches for merged pull requests
+      - name: Archive unmerged tips and delete all project branches
         if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
-          merged_branches=(
+          # This runs only after the analysis, workbook, and rendered-figure
+          # validation above has passed. Preserve unique branch tips as tags.
+          branches_to_clean=(
             "fix/analysis-script-validation"
             "fix/median-provenance-reporting"
             "feature/dataset-descriptives-and-domain-forest-plots"
@@ -665,10 +699,30 @@ jobs:
             "fix/visible-pooled-diamonds-and-main-outcome-coverage-2026-11"
             "fix/publication-review-validation-and-figure-directions-2026-11"
             "refine-forest-direction-labels-2026-11"
+            "analysis/broadened-outcome-pools-publishable-forests-2026-11"
+            "analysis/claude-derived-supplementary-analyses-2026-11"
+            "analysis/stat-corrections-2026-11"
+            "audit/verified-extraction-and-stent-outcome-fixes-2026-11"
+            "enhance-claude-robustness-summary-tables-2026-11"
+            "fix/protocol-inventory-two-study-mortality-stent-components-2026-11"
+            "fix/neutral-direction-figure-labels-and-branch-cleanup-2026-11"
           )
-          for branch in "${merged_branches[@]}"; do
-            if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
-              echo "Deleting merged feature branch: $branch"
+          for branch in "${branches_to_clean[@]}"; do
+            if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null 2>&1; then
+              git fetch --no-tags origin "refs/heads/$branch:refs/remotes/origin/$branch"
+              branch_sha="$(git rev-parse "refs/remotes/origin/$branch")"
+              if ! git merge-base --is-ancestor "$branch_sha" HEAD; then
+                safe_branch="${branch//\//--}"
+                archive_tag="archive/pre-cleanup-2026-11-25/${safe_branch}-${branch_sha:0:8}"
+                if ! git ls-remote --exit-code --tags origin "refs/tags/$archive_tag" >/dev/null 2>&1; then
+                  git tag -a "$archive_tag" "$branch_sha" -m "Preserve branch tip before repository branch cleanup: $branch"
+                  git push origin "refs/tags/$archive_tag"
+                fi
+                echo "Archived unique branch history: $branch -> $archive_tag"
+              else
+                echo "Branch tip already contained in main: $branch"
+              fi
+              echo "Deleting project branch: $branch"
               git push origin --delete "$branch"
             else
               echo "Already absent: $branch"

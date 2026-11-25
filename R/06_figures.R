@@ -26,16 +26,16 @@ forest_direction_label = function(outcome, measure = "RR") {
 
   if (measure == "RR") {
     if (success_outcome) {
-      return("LEFT: RR < 1 favours ERCP  |  RIGHT: RR > 1 favours EUS-CDS")
+      return("LEFT: RR < 1 indicates a higher success rate with ERCP  |  RIGHT: RR > 1 indicates a higher success rate with EUS-CDS")
     }
-    return("LEFT: RR < 1 favours EUS-CDS  |  RIGHT: RR > 1 favours ERCP")
+    return("LEFT: RR < 1 indicates lower event risk with EUS-CDS  |  RIGHT: RR > 1 indicates lower event risk with ERCP")
   }
   if (measure == "HR") {
     return("LEFT: HR < 1 means lower event hazard with EUS-CDS  |  RIGHT: HR > 1 means lower event hazard with ERCP")
   }
   if (measure %in% c("MD", "SMD")) {
     if (lower_is_better) {
-      return("LEFT: negative MD = lower with EUS-CDS (favours EUS-CDS)  |  RIGHT: positive MD = lower with ERCP (favours ERCP)")
+      return("LEFT: negative MD = lower values with EUS-CDS  |  RIGHT: positive MD = lower values with ERCP (clinical benefit remains outcome-specific)")
     }
     return("LEFT: negative MD = lower with EUS-CDS  |  RIGHT: positive MD = lower with ERCP (clinical benefit is outcome-specific)")
   }
@@ -55,14 +55,11 @@ forest_direction_sides = function(outcome, measure) {
     outcome, ignore.case = TRUE
   )
   if (measure == "RR") {
-    if (success_outcome) return(c(left = "Favours ERCP", right = "Favours EUS-CDS"))
-    return(c(left = "Favours EUS-CDS", right = "Favours ERCP"))
+    if (success_outcome) return(c(left = "Higher success rate with ERCP", right = "Higher success rate with EUS-CDS"))
+    return(c(left = "Lower event risk with EUS-CDS", right = "Lower event risk with ERCP"))
   }
   if (measure == "HR") {
     return(c(left = "Lower hazard with EUS-CDS", right = "Lower hazard with ERCP"))
-  }
-  if (measure %in% c("MD", "SMD") && lower_is_better) {
-    return(c(left = "Favours EUS-CDS", right = "Favours ERCP"))
   }
   if (measure %in% c("MD", "SMD")) {
     return(c(left = "Lower with EUS-CDS", right = "Lower with ERCP"))
@@ -113,17 +110,17 @@ forest_direction_caption = function(measure, outcome = NULL, composite = FALSE) 
   if (measure == "RR") {
     if (composite) {
       return(paste(
-        "Direction is outcome-specific. Adverse-event panels: LEFT of RR = 1 (RR < 1) favours EUS-CDS;",
-        "RIGHT of RR = 1 (RR > 1) favours ERCP. Success panels (including R0 resection) are reversed."
+        "Direction is outcome-specific. Adverse-event panels: LEFT of RR = 1 (RR < 1) indicates lower event risk with EUS-CDS;",
+        "RIGHT of RR = 1 (RR > 1) indicates lower event risk with ERCP. Success panels (including R0 resection) indicate higher success rates with ERCP on the left and EUS-CDS on the right."
       ))
     }
     if (!is.null(outcome) && grepl(
       "success|r0 resection|successful drainage|patency",
       outcome, ignore.case = TRUE
     )) {
-      return("LEFT of RR = 1 (RR < 1) favours ERCP; RIGHT of RR = 1 (RR > 1) favours EUS-CDS.")
+      return("LEFT of RR = 1 (RR < 1): higher success rate with ERCP; RIGHT of RR = 1 (RR > 1): higher success rate with EUS-CDS.")
     }
-    return("LEFT of RR = 1 (RR < 1) favours EUS-CDS; RIGHT of RR = 1 (RR > 1) favours ERCP.")
+    return("LEFT of RR = 1 (RR < 1): lower event risk with EUS-CDS; RIGHT of RR = 1 (RR > 1): lower event risk with ERCP.")
   }
   if (measure == "HR") {
     return("LEFT of HR = 1 (HR < 1): lower hazard with EUS-CDS; RIGHT of HR = 1 (HR > 1): lower hazard with ERCP.")
@@ -831,11 +828,8 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
       outcome, ignore.case = TRUE
     )
     if (measure == "RR") {
-      if (success) return(c(left = "Favours ERCP", right = "Favours EUS-CDS"))
-      return(c(left = "Favours EUS-CDS", right = "Favours ERCP"))
-    }
-    if (measure %in% c("MD", "SMD") && lower_is_better) {
-      return(c(left = "Favours EUS-CDS", right = "Favours ERCP"))
+      if (success) return(c(left = "Higher success rate with ERCP", right = "Higher success rate with EUS-CDS"))
+      return(c(left = "Lower event risk with EUS-CDS", right = "Lower event risk with ERCP"))
     }
     if (measure %in% c("MD", "SMD")) {
       return(c(left = "Lower with EUS-CDS", right = "Lower with ERCP"))
@@ -1066,6 +1060,27 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
   null_data = do.call(rbind, null_rows)
   tick_data = do.call(rbind, tick_rows)
   direction_data = do.call(rbind, direction_rows)
+  if (identical(filename, "Fig2_primary_outcomes_combined")) {
+    required_direction_labels = c(
+      "\u2190 Lower event risk with EUS-CDS",
+      "Lower event risk with ERCP \u2192"
+    )
+    observed_labels = as.character(direction_data$Label)
+    missing_labels = setdiff(required_direction_labels, unique(observed_labels))
+    if (length(missing_labels) || any(grepl("favour", observed_labels, ignore.case = TRUE))) {
+      stop(
+        "Primary figure direction-label data failed validation: ",
+        paste(missing_labels, collapse = "; "),
+        call. = FALSE
+      )
+    }
+    direction_label_audit = unique(direction_data[, c("Panel", "Label"), drop = FALSE])
+    utils::write.csv(
+      direction_label_audit,
+      file.path(output_path, folder, paste0(filename, "_direction_labels.csv")),
+      row.names = FALSE, fileEncoding = "UTF-8"
+    )
+  }
   diamond_data = if (length(diamond_rows)) do.call(rbind, diamond_rows) else data.frame()
   table_rule_data = do.call(rbind, table_rule_rows)
 
@@ -1168,7 +1183,11 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
                                 expand = ggplot2::expansion(mult = 0)) +
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(add = c(0.08, 0.10))) +
     ggplot2::labs(
-      title = title, x = NULL, y = NULL,
+      title = title,
+      subtitle = if (identical(filename, "Fig2_primary_outcomes_combined")) {
+        "RR < 1: lower event risk with EUS-CDS  |  RR > 1: lower event risk with ERCP"
+      } else NULL,
+      x = NULL, y = NULL,
       caption = paste(
         c(
           "Squares: studies; diamonds: pooled 95% CIs; dashed line: no effect.",
