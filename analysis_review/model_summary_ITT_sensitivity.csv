@@ -1,0 +1,4 @@
+outcome,k,EUS_events,EUS_N,ERCP_events,ERCP_N,EUS_rate,ERCP_rate,RR,CI_low,CI_high,p,Q,I2,tau2_DL,studies,notes
+Broad reported pancreatic fistula (Janet ITT sensitivity),3,22,102,84,332,0.2156862745,0.2530120482,0.8920367391,0.5924144525,1.343197385,0.5843211,0.76671221,0,0,Belfil2026; Fritzsche2025; Janet2023 ITT,Includes Janet ungraded events; not CR-POPF.
+Any postoperative morbidity (Janet ITT sensitivity),3,78,102,277,332,0.7647058824,0.8343373494,0.9431304806,0.8458643888,1.0515812171,0.2917404,2.464194135,18.8375635,0.00212461,Belfil2026; Fritzsche2025; Janet2023 ITT,Replaces Janet PP Table7 with first-intent Table6 values.
+Reported postoperative mortality (Janet ITT sensitivity),3,5,101,13,332,0.0495049505,0.0391566265,1.311564885,0.4775698873,3.601991023,0.59876195,0.471514211,0,0,Belfil2026; Fritzsche2025; Janet2023 ITT,Janet EUS n=27 inferred from 2 (7.4%).
