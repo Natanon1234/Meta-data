@@ -1,37 +1,9 @@
-outcome,measure,k,estimate,ci_low,ci_high,p,conclusion
-Clinical success (stent),RR,3,1.07743602693172,0.937732282195904,1.23795289356147,0.292516070905773,No clear difference detected; the confidence interval includes the null.
-Stent dysfunction,RR,2,0.251204122034617,0.0494019884767459,1.27734759010533,0.0959224007031845,No clear difference detected; the confidence interval includes the null.
-PD rate,RR,1,NA,NA,NA,NA,"Single-study outcome; no pooled estimate, so no comparative conclusion."
-Drainage AE,event-count ratio,3,NA,NA,NA,NA,Descriptive event-count ratio only; repeat events may occur and this is not a patient-level risk.
-Drainage pancreatitis,event-count ratio,3,NA,NA,NA,NA,Descriptive event-count ratio only; repeat events may occur and this is not a patient-level risk.
-Reported pancreatic fistula (grade B/C reported in 2 studies; ungraded in Janet),RR,3,0.892036739088159,0.592414452501705,1.34319738575376,0.584321114989121,No clear difference detected; the confidence interval includes the null.
-Minor postoperative complications,RR,2,1.01226862051573,0.679763625987732,1.50741775656486,0.952140640717503,No clear difference detected; the confidence interval includes the null.
-Major postoperative complications,RR,2,0.930329186656377,0.40249414331419,2.1503726449731,0.865848915385724,No clear difference detected; the confidence interval includes the null.
-Any postoperative complication,RR,3,0.939948933171461,0.836829053702216,1.05577595933298,0.296241569908953,No clear difference detected; the confidence interval includes the null.
-Biliary leak,RR,2,0.962455980659605,0.359024383146984,2.5801075308253,0.939371988895267,No clear difference detected; the confidence interval includes the null.
-Delayed gastric emptying,RR,3,1.10854682192471,0.816148009065875,1.50570244949306,0.509513804403477,No clear difference detected; the confidence interval includes the null.
-Postoperative hemorrhage,RR,3,1.25941692976645,0.63468973290617,2.49906516640761,0.509453630365517,No clear difference detected; the confidence interval includes the null.
-Gastric/biliary/digestive fistula (PD),RR,1,NA,NA,NA,NA,"Single-study outcome; no pooled estimate, so no comparative conclusion."
-Postoperative mortality after PD,RR,3,1.31156488498429,0.477569887341557,3.60199102397253,0.598761952428953,No clear difference detected; the confidence interval includes the null.
-Readmission,RR,2,1.09443795754921,0.639379166154856,1.87337108609259,0.742110714916408,No clear difference detected; the confidence interval includes the null.
-R0 resection rate,RR,2,0.962799744659453,0.726946585259786,1.27517394965826,0.791451100368096,No clear difference detected; the confidence interval includes the null.
-RBC transfusions,RR,1,NA,NA,NA,NA,"Single-study outcome; no pooled estimate, so no comparative conclusion."
-Technical success (stent),RR,3,1.09347131043681,1.00230187116949,1.19293352745444,0.0442487103282934,The estimate favours EUS-CDS and the confidence interval excludes the null.
-Preoperative cholangitis,RR,1,NA,NA,NA,NA,"Single-study outcome; no pooled estimate, so no comparative conclusion."
-Chyle leak,RR,1,NA,NA,NA,NA,"Single-study outcome; no pooled estimate, so no comparative conclusion."
-Pneumonia,RR,1,NA,NA,NA,NA,"Single-study outcome; no pooled estimate, so no comparative conclusion."
-Surgical site infection (PD),RR,1,NA,NA,NA,NA,"Single-study outcome; no pooled estimate, so no comparative conclusion."
-Reintervention,RR,1,NA,NA,NA,NA,"Single-study outcome; no pooled estimate, so no comparative conclusion."
-ICU admission,RR,1,NA,NA,NA,NA,"Single-study outcome; no pooled estimate, so no comparative conclusion."
-Biliary fistula (PD),RR,1,NA,NA,NA,NA,"Single-study outcome; no pooled estimate, so no comparative conclusion."
-Gastric fistula (PD),RR,1,NA,NA,NA,NA,"Single-study outcome; no pooled estimate, so no comparative conclusion."
-Operative time (min),MD,2,-14.3716184766839,-118.243286637046,89.5000496836778,0.786253071046037,No clear difference detected; heterogeneity is substantial and Chen's PD surgery denominator is not used.
-Postoperative length of stay (days),MD,3,-1.0535632350336,-5.45100624846584,3.34387977839864,0.638655976755856,No clear difference detected; estimates rely on median/IQR conversion and an approximate bootstrap CI-to-SD conversion.
-Intraoperative blood loss (mL),MD,2,18.6702437732698,-249.793420486467,287.133908033007,0.891579978122966,No clear difference detected; the confidence interval includes the null.
-Days from drainage to surgery (overall cohort),MD,1,NA,NA,NA,NA,Single-study outcome; displayed descriptively without a pooled estimate.
-Days from drainage to surgery (without neoadjuvant therapy),MD,2,-15.555689900342,-25.7012466513879,-5.41013314929616,0.00265478114447499,The estimate indicates a lower value with EUS-CDS and the confidence interval excludes no difference.
-Time from drainage to neoadjuvant therapy (days),MD,1,NA,NA,NA,NA,Single-study outcome; displayed descriptively without a pooled estimate.
-Days from drainage to surgery (with neoadjuvant therapy),MD,1,NA,NA,NA,NA,Single-study outcome; displayed descriptively without a pooled estimate.
-Strict POPF grade B/C (Janet excluded),RR,2,0.847179388519399,0.498435774787241,1.43993058411279,0.540016436323515,No clear difference detected; the confidence interval includes the null.
-Intra-abdominal infection/abscess (PD),not pooled,1,NA,NA,NA,NA,Single-study endpoint; definitions differ across papers (infection/abscess vs collection); no pooled comparison.
-Intra-abdominal collection (PD),not pooled,1,NA,NA,NA,NA,Single-study endpoint; definitions differ across papers (infection/abscess vs collection); no pooled comparison.
+outcome,measure,k,estimate,ci_low,ci_high,p,conclusion,notes
+Strict CR-POPF (grade B/C),RR,2,0.8471793885,0.4984357748,1.4399305841,0.5400164,No statistically significant difference; two studies only.,14/74 vs46/204; Janet excluded (grade not reported)
+Broad reported pancreatic fistula (exploratory),RR,3,0.8711112227,0.5930499799,1.2795460553,0.4818132,No statistically significant difference; exploratory because Janet events are not graded.,26/118 vs80/316; includes Janet grade-unspecified events; not CR-POPF
+Major morbidity (Clavien-Dindo >=III),RR,2,0.9303291867,0.4024941433,2.150372645,0.8658489,No statistically significant difference; substantial heterogeneity and two studies.,19/74 vs59/204; I2 70.2%; only two studies
+Any postoperative morbidity,RR,3,0.9272618571,0.8225948993,1.0452466365,0.2165309,No statistically significant difference.,91/118 vs264/316; definitions/follow-up vary
+Reported postoperative mortality,RR,3,1.7654074428,0.6667668767,4.6742925422,0.2525816,No statistically significant difference; follow-up windows differ and Janet denominator is inferred.,7/117 vs11/316; Janet EUS n=43 inferred; mortality windows differ
+R0 resection,RR,2,1.0169179041,0.8874473121,1.1652770926,0.8092072,No statistically significant difference; denominators are outcome-specific/inferred.,43/69 vs116/192; outcome denominators partly inferred; definitions may differ
+Drainage technical success,RR,3,1.1561481698,1.0905744061,1.2256647352,1.1e-06,"Statistically higher technical success with EUS-CDS; this is a drainage endpoint, not a postoperative PD outcome.",126/135 vs240/287; procedural denominator inferred for Belfil and Janet
+Drainage clinical success,RR,3,1.076346764,0.9427752546,1.2288425586,0.2764626,No clear difference; the confidence interval includes 1 and heterogeneity is substantial.,117/133 vs212/263; I2 63.2%; clinical success definitions differ
