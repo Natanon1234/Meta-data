@@ -490,15 +490,19 @@ jobs:
           }
           # Validate the labels in the rendered vector figure, not just in the
           # source code. These primary panels are adverse-event outcomes.
-          primary_pdf_text <- paste(pdftools::pdf_text(primary_pdf), collapse = "\\n")
-          required_direction_labels <- c(
-            "Lower event risk with EUS-CDS",
-            "Lower event risk with ERCP"
+          primary_pdf_text_raw <- paste(pdftools::pdf_text(primary_pdf), collapse = " ")
+          # PDF text extraction may insert line breaks between words or
+          # around a hyphen. Normalise whitespace and match the treatment
+          # acronym independently of the exact hyphen glyph.
+          primary_pdf_text <- gsub("[[:space:]]+", " ", primary_pdf_text_raw)
+          required_direction_patterns <- c(
+            "Lower[[:space:]]+event[[:space:]]+risk[[:space:]]+with[[:space:]]+EUS[^[:alnum:]]*CDS",
+            "Lower[[:space:]]+event[[:space:]]+risk[[:space:]]+with[[:space:]]+ERCP"
           )
-          missing_direction_labels <- required_direction_labels[
+          missing_direction_labels <- required_direction_patterns[
             !vapply(
-              required_direction_labels,
-              function(label) grepl(label, primary_pdf_text, fixed = TRUE),
+              required_direction_patterns,
+              function(pattern) grepl(pattern, primary_pdf_text, ignore.case = TRUE, perl = TRUE),
               logical(1)
             )
           ]
@@ -655,13 +659,18 @@ jobs:
           cat(paste(report, collapse = "\\n"), "\\n")
           RS
 
-      - name: Upload analysis output artifact
+      - name: Upload primary figure artifact
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: meta-analysis-V1.4.0
-          path: ${{ env.OUTPUT_DIR }}/
-          if-no-files-found: warn
+          name: primary-outcomes-figure-${{ github.run_number }}
+          path: |
+            ${{ env.OUTPUT_DIR }}/004_Pooled Plot/Fig2_primary_outcomes_combined.png
+            ${{ env.OUTPUT_DIR }}/004_Pooled Plot/Fig2_primary_outcomes_combined.pdf
+            ${{ env.OUTPUT_DIR }}/004_Pooled Plot/Fig2_primary_outcomes_combined.tiff
+            ${{ env.OUTPUT_DIR }}/008_Protocol Audit/runtime_validation.txt
+          if-no-files-found: error
           retention-days: 30
 
       - name: Commit verified analysis outputs to main
