@@ -13,6 +13,7 @@ run-name: Validate meta-analysis (${{ github.ref_name }})
       - "docs/**"
       - "ANALYSIS_CODE_GUIDE.md"
       - "README.md"
+      - "validate.R"
       - ".github/workflows/run-analysis.yml"
   pull_request:
     branches:
@@ -24,6 +25,7 @@ run-name: Validate meta-analysis (${{ github.ref_name }})
       - "docs/**"
       - "ANALYSIS_CODE_GUIDE.md"
       - "README.md"
+      - "validate.R"
       - ".github/workflows/run-analysis.yml"
 
 permissions:
@@ -73,6 +75,9 @@ jobs:
 
       - name: Run full analysis
         run: Rscript --vanilla Tai_Analyze.R
+
+      - name: Validate abstract numbers against source data and fitted models
+        run: Rscript --vanilla validate.R
 
       - name: Validate tables, protocol strata and figures
         run: |
@@ -668,6 +673,19 @@ jobs:
             ${{ env.OUTPUT_DIR }}/004_Pooled Plot/Fig2_primary_outcomes_combined.tiff
             ${{ env.OUTPUT_DIR }}/004_Pooled Plot/Fig2_primary_outcomes_combined_direction_labels.csv
             ${{ env.OUTPUT_DIR }}/008_Protocol Audit/runtime_validation.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload abstract validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: abstract-numeric-validation-${{ github.run_number }}
+          path: |
+            ${{ env.OUTPUT_DIR }}/008_Protocol Audit/abstract_numeric_validation.csv
+            ${{ env.OUTPUT_DIR }}/008_Protocol Audit/abstract_numeric_validation.txt
+            ${{ env.OUTPUT_DIR }}/008_Protocol Audit/abstract_source_evidence.csv
+            ${{ env.OUTPUT_DIR }}/008_Protocol Audit/abstract_pathway_evidence_summary.csv
           if-no-files-found: error
           retention-days: 30
 
