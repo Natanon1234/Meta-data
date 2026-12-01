@@ -20,6 +20,9 @@ pool <- read_csv(pool_file)
 prisma <- read_csv(prisma_file)
 rob <- read_csv(rob_file)
 legacy <- if (file.exists("newdata.csv")) read_csv("newdata.csv") else data.frame()
+legacy_chemo_rows <- if (nrow(legacy)) {
+  legacy[grepl("time from drainage to neoadjuvant therapy", legacy$Outcome, ignore.case = TRUE), , drop = FALSE]
+} else data.frame()
 
 get_model <- function(lane, outcome, window = NULL) {
   x <- models[models$Analysis_set == lane & models$Outcome == outcome, , drop = FALSE]
@@ -203,9 +206,6 @@ source_evidence <- dat[evidence_rows, , drop = FALSE]
 chemo_timing_rows <- dat[grepl("time from drainage to neoadjuvant|delay between biliary drainage and.*neoadjuvant|time to.*chemotherapy",
                                paste(dat$Outcome, dat$Comments, sep = " | "),
                                ignore.case = TRUE), , drop = FALSE]
-legacy_chemo_rows <- if (nrow(legacy)) {
-  legacy[grepl("time from drainage to neoadjuvant therapy", legacy$Outcome, ignore.case = TRUE), , drop = FALSE]
-} else data.frame()
 preop_stent_rows <- dat[grepl("stent obstruction before surgery|stent migration before surgery|recurrent biliary obstruction|stent dysfunction",
                               paste(dat$Outcome, sep = " | "),
                               ignore.case = TRUE), , drop = FALSE]
