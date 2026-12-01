@@ -15,9 +15,12 @@ Stent migration: RR 0.272 [0.000, 178493.802]; k=2.
 PATHWAY EVIDENCE
 Source rows matching stent/chemo/reintervention terms: 17
 Direct chemo-start interval records in maindata.csv: 0
+Legacy Janet ITT chemotherapy-interval rows: 1
+Legacy Janet ITT: EUS-CDS 13.5 days (IQR 10.7-16.2; n=5) vs ERCP 27 days (IQR 18-47; n=31); p=0.06. PP: 18 vs 41 days; p=0.002.
 Reintervention/coaxial rescue source records: 3
 Obstruction and migration remain separate because patient-level overlap is not available.
 The Fritzsche source record describes four EUS-CDS patients receiving a coaxial stent after dysfunction; it is not a comparative reintervention rate.
+The Janet interval comparison does not identify stent dysfunction as the cause of the chemotherapy-start difference.
 
 CLAIM-BY-CLAIM CHECKS
 NOT VERIFIABLE | Records identified in searches | ABSTRACT: | 1,013 | CURRENT: | PRISMA flow counts blank | NOTE: | The PRISMA flow template exists but its count fields are empty; this value is not in maindata.csv or model outputs.
@@ -34,9 +37,10 @@ NOT SUPPORTED AS A COMPOSITE | Preoperative stent dysfunction | ABSTRACT: | 1.3%
 VERIFIED | Hartung-Knapp 95% CIs | ABSTRACT: | Hartung-Knapp | CURRENT: | Generic inverse-variance random effects; REML tau-squared; Hartung-Knapp CI with ad hoc SE safeguard | NOTE: | The current pipeline uses REML with Hartung-Knapp CIs and the ad hoc SE safeguard; this differs from the older metafor Wald model.
 VERIFIED | Prediction intervals for outcomes with >=3 studies | ABSTRACT: | Calculated for k>=3 | CURRENT: | 6 models with prediction intervals | NOTE: | Prediction intervals are exported only for groups with at least three independent studies.
 NOT VERIFIED | Risk-of-bias summary: 1 moderate, 2 serious | ABSTRACT: | 1 moderate; 2 serious | CURRENT: | Review template has no ratings | NOTE: | The current reviewer template is blank and the quality gate marks independent risk-of-bias assessments as REVIEW. Do not report numerical RoB categories until completed.
-PARTIALLY IMPLEMENTED | Sensitivity analyses: PSM, ITT, RCT subgroup, leave-one-out | ABSTRACT: | All stated | CURRENT: | PSM cohorts: 1; ITT records: 29; RCT PD-subgroup SENS records: 2; leave-one-out code: found | NOTE: | PSM and ITT records are present. RCT surgical subgroup records are sparse and some fall below the minimum arm-size rule or have outcomes unreported. Leave-one-out must be verified from executable code; it is not assumed by the sensitivity lanes. A leave-one-out routine was detected in R source.
+PARTIALLY IMPLEMENTED | Sensitivity analyses: PSM, ITT, RCT subgroup, leave-one-out | ABSTRACT: | All stated | CURRENT: | PSM cohorts: 1; ITT records: 29; RCT PD-subgroup SENS records: 2; routine in source: yes; LOO estimates generated: no | NOTE: | PSM and ITT records are present. RCT surgical-subgroup records are sparse; some are below the minimum arm-size rule or have outcomes unreported. A leave-one-out routine exists, but it skips primary groups with fewer than three independent studies. The current leave-one-out output says it is not applicable because no primary analysis group has at least three independent studies; therefore no leave-one-out estimates were generated.
 VERIFIED | Formal small-study-effects testing not performed | ABSTRACT: | Not performed due to limited k | CURRENT: | Model groups have k < 10; pipeline gates Egger/Harbord/Peters tests at k >= 10 | NOTE: | Funnel plots with these study counts are visual-only; they cannot reliably assess publication bias.
 VERIFIED | 118 patients underwent PD after EUS-CDS | ABSTRACT: | 118 | CURRENT: | 118 | NOTE: | This is the total across the three observational cohort populations; outcome-specific denominators still vary.
+LEGACY SOURCE EXTRACT; NOT IN CURRENT MODEL | Time from biliary drainage to start of neoadjuvant therapy | ABSTRACT: | Not reported in the current canonical maindata.csv | CURRENT: | Janet 2023 ITT: EUS-CDS 13.5 days (IQR 10.7-16.2; n=5) vs ERCP 27 days (IQR 18-47; n=31); source thesis p=0.06. Per-protocol: 18 vs 41 days; p=0.002. | NOTE: | This is a time-interval comparison, not proof that stent dysfunction caused chemotherapy delay. The current canonical maindata.csv has no chemotherapy-start interval row.
 
 IMPORTANT
 This validator checks the abstract against the current canonical maindata.csv and generated V1.4.0 model outputs.
