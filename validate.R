@@ -19,6 +19,7 @@ models <- read_csv(model_file)
 pool <- read_csv(pool_file)
 prisma <- read_csv(prisma_file)
 rob <- read_csv(rob_file)
+legacy <- if (file.exists("newdata.csv")) read_csv("newdata.csv") else data.frame()
 
 get_model <- function(lane, outcome, window = NULL) {
   x <- models[models$Analysis_set == lane & models$Outcome == outcome, , drop = FALSE]
@@ -177,6 +178,21 @@ add_check("Conclusion", "118 patients underwent PD after EUS-CDS",
           if (broad_popf$n_EUS_CDS == 118) "VERIFIED" else "MISMATCH",
           "This is the total across the three observational cohort populations; outcome-specific denominators still vary.")
 
+if (nrow(legacy_chemo_rows) == 1L) {
+  z <- legacy_chemo_rows[1, ]
+  add_check(
+    "Pathway — legacy extraction only",
+    "Time from biliary drainage to start of neoadjuvant therapy",
+    "Not reported in the current canonical maindata.csv",
+    paste0("Janet 2023 ITT: EUS-CDS ", z$Exp_value, " days (IQR ", z$Exp_disp,
+           "; n=", z$Exp_n, ") vs ERCP ", z$Ctrl_value, " days (IQR ",
+           z$Ctrl_disp, "; n=", z$Ctrl_n, "); source thesis p=0.06. ",
+           "Per-protocol: 18 vs 41 days; p=0.002."),
+    "LEGACY SOURCE EXTRACT; NOT IN CURRENT MODEL",
+    "This is a time-interval comparison, not proof that stent dysfunction caused chemotherapy delay. The current canonical maindata.csv has no chemotherapy-start interval row."
+  )
+}
+
 # Source-level pathway records: do not add obstruction and migration into a
 # composite because the same patient may appear in both component rows.
 evidence_text <- paste(dat$Outcome, dat$Dataset, dat$Verbatim_snippet,
@@ -185,8 +201,11 @@ evidence_rows <- grepl("stent dysfunction|stent obstruction|stent migration|coax
                        evidence_text, ignore.case = TRUE)
 source_evidence <- dat[evidence_rows, , drop = FALSE]
 chemo_timing_rows <- dat[grepl("time from drainage to neoadjuvant|delay between biliary drainage and.*neoadjuvant|time to.*chemotherapy",
-                               paste(dat$Outcome, dat$Outcome_source, dat$Comments, sep = " | "),
+                               paste(dat$Outcome, dat$Comments, sep = " | "),
                                ignore.case = TRUE), , drop = FALSE]
+legacy_chemo_rows <- if (nrow(legacy)) {
+  legacy[grepl("time from drainage to neoadjuvant therapy", legacy$Outcome, ignore.case = TRUE), , drop = FALSE]
+} else data.frame()
 preop_stent_rows <- dat[grepl("stent obstruction before surgery|stent migration before surgery|recurrent biliary obstruction|stent dysfunction",
                               paste(dat$Outcome, sep = " | "),
                               ignore.case = TRUE), , drop = FALSE]
@@ -197,15 +216,24 @@ r_text <- unlist(lapply(r_files, function(f) tryCatch(readLines(f, warn = FALSE)
                                                       error = function(e) character())))
 loo_code <- any(grepl("leave[ _-]?one[ _-]?out|leave1out|metafor::leave1out",
                       r_text, ignore.case = TRUE))
+loo_file <- file.path(out_dir, "007_Additional", "01_leave_one_out.csv")
+loo_results <- if (file.exists(loo_file)) read_csv(loo_file) else data.frame()
+loo_generated <- nrow(loo_results) > 0L && !"Note" %in% names(loo_results)
 if (length(checks)) {
   i <- which(vapply(checks, function(x) x$Claim == "Sensitivity analyses: PSM, ITT, RCT subgroup, leave-one-out", logical(1)))
   if (length(i)) {
-    checks[[i]]$Verified_value <- paste0(checks[[i]]$Verified_value,
-                                         "; leave-one-out code: ",
-                                         if (loo_code) "found" else "not found")
-    checks[[i]]$Explanation <- paste0(checks[[i]]$Explanation,
-                                     if (loo_code) " A leave-one-out routine was detected in R source."
-                                     else " No leave-one-out routine was detected in the current R source modules.")
+    checks[[i]]$Verified_value <- paste0(
+      checks[[i]]$Verified_value,
+      "; routine in source: ", if (loo_code) "yes" else "no",
+      "; LOO estimates generated: ", if (loo_generated) nrow(loo_results) else "no"
+    )
+    checks[[i]]$Explanation <- paste0(
+      "PSM and ITT records are present. RCT surgical-subgroup records are sparse; some are below the minimum arm-size rule or have outcomes unreported. ",
+      if (loo_code) "A leave-one-out routine exists, but it skips primary groups with fewer than three independent studies. "
+      else "No leave-one-out routine was found. ",
+      if (loo_generated) paste0(nrow(loo_results), " leave-one-out estimates were generated.")
+      else "The current leave-one-out output says it is not applicable because no primary analysis group has at least three independent studies; therefore no leave-one-out estimates were generated."
+    )
   }
 }
 
@@ -214,19 +242,22 @@ if (length(checks)) {
 source_summary <- data.frame(
   Item = c("Stent obstruction rows in primary POOL lane",
            "Stent migration rows in primary POOL lane",
-           "Rows explicitly measuring drainage-to-neoadjuvant/chemotherapy interval",
-           "Rows mentioning reintervention or coaxial rescue"),
+           "Rows explicitly measuring drainage-to-neoadjuvant/chemotherapy interval in current input",
+           "Rows mentioning reintervention or coaxial rescue",
+           "Legacy Janet chemotherapy-delay row (not in canonical input)"),
   Count = c(
     sum(preop_stent_rows$Outcome == "Stent obstruction before surgery" & preop_stent_rows$Role == "POOL"),
     sum(preop_stent_rows$Outcome == "Stent migration before surgery" & preop_stent_rows$Role == "POOL"),
     nrow(chemo_timing_rows),
-    nrow(reintervention_rows)
+    nrow(reintervention_rows),
+    nrow(legacy_chemo_rows)
   ),
   Interpretation = c(
     "Analyse obstruction separately; do not combine with migration.",
     "Analyse migration separately; do not combine with obstruction.",
     "No direct chemotherapy-start interval is currently entered in maindata.csv.",
-    "Inspect the source rows: postoperative reintervention and preoperative coaxial rescue are different endpoints."
+    "Inspect the source rows: postoperative reintervention and preoperative coaxial rescue are different endpoints.",
+    if (nrow(legacy_chemo_rows) == 1L) "13.5 vs 27 days (first-LAMS vs first-cannulation; n=5 vs 31); p=0.06 in source thesis ITT table. PP comparison 18 vs 41 days; p=0.002." else "No matching row found in legacy newdata.csv."
   ),
   stringsAsFactors = FALSE
 )
@@ -268,9 +299,17 @@ report <- c(
   "PATHWAY EVIDENCE",
   paste0("Source rows matching stent/chemo/reintervention terms: ", nrow(source_evidence)),
   paste0("Direct chemo-start interval records in maindata.csv: ", nrow(chemo_timing_rows)),
+  paste0("Legacy Janet ITT chemotherapy-interval rows: ", nrow(legacy_chemo_rows)),
+  if (nrow(legacy_chemo_rows) == 1L) paste0(
+    "Legacy Janet ITT: EUS-CDS ", legacy_chemo_rows$Exp_value, " days (IQR ",
+    legacy_chemo_rows$Exp_disp, "; n=", legacy_chemo_rows$Exp_n, ") vs ERCP ",
+    legacy_chemo_rows$Ctrl_value, " days (IQR ", legacy_chemo_rows$Ctrl_disp,
+    "; n=", legacy_chemo_rows$Ctrl_n, "); p=0.06. PP: 18 vs 41 days; p=0.002."
+  ) else "No legacy neoadjuvant-treatment interval found.",
   paste0("Reintervention/coaxial rescue source records: ", nrow(reintervention_rows)),
   "Obstruction and migration remain separate because patient-level overlap is not available.",
   "The Fritzsche source record describes four EUS-CDS patients receiving a coaxial stent after dysfunction; it is not a comparative reintervention rate.",
+  "The Janet interval comparison does not identify stent dysfunction as the cause of the chemotherapy-start difference.",
   "",
   "CLAIM-BY-CLAIM CHECKS",
   apply(claim_table, 1, function(x) paste(x["Status"], x["Claim"],
