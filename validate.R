@@ -62,10 +62,10 @@ n_cohorts <- length(unique(broad_studies$Study))
 psm_studies <- unique(broad_studies$Study[
   grepl("propensity-score matched", broad_studies$Dataset_class, ignore.case = TRUE)
 ])
-input_rct <- unique(dat$Study[grepl("randomized controlled trial", dat$Study_design, ignore.case = TRUE)])
+input_rct <- unique(pool$Study[grepl("randomized controlled trial", pool$Study_design, ignore.case = TRUE)])
 rct_pd <- dat[grepl("PD subgroup|resected", dat$Dataset, ignore.case = TRUE) |
               grepl("PD subgroup|resected", dat$Comments, ignore.case = TRUE), , drop = FALSE]
-rct_sens <- rct_pd[grepl("SENS", rct_pd$Role) & rct_pd$Study %in% input_rct, , drop = FALSE]
+rct_sens <- rct_pd[grepl("^SENS$", rct_pd$Role) & rct_pd$Study %in% input_rct, , drop = FALSE]
 
 add_check("Methods", "Records identified in searches", "1,013",
           if (all(is.na(prisma$Count))) "PRISMA flow counts blank" else
@@ -104,8 +104,8 @@ add_check("Results", "Strict CR-POPF rates and pooled estimate",
                  strict_popf$k_studies, " and must not be reported as k=3."))
 add_check("Results", "Major Clavien-Dindo >=IIIa morbidity", "RR 0.93; k=2",
           rr_text(major), "POINT VERIFIED; CI NOT STATED",
-          "The point estimate and k match. The current Hartung-Knapp 95% CI is extremely wide: ",
-          )
+          paste0("The point estimate and k match. The current Hartung-Knapp 95% CI is extremely wide: [",
+                 fmt(major$CI95_low, 4), ", ", fmt(major$CI95_high, 2), "]."))
 add_check("Results", "Postoperative mortality (mixed follow-up)", "6.0% vs 3.5%; RR 1.31 [0.48, 3.60]; k=3",
           paste0(fmt(pct(mortality_mixed$events_EUS_CDS, mortality_mixed$n_EUS_CDS), 1), "% (",
                  mortality_mixed$events_EUS_CDS, "/", mortality_mixed$n_EUS_CDS, ") vs ",
@@ -154,8 +154,8 @@ add_check("Methods", "Prediction intervals for outcomes with >=3 studies",
 add_check("Methods", "Risk-of-bias summary: 1 moderate, 2 serious",
           "1 moderate; 2 serious",
           if (all(c("Reviewer_1_judgement", "Reviewer_2_judgement", "Consensus_judgement") %in% names(rob)) &&
-              all(!nzchar(rob$Reviewer_1_judgement) & !nzchar(rob$Reviewer_2_judgement) &
-                  !nzchar(rob$Consensus_judgement)))
+              all(vapply(c("Reviewer_1_judgement", "Reviewer_2_judgement", "Consensus_judgement"),
+                         function(nm) all(is.na(rob[[nm]]) | !nzchar(rob[[nm]])), logical(1))))
             "Review template has no ratings" else "Review template contains entered ratings",
           "NOT VERIFIED",
           "The current reviewer template is blank and the quality gate marks independent risk-of-bias assessments as REVIEW. Do not report numerical RoB categories until completed.")
