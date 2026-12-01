@@ -179,7 +179,7 @@ add_check("Conclusion", "118 patients underwent PD after EUS-CDS",
 
 # Source-level pathway records: do not add obstruction and migration into a
 # composite because the same patient may appear in both component rows.
-evidence_text <- paste(dat$Outcome, dat$Outcome_source, dat$Dataset, dat$Verbatim_snippet,
+evidence_text <- paste(dat$Outcome, dat$Dataset, dat$Verbatim_snippet,
                        dat$Comments, sep = " | ")
 evidence_rows <- grepl("stent dysfunction|stent obstruction|stent migration|coaxial|chemotherapy|neoadjuvant|reintervention",
                        evidence_text, ignore.case = TRUE)
@@ -188,7 +188,7 @@ chemo_timing_rows <- dat[grepl("time from drainage to neoadjuvant|delay between 
                                paste(dat$Outcome, dat$Outcome_source, dat$Comments, sep = " | "),
                                ignore.case = TRUE), , drop = FALSE]
 preop_stent_rows <- dat[grepl("stent obstruction before surgery|stent migration before surgery|recurrent biliary obstruction|stent dysfunction",
-                              paste(dat$Outcome, dat$Outcome_source, sep = " | "),
+                              paste(dat$Outcome, sep = " | "),
                               ignore.case = TRUE), , drop = FALSE]
 reintervention_rows <- dat[grepl("reintervention|coaxial", evidence_text, ignore.case = TRUE), , drop = FALSE]
 
