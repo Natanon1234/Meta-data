@@ -1,0 +1,5 @@
+"Item","Count","Interpretation"
+"Stent obstruction rows in primary POOL lane",2,"Analyse obstruction separately; do not combine with migration."
+"Stent migration rows in primary POOL lane",2,"Analyse migration separately; do not combine with obstruction."
+"Rows explicitly measuring drainage-to-neoadjuvant/chemotherapy interval",0,"No direct chemotherapy-start interval is currently entered in maindata.csv."
+"Rows mentioning reintervention or coaxial rescue",3,"Inspect the source rows: postoperative reintervention and preoperative coaxial rescue are different endpoints."
