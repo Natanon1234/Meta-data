@@ -100,7 +100,7 @@ if (object_ok) {
     "Tyberg 2023 selected subgroup remains sensitivity-only",
     if (tyberg_sensitivity_ok) "PASS" else "FAIL",
     if (tyberg_sensitivity_ok) {
-      "All 13 Tyberg records are sensitivity/descriptive only, carry the selected-subgroup caution, and are absent from the primary POOL lane."
+      "All 13 new Tyberg subgroup records are sensitivity/descriptive only and carry the selection-bias caution; the original mixed-cohort record remains NODATA, and no Tyberg record enters the primary POOL lane."
     } else {
       paste0("Tyberg records = ", nrow(tyberg_rows), "; primary-lane records = ", nrow(tyberg_primary_rows), ". Review role, design, and selection-bias flags.")
     }
