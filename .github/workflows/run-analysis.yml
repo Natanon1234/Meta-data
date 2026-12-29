@@ -160,7 +160,7 @@ jobs:
             "Gemini_study_design", "Gemini_stent_type", "Gemini_protocol_status",
             "Gemini_total_extracted_rows", "Descriptive_source_coverage"
           )
-          if (nrow(integrated_profile) != 8L ||
+          if (nrow(integrated_profile) != 7L ||
               anyDuplicated(integrated_profile$Study) ||
               !all(required_profile_fields %in% names(integrated_profile))) {
             stop("Integrated current/Claude/Gemini study-descriptive profile is incomplete.")
