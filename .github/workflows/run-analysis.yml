@@ -689,6 +689,32 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # Keep review images retrievable even when the Actions artifact quota is full.
+      # This writes only rendered PNGs to a separate run-specific branch; it does
+      # not alter the analysis branch or merge anything into main.
+      - name: Publish rendered review figures to a separate branch
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          FIGURE_BRANCH: tyberg-2023-figures-${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/review-figures
+          test -f "$OUTPUT_DIR/004_Pooled Plot/Fig2_primary_outcomes_combined.png"
+          mkdir -p "/tmp/review-figures/002_Study Level Output" "/tmp/review-figures/003_Forrest Plot" "/tmp/review-figures/004_Pooled Plot"
+          cp -f "$OUTPUT_DIR"/002_Study\ Level\ Output/Fig0*.png "/tmp/review-figures/002_Study Level Output/" 2>/dev/null || true
+          cp -f "$OUTPUT_DIR/003_Forrest Plot/Fig1_outcome_coverage.png" "/tmp/review-figures/003_Forrest Plot/" 2>/dev/null || true
+          cp -f "$OUTPUT_DIR"/004_Pooled\ Plot/*.png "/tmp/review-figures/004_Pooled Plot/"
+          git switch --orphan "$FIGURE_BRANCH"
+          git rm -rf . >/dev/null 2>&1 || true
+          mkdir -p review-figures
+          cp -a /tmp/review-figures/. review-figures/
+          git add review-figures
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish Tyberg-inclusive review figures [skip ci]"
+          git push origin "HEAD:refs/heads/$FIGURE_BRANCH"
+
       - name: Commit verified analysis outputs to main
         if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
