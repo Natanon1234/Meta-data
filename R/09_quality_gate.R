@@ -94,7 +94,7 @@ if (object_ok) {
     all(tyberg_primary_source$Protocol_meta_eligible)
   tyberg_cohort_ok = nrow(tyberg_rows) == 13L &&
     all(tyberg_rows$Study_design == "Comparative observational cohort") &&
-    all(grepl("complete EUS-CDS vs ERCP procedure-specific cohorts", tyberg_rows$Dataset, fixed = TRUE)) &&
+    all(grepl("as-treated complete EUS-CDS vs ERCP procedure-specific cohorts", tyberg_rows$Dataset, fixed = TRUE)) &&
     all(!grepl("selected subgroup|selection bias|aborted Whipple", tyberg_rows$Comments, ignore.case = TRUE)) &&
     all(grepl("complete procedure-specific treatment cohorts", tyberg_rows$Comments, ignore.case = TRUE)) &&
     tyberg_primary_roles_ok &&
