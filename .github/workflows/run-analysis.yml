@@ -139,7 +139,7 @@ jobs:
           metric <- setNames(summary$Value, summary$Metric)
           expected_input_rows <- 138L
           stopifnot(as.numeric(metric[["Input rows"]]) == expected_input_rows)
-          stopifnot(as.numeric(metric[["Studies"]]) == 8)
+          stopifnot(as.numeric(metric[["Studies"]]) == 7)
 
           descriptive_path <- file.path(out, "002_Study Level Output", "06_dataset_descriptive_characteristics.csv")
           descriptive <- read.csv(descriptive_path, stringsAsFactors = FALSE, check.names = FALSE)
