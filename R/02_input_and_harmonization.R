@@ -138,7 +138,7 @@ dat$Outcome[outcome_key %in% c(
   "clinically relevant postoperative pancreatic fistula, grade b/c"
 )] = "Clinically significant POPF (ISGPS/ISGPF grade B/C)"
 dat$Outcome[outcome_key %in% c(
-  "clavien-dindo >= iiia", "major postoperative complication"
+  "clavien-dindo >= iiia", "major postoperative complication", "major postoperative morbidity (clavien-dindo score ≥iiia)"
 )] = "Major morbidity (Clavien-Dindo >= IIIa)"
 dat$Outcome[outcome_key %in% c(
   "perioperative mortality", "postoperative death"
@@ -165,7 +165,7 @@ dat$Outcome[outcome_key %in% c(
 )] = "Reoperation / revision surgery"
 
 rct_studies = c("Chen 2023 (ELEMENT)", "Bang 2018", "Anderloni 2026")
-observational_studies = c("Fritzsche 2025", "Janet 2023", "Belfil 2026")
+observational_studies = c("Fritzsche 2025", "Janet 2023", "Belfil 2026", "Tyberg 2023")
 dat$Study_design = ifelse(
   dat$Study %in% rct_studies, "Randomized controlled trial",
   ifelse(dat$Study %in% observational_studies, "Comparative observational cohort",
