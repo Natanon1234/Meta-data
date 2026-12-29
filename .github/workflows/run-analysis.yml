@@ -705,7 +705,7 @@ jobs:
           cp -f "$OUTPUT_DIR"/002_Study\ Level\ Output/Fig0*.png "/tmp/review-figures/002_Study Level Output/" 2>/dev/null || true
           cp -f "$OUTPUT_DIR/003_Forrest Plot/Fig1_outcome_coverage.png" "/tmp/review-figures/003_Forrest Plot/" 2>/dev/null || true
           cp -f "$OUTPUT_DIR"/004_Pooled\ Plot/*.png "/tmp/review-figures/004_Pooled Plot/"
-          git checkout --orphan "$FIGURE_BRANCH" -f
+          git checkout -f --orphan "$FIGURE_BRANCH"
           mkdir -p review-figures
           cp -a /tmp/review-figures/. review-figures/
           git add review-figures
