@@ -139,7 +139,7 @@ jobs:
           metric <- setNames(summary$Value, summary$Metric)
           expected_input_rows <- 138L
           stopifnot(as.numeric(metric[["Input rows"]]) == expected_input_rows)
-          stopifnot(as.numeric(metric[["Studies"]]) == 8)
+          stopifnot(as.numeric(metric[["Studies"]]) == 9)
 
           descriptive_path <- file.path(out, "002_Study Level Output", "06_dataset_descriptive_characteristics.csv")
           descriptive <- read.csv(descriptive_path, stringsAsFactors = FALSE, check.names = FALSE)
@@ -160,7 +160,7 @@ jobs:
             "Gemini_study_design", "Gemini_stent_type", "Gemini_protocol_status",
             "Gemini_total_extracted_rows", "Descriptive_source_coverage"
           )
-          if (nrow(integrated_profile) != 8L ||
+          if (nrow(integrated_profile) != 9L ||
               anyDuplicated(integrated_profile$Study) ||
               !all(required_profile_fields %in% names(integrated_profile))) {
             stop("Integrated current/Claude/Gemini study-descriptive profile is incomplete.")
