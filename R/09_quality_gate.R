@@ -85,7 +85,8 @@ if (object_ok) {
   tyberg_sensitivity_ok = nrow(tyberg_rows) == 13L &&
     all(tyberg_rows$Role %in% c("SENS", "DESC")) &&
     all(tyberg_rows$Study_design == "Comparative observational cohort") &&
-    all(grepl("selected subgroup", tyberg_rows$Comments, ignore.case = TRUE)) &&
+    all(grepl("Whipple completed", tyberg_rows$Dataset, ignore.case = TRUE)) &&
+    all(grepl("parent publication includes a mixed EUS-BD cohort", tyberg_rows$Comments, ignore.case = TRUE)) &&
     nrow(tyberg_primary_rows) == 0L
   add_qa(
     "Tyberg 2023 selected subgroup remains sensitivity-only",
