@@ -103,6 +103,18 @@ if (object_ok) {
     grepl("mixed EUS-BD", tyberg_parent_record$Dataset[1], ignore.case = TRUE) &&
     nrow(tyberg_primary_rows) == 2L &&
     setequal(tyberg_primary_rows$ES_number_num, c(126L, 129L))
+  cat("\\nTYBERG QA DIAGNOSTICS\\n")
+  cat("rows=", nrow(tyberg_rows), " design=", paste(unique(tyberg_rows$Study_design), collapse=";"),
+      " dataset_ok=", all(grepl("as-treated complete EUS-CDS vs ERCP procedure-specific cohorts", tyberg_rows$Dataset, fixed=TRUE)),
+      " comment_ok=", all(grepl("complete procedure-specific treatment cohorts", tyberg_rows$Comments, ignore.case=TRUE)),
+      " excluded_terms=", any(grepl("selected subgroup|selection bias|aborted Whipple", tyberg_rows$Comments, ignore.case=TRUE)),
+      " primary_roles=", paste(tyberg_primary_source$Role, collapse=","),
+      " eligible=", paste(tyberg_primary_source$Protocol_meta_eligible, collapse=","),
+      " parent_n=", nrow(tyberg_parent_record), " parent_role=", paste(tyberg_parent_record$Role, collapse=","),
+      " primary_pool_n=", nrow(tyberg_primary_rows), " primary_es=", paste(tyberg_primary_rows$ES_number_num, collapse=","),
+      "\\n")
+  cat("SECONDARY SUMMARY QA DIAGNOSTICS\\n")
+  print(focused_secondary_summary[, intersect(c("Outcome","k_studies"), names(focused_secondary_summary)), drop=FALSE])
   add_qa(
     "Tyberg 2023 complete procedure-cohort assumption and primary endpoints",
     if (tyberg_cohort_ok) "PASS" else "FAIL",
