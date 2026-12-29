@@ -86,6 +86,7 @@ if (object_ok) {
     all(tyberg_rows$Role %in% c("SENS", "DESC")) &&
     all(tyberg_rows$Study_design == "Comparative observational cohort") &&
     all(grepl("Whipple completed", tyberg_rows$Dataset, ignore.case = TRUE)) &&
+    all(grepl("selection bias", tyberg_rows$Comments, ignore.case = TRUE)) &&
     all(grepl("parent publication includes a mixed EUS-BD cohort", tyberg_rows$Comments, ignore.case = TRUE)) &&
     nrow(tyberg_primary_rows) == 0L
   add_qa(
