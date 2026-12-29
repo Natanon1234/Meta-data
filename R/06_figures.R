@@ -1310,7 +1310,7 @@ primary_design_strata_ok = function(outcome) {
     , drop = FALSE
   ]
   expected = eligible %>%
-    dplyr::group_by(Study_design) %>%
+    dplyr::group_by(Study_design, Definition_signature, Analysis_measure) %>%
     dplyr::summarise(k_studies = dplyr::n_distinct(Study), .groups = "drop") %>%
     dplyr::filter(k_studies >= 2L)
   actual = primary_summary[
@@ -1320,8 +1320,14 @@ primary_design_strata_ok = function(outcome) {
   ]
   if (nrow(actual) != nrow(expected)) return(FALSE)
   if (!nrow(expected)) return(TRUE)
-  expected_key = paste(expected$Study_design, expected$k_studies, sep = " || ")
-  actual_key = paste(actual$Study_design, actual$k_studies, sep = " || ")
+  expected_key = paste(
+    expected$Study_design, expected$Definition_signature,
+    expected$Analysis_measure, expected$k_studies, sep = " || "
+  )
+  actual_key = paste(
+    actual$Study_design, actual$Definition_signature,
+    actual$Effect_measure, actual$k_studies, sep = " || "
+  )
   setequal(expected_key, actual_key)
 }
 popf_primary_strata_ok = primary_design_strata_ok(
