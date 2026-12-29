@@ -137,9 +137,9 @@ jobs:
 
           summary <- openxlsx::read.xlsx(xlsx, sheet = "13_run_summary")
           metric <- setNames(summary$Value, summary$Metric)
-          expected_input_rows <- 125L
+          expected_input_rows <- 138L
           stopifnot(as.numeric(metric[["Input rows"]]) == expected_input_rows)
-          stopifnot(as.numeric(metric[["Studies"]]) == 7)
+          stopifnot(as.numeric(metric[["Studies"]]) == 8)
 
           descriptive_path <- file.path(out, "002_Study Level Output", "06_dataset_descriptive_characteristics.csv")
           descriptive <- read.csv(descriptive_path, stringsAsFactors = FALSE, check.names = FALSE)
@@ -160,7 +160,7 @@ jobs:
             "Gemini_study_design", "Gemini_stent_type", "Gemini_protocol_status",
             "Gemini_total_extracted_rows", "Descriptive_source_coverage"
           )
-          if (nrow(integrated_profile) != 7L ||
+          if (nrow(integrated_profile) != 8L ||
               anyDuplicated(integrated_profile$Study) ||
               !all(required_profile_fields %in% names(integrated_profile))) {
             stop("Integrated current/Claude/Gemini study-descriptive profile is incomplete.")
@@ -250,9 +250,9 @@ jobs:
           if (nrow(pool_audit) != expected_input_rows || anyDuplicated(pool_audit$ES_number)) {
             stop("Source-record pooling audit is incomplete or contains duplicate extraction IDs.")
           }
-          required_new_records <- c("123", "124", "125")
+          required_new_records <- as.character(126:138)
           if (!all(required_new_records %in% as.character(pool_audit$ES_number))) {
-            stop("Separate Janet/Belfil stent-migration source records are missing from the pooling audit.")
+            stop("Tyberg 2023 chart-review source records are missing from the pooling audit.")
           }
           required_pool_fields <- c(
             "ES_number", "Study", "Outcome_source", "Outcome", "Definition_label",
