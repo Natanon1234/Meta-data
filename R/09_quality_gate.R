@@ -86,23 +86,30 @@ if (object_ok) {
   ]
   tyberg_parent_record = dat[dat$ES_number_num == 88L, , drop = FALSE]
   tyberg_primary_rows = pool_data[pool_data$Study == "Tyberg 2023", , drop = FALSE]
-  tyberg_sensitivity_ok = nrow(tyberg_rows) == 13L &&
-    all(tyberg_rows$Role %in% c("SENS", "DESC")) &&
+  tyberg_primary_source = tyberg_rows[
+    tyberg_rows$ES_number_num %in% c(126L, 129L), , drop = FALSE
+  ]
+  tyberg_primary_roles_ok = nrow(tyberg_primary_source) == 2L &&
+    all(tyberg_primary_source$Role == "POOL") &&
+    all(tyberg_primary_source$Protocol_meta_eligible)
+  tyberg_cohort_ok = nrow(tyberg_rows) == 13L &&
     all(tyberg_rows$Study_design == "Comparative observational cohort") &&
-    all(grepl("Whipple completed", tyberg_rows$Dataset, ignore.case = TRUE)) &&
-    all(grepl("selection bias", tyberg_rows$Comments, ignore.case = TRUE)) &&
-    all(grepl("parent publication includes a mixed EUS-BD cohort", tyberg_rows$Comments, ignore.case = TRUE)) &&
+    all(grepl("complete EUS-CDS vs ERCP procedure-specific cohorts", tyberg_rows$Dataset, fixed = TRUE)) &&
+    all(!grepl("selected subgroup|selection bias|aborted Whipple", tyberg_rows$Comments, ignore.case = TRUE)) &&
+    all(grepl("complete procedure-specific treatment cohorts", tyberg_rows$Comments, ignore.case = TRUE)) &&
+    tyberg_primary_roles_ok &&
     nrow(tyberg_parent_record) == 1L &&
     tyberg_parent_record$Role[1] == "NODATA" &&
     grepl("mixed EUS-BD", tyberg_parent_record$Dataset[1], ignore.case = TRUE) &&
-    nrow(tyberg_primary_rows) == 0L
+    nrow(tyberg_primary_rows) == 2L &&
+    setequal(tyberg_primary_rows$ES_number_num, c(126L, 129L))
   add_qa(
-    "Tyberg 2023 selected subgroup remains sensitivity-only",
-    if (tyberg_sensitivity_ok) "PASS" else "FAIL",
-    if (tyberg_sensitivity_ok) {
-      "All 13 new Tyberg subgroup records are sensitivity/descriptive only and carry the selection-bias caution; the original mixed-cohort record remains NODATA, and no Tyberg record enters the primary POOL lane."
+    "Tyberg 2023 complete procedure-cohort assumption and primary endpoints",
+    if (tyberg_cohort_ok) "PASS" else "FAIL",
+    if (tyberg_cohort_ok) {
+      "The 17/31 procedure-specific cohorts are treated as complete under the documented working assumption. Strict Clavien-Dindo III+ and CR-POPF B/C records enter the primary evidence lane; the observational design remains separate from RCTs. The mixed-technique parent cohort remains NODATA and is not double-counted."
     } else {
-      paste0("Tyberg records = ", nrow(tyberg_rows), "; primary-lane records = ", nrow(tyberg_primary_rows), ". Review role, design, and selection-bias flags.")
+      paste0("Tyberg records = ", nrow(tyberg_rows), "; Tyberg primary-lane records = ", nrow(tyberg_primary_rows), ". Review cohort assumption, roles, eligibility and parent-cohort separation.")
     }
   )
 
