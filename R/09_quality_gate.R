@@ -85,7 +85,8 @@ if (object_ok) {
     , drop = FALSE
   ]
   tyberg_parent_record = dat[dat$ES_number_num == 88L, , drop = FALSE]
-  tyberg_primary_rows = pool_data[pool_data$Study == "Tyberg 2023", , drop = FALSE]
+  tyberg_primary_rows = pool_data[pool_data$Study == "Tyberg 2023" &
+    pool_data$ES_number_num %in% c(126L, 129L), , drop = FALSE]
   tyberg_primary_source = tyberg_rows[
     tyberg_rows$ES_number_num %in% c(126L, 129L), , drop = FALSE
   ]
@@ -425,7 +426,7 @@ if (object_ok) {
     "Delayed gastric emptying (mixed grading sensitivity)"
   )
   focused_secondary_rows = focused_secondary_summary[
-    focused_secondary_summary$Outcome %in% names(focused_secondary_expected),
+    focused_secondary_summary$Outcome %in% focused_secondary_expected,
     , drop = FALSE
   ]
   focused_secondary_ok = nrow(focused_secondary_rows) == length(focused_secondary_expected) &&
