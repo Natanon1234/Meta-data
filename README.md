@@ -155,3 +155,8 @@ The current pipeline separates strict protocol-primary endpoints, broad postoper
 The analysis is deterministic given `maindata.csv` and the package environment. CI executes the same `Tai_Analyze.R` entry point.
 
 For manuscript preparation, use the current-version generated tables and figures rather than manually editing historical outputs.
+
+
+## Tyberg 2023 chart-review subgroup (29 December 2026)
+
+A user-supplied extraction from Tyberg et al. (2023; doi:10.1097/MCG.0000000000001795) has been added for malignant biliary obstruction patients who completed Whipple (EUS-CDS n=17; ERCP n=31). Seven ERCP patients with an aborted Whipple are excluded. Because this is a selected surgery-completer subgroup, all records are assigned to sensitivity or descriptive roles; they are not treated as an intention-to-treat or unselected comparative cohort. The mixed “30-day or in-hospital” mortality window, double-zero outcomes, unspecified overall-complication window and median/IQR continuous summaries are explicitly handled. See section 14 of `docs/STATISTICAL_METHODS.md`.
