@@ -177,7 +177,8 @@ dat$Dataset_class = ifelse(
          ifelse(grepl("per attempt", dat$Dataset, ignore.case = TRUE), "Per attempt",
                 ifelse(grepl("ITT|first-intent|randomized", dat$Dataset, ignore.case = TRUE), "Intention-to-treat",
                        ifelse(grepl("as-treated|per protocol", dat$Dataset, ignore.case = TRUE), "As-treated",
-                              "Other / unclear"))))
+                              ifelse(grepl("selected subgroup|whipple completed", dat$Dataset, ignore.case = TRUE),
+                                     "Selected surgical subgroup", "Other / unclear")))))
 )
 
 dat$Mortality_window = "not applicable"
