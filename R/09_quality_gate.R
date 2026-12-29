@@ -80,7 +80,11 @@ if (object_ok) {
     else paste0("Unexpected definition(s): ", paste(unique(major_bad$Definition_label), collapse = "; "))
   )
 
-  tyberg_rows = dat[dat$Study == "Tyberg 2023", , drop = FALSE]
+  tyberg_rows = dat[
+    dat$Study == "Tyberg 2023" & dat$ES_number_num %in% 126:138,
+    , drop = FALSE
+  ]
+  tyberg_parent_record = dat[dat$ES_number_num == 88L, , drop = FALSE]
   tyberg_primary_rows = pool_data[pool_data$Study == "Tyberg 2023", , drop = FALSE]
   tyberg_sensitivity_ok = nrow(tyberg_rows) == 13L &&
     all(tyberg_rows$Role %in% c("SENS", "DESC")) &&
@@ -88,6 +92,9 @@ if (object_ok) {
     all(grepl("Whipple completed", tyberg_rows$Dataset, ignore.case = TRUE)) &&
     all(grepl("selection bias", tyberg_rows$Comments, ignore.case = TRUE)) &&
     all(grepl("parent publication includes a mixed EUS-BD cohort", tyberg_rows$Comments, ignore.case = TRUE)) &&
+    nrow(tyberg_parent_record) == 1L &&
+    tyberg_parent_record$Role[1] == "NODATA" &&
+    grepl("mixed EUS-BD", tyberg_parent_record$Dataset[1], ignore.case = TRUE) &&
     nrow(tyberg_primary_rows) == 0L
   add_qa(
     "Tyberg 2023 selected subgroup remains sensitivity-only",
