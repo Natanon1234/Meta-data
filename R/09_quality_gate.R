@@ -351,9 +351,9 @@ if (object_ok) {
     "Broad reported-POPF sensitivity",
     if (popf_broad_ok) "PASS" else "FAIL",
     if (popf_broad_ok) {
-      "Three independent cohorts contribute; grade-unspecified data remain outside the strict CR-POPF pool."
+      "Four independent cohorts (Belfil, Fritzsche, Janet and Tyberg) contribute; grade-unspecified data remain outside the strict CR-POPF pool."
     } else {
-      "Expected two grade-confirmed plus one grade-unspecified POPF cohort in the broad sensitivity model."
+      "Expected four independent cohorts, including Janet grade-uncertain data, in the broad sensitivity model."
     }
   )
 
