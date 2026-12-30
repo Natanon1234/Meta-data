@@ -82,16 +82,16 @@ add_check("Methods", "PROSPERO registration CRD420261558436", "CRD420261558436",
 add_check("Methods", "Search through 10 November 2026", "10 November 2026",
           "Not recorded in current CSV/model outputs", "NOT VERIFIABLE",
           "Requires the search log or database export, not the outcome extraction file.")
-add_check("Methods", "Three comparative cohorts; one propensity-matched", "3 cohorts; 1 matched",
+add_check("Methods", "Four comparative cohorts; one propensity-matched", "3 cohorts; 1 matched",
           paste0(n_cohorts, " cohorts: ", paste(sort(unique(broad_studies$Study)), collapse = "; "),
                  "; propensity-matched: ", if (length(psm_studies)) paste(psm_studies, collapse = "; ") else "none"),
-          if (n_cohorts == 3L && length(psm_studies) == 1L) "VERIFIED" else "MISMATCH",
-          "Verified for the three-cohort broad-POPF sensitivity population. It does not mean every primary endpoint has three studies.")
-add_check("Results", "Total participants across the three cohorts", "434 (118 EUS-CDS; 316 ERCP)",
+          if (n_cohorts == 4L && length(psm_studies) == 1L) "VERIFIED" else "MISMATCH",
+          "The broad-POPF sensitivity population comprises four observational cohorts; endpoint-specific pooled models may include fewer studies.")
+add_check("Results", "Total participants across the four cohorts", "434 (118 EUS-CDS; 316 ERCP)",
           paste0(broad_popf$n_EUS_CDS, " EUS-CDS + ", broad_popf$n_ERCP,
                  " ERCP = ", broad_popf$n_EUS_CDS + broad_popf$n_ERCP),
           if (broad_popf$n_EUS_CDS == 118 && broad_popf$n_ERCP == 316) "VERIFIED" else "MISMATCH",
-          "These denominators are the sum across the broad-POPF cohort records; outcome-specific denominators vary.")
+          "These are the summed broad-POPF sensitivity denominators across four cohorts; the total is not a single universal endpoint denominator.")
 add_check("Results", "Strict CR-POPF rates and pooled estimate",
           "22.0% vs 25.3%; RR 0.89 [0.37, 2.03]; I2 0%; k=3",
           paste0(fmt(pct(strict_popf$events_EUS_CDS, strict_popf$n_EUS_CDS), 1), "% (",
@@ -100,16 +100,22 @@ add_check("Results", "Strict CR-POPF rates and pooled estimate",
                  strict_popf$events_ERCP, "/", strict_popf$n_ERCP, "); ",
                  rr_text(strict_popf), "; I2=", fmt(strict_popf$I2_pct, 1), "%"),
           "MISLABELLED / MISMATCH",
-          paste0("The abstract's percentages and RR/CI match the BROAD_POPF sensitivity exactly (",
+          paste0("The abstract's reported rates and pooled estimate do not match the current strict grade-B/C model ("
+                 fmt(pct(strict_popf$events_EUS_CDS, strict_popf$n_EUS_CDS), 1), "% vs ",
+                 fmt(pct(strict_popf$events_ERCP, strict_popf$n_ERCP), 1), "%; ",
+                 rr_text(strict_popf), "). The separate four-cohort broad sensitivity is ",
                  fmt(pct(broad_popf$events_EUS_CDS, broad_popf$n_EUS_CDS), 1), "% vs ",
                  fmt(pct(broad_popf$events_ERCP, broad_popf$n_ERCP), 1), "%; ",
                  rr_text(broad_popf), "; I2=", fmt(broad_popf$I2_pct, 1),
-                 "%), which includes one cohort with grade-unspecified POPF. Strict grade B/C is k=",
-                 strict_popf$k_studies, " and must not be reported as k=3."))
+                 "%. Do not label the broad sensitivity as strict CR-POPF."))
 add_check("Results", "Major Clavien-Dindo >=IIIa morbidity", "RR 0.93; k=2",
-          rr_text(major), "POINT VERIFIED; CI NOT STATED",
-          paste0("The point estimate and k match. The current Hartung-Knapp 95% CI is extremely wide: [",
-                 fmt(major$CI95_low, 4), ", ", fmt(major$CI95_high, 2), "]."))
+          rr_text(major),
+          if (abs(major$Random_effect_estimate - 0.93) < .01 && major$k_studies == 2L)
+            "POINT VERIFIED; CI NOT STATED" else "MISMATCH",
+          paste0("Current pooled estimate is RR ", fmt(major$Random_effect_estimate, 3),
+                 " with k=", major$k_studies, " and Hartung-Knapp 95% CI [",
+                 fmt(major$CI95_low, 4), ", ", fmt(major$CI95_high, 2),
+                 "]; update both estimate and contributing-study count in the abstract."))
 add_check("Results", "Postoperative mortality (mixed follow-up)", "6.0% vs 3.5%; RR 1.31 [0.48, 3.60]; k=3",
           paste0(fmt(pct(mortality_mixed$events_EUS_CDS, mortality_mixed$n_EUS_CDS), 1), "% (",
                  mortality_mixed$events_EUS_CDS, "/", mortality_mixed$n_EUS_CDS, ") vs ",
@@ -119,7 +125,7 @@ add_check("Results", "Postoperative mortality (mixed follow-up)", "6.0% vs 3.5%;
           if (abs(mortality_mixed$Random_effect_estimate - 1.31) < .01 &&
               abs(mortality_mixed$CI95_low - .48) < .02 &&
               abs(mortality_mixed$CI95_high - 3.60) < .05) "VERIFIED" else "MISMATCH",
-          "The crude rates and k are supported, but the current REML/Hartung-Knapp pooled RR/CI are different. This is a mixed-follow-up sensitivity, not the 90-day-only primary mortality model.")
+          "The crude rates and k are supported, but the current REML/Hartung-Knapp pooled RR/CI differ from the abstract. This is a mixed-follow-up sensitivity, not the 90-day-only primary mortality model.")
 add_check("Results", "Protocol-compatible 90-day mortality", "Not separately reported",
           paste0(fmt(pct(mortality_90$events_EUS_CDS, mortality_90$n_EUS_CDS), 1), "% (",
                  mortality_90$events_EUS_CDS, "/", mortality_90$n_EUS_CDS, ") vs ",
@@ -130,7 +136,7 @@ add_check("Results", "Protocol-compatible 90-day mortality", "Not separately rep
           "The canonical primary model keeps 90-day mortality separate; in-hospital mortality is only in a mixed-follow-up sensitivity.")
 add_check("Results", "Postoperative length of stay", "MD -0.9 days; 95% CI -0.58 to 0.14",
           md_text(los), "MISMATCH",
-          "The point estimate rounds to -0.9 days, but the reported CI does not contain -0.9. The current pooled MD and CI are those shown at left.")
+          "The abstract's reported MD and CI do not match the current pooled model. The current REML/Hartung-Knapp estimate and confidence interval are shown at left.")
 add_check("Results", "Preoperative stent dysfunction", "1.3% vs 11.7%; RR 0.17; k=2",
           paste0("Obstruction only: ", fmt(pct(obstruction$events_EUS_CDS, obstruction$n_EUS_CDS), 1),
                  "% (", obstruction$events_EUS_CDS, "/", obstruction$n_EUS_CDS, ") vs ",
@@ -175,11 +181,11 @@ add_check("Methods", "Formal small-study-effects testing not performed",
           "Model groups have k < 10; pipeline gates Egger/Harbord/Peters tests at k >= 10",
           if (max(models$k_studies, na.rm = TRUE) < 10) "VERIFIED" else "REVIEW",
           "Funnel plots with these study counts are visual-only; they cannot reliably assess publication bias.")
-add_check("Conclusion", "118 patients underwent PD after EUS-CDS",
+add_check("Conclusion", "135 patients underwent PD after EUS-CDS",
           "118",
           as.character(broad_popf$n_EUS_CDS),
           if (broad_popf$n_EUS_CDS == 118) "VERIFIED" else "MISMATCH",
-          "This is the total across the three observational cohort populations; outcome-specific denominators still vary.")
+          "The broad-POPF observational cohort denominator now totals four cohorts; outcome-specific denominators still vary.")
 
 if (nrow(legacy_chemo_rows) == 1L) {
   z <- legacy_chemo_rows[1, ]
