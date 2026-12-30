@@ -389,12 +389,12 @@ jobs:
           }
           popf <- primary[primary$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)", , drop = FALSE]
           morbidity <- primary[primary$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)", , drop = FALSE]
-          if (nrow(popf) != 1L || popf$k_studies[1] != 2L ||
-              popf$n_EUS_CDS[1] != 74 || popf$n_ERCP[1] != 204 ||
-              popf$events_EUS_CDS[1] != 14 || popf$events_ERCP[1] != 46) {
-            stop("CR-POPF grade B/C pool does not match the two compatible source cohorts.")
+          if (nrow(popf) != 1L || popf$k_studies[1] != 3L ||
+              popf$n_EUS_CDS[1] != 91 || popf$n_ERCP[1] != 235 ||
+              popf$events_EUS_CDS[1] != 14 || popf$events_ERCP[1] != 50) {
+            stop("CR-POPF grade B/C pool does not match the three compatible observational cohorts.")
           }
-          if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 2L) stop("Major morbidity primary pool did not contain exactly two studies.")
+          if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 3L) stop("Major morbidity primary pool did not contain the three compatible observational cohorts.")
           strict_mortality <- primary[
             primary$Outcome == "Postoperative mortality" &
               primary$Mortality_window == "90-day",
@@ -447,8 +447,8 @@ jobs:
               ),
             , drop = FALSE
           ]
-          if (nrow(primary_focus) != 2L || any(primary_focus$k_studies != 2L)) {
-            stop("Protocol primary POPF and major morbidity models must each contain two compatible studies.")
+          if (nrow(primary_focus) != 2L || any(primary_focus$k_studies != 3L)) {
+            stop("Protocol primary POPF and major morbidity models must each contain the three compatible observational cohorts.")
           }
 
           broad_popf <- model_all[
@@ -456,10 +456,10 @@ jobs:
               model_all$Outcome == "Reported POPF (mixed grading certainty)",
             , drop = FALSE
           ]
-          if (nrow(broad_popf) != 1L || broad_popf$k_studies[1] != 3L ||
-              broad_popf$n_EUS_CDS[1] != 118 || broad_popf$n_ERCP[1] != 316 ||
-              broad_popf$events_EUS_CDS[1] != 26 || broad_popf$events_ERCP[1] != 80) {
-            stop("Broad reported-POPF sensitivity model does not reconcile to the three extracted source cohorts.")
+          if (nrow(broad_popf) != 1L || broad_popf$k_studies[1] != 4L ||
+              broad_popf$n_EUS_CDS[1] != 135 || broad_popf$n_ERCP[1] != 347 ||
+              broad_popf$events_EUS_CDS[1] != 26 || broad_popf$events_ERCP[1] != 84) {
+            stop("Broad reported-POPF sensitivity model does not reconcile to the four extracted source cohorts.")
           }
           if (broad_popf$Outcome[1] == popf$Outcome[1] ||
               broad_popf$Analysis_set[1] == "POOL") {
