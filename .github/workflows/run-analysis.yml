@@ -325,7 +325,7 @@ jobs:
           )
           if (any(vapply(focused_secondary_models, nrow, integer(1)) != 1L) ||
               any(vapply(focused_secondary_models, function(x) {
-                !is.finite(x$k_studies[1]) || x$k_studies[1] < 1L
+                !is.finite(x$k_studies[1]) || x$k_studies[1] < 2L
               }, logical(1)))) {
             stop("Protocol-focused DGE, postoperative bleeding/PPH, bile leak/fistula, reoperation or length-of-stay model is missing or has no valid contributing studies.")
           }
