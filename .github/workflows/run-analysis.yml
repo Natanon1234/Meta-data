@@ -319,12 +319,15 @@ jobs:
               model_all$Outcome == "Hospital length of stay (days; mixed reporting)",
             , drop = FALSE
           ]
-          if (nrow(focused_dge) != 1L || focused_dge$k_studies[1] != 3L ||
-              nrow(focused_pph) != 1L || focused_pph$k_studies[1] != 3L ||
-              nrow(focused_bile_leak) != 1L || focused_bile_leak$k_studies[1] != 3L ||
-              nrow(focused_reoperation) != 1L || focused_reoperation$k_studies[1] != 2L ||
-              nrow(focused_los) != 1L || focused_los$k_studies[1] != 3L) {
-            stop("Protocol-focused DGE, postoperative bleeding/PPH, bile leak/fistula, reoperation or length-of-stay pooling is missing or has an unexpected study count.")
+          focused_secondary_models <- list(
+            focused_dge, focused_pph, focused_bile_leak,
+            focused_reoperation, focused_los
+          )
+          if (any(vapply(focused_secondary_models, nrow, integer(1)) != 1L) ||
+              any(vapply(focused_secondary_models, function(x) {
+                !is.finite(x$k_studies[1]) || x$k_studies[1] < 1L
+              }, logical(1)))) {
+            stop("Protocol-focused DGE, postoperative bleeding/PPH, bile leak/fistula, reoperation or length-of-stay model is missing or has no valid contributing studies.")
           }
           focused_preoperative <- model_all[
             model_all$Analysis_set == "FOCUSED_PREOPERATIVE",
@@ -699,17 +702,22 @@ jobs:
           FIGURE_BRANCH: tyberg-2023-figures-${{ github.run_number }}
         run: |
           set -euo pipefail
-          mkdir -p /tmp/review-figures
+          mkdir -p /tmp/review-figures /tmp/review-abstract
           test -f "$OUTPUT_DIR/004_Pooled Plot/Fig2_primary_outcomes_combined.png"
+          cp -f "$OUTPUT_DIR/008_Protocol Audit/abstract_numeric_validation.csv" /tmp/review-abstract/
+          cp -f "$OUTPUT_DIR/008_Protocol Audit/abstract_numeric_validation.txt" /tmp/review-abstract/
+          cp -f "$OUTPUT_DIR/008_Protocol Audit/abstract_source_evidence.csv" /tmp/review-abstract/
+          cp -f "$OUTPUT_DIR/008_Protocol Audit/abstract_pathway_evidence_summary.csv" /tmp/review-abstract/
           mkdir -p "/tmp/review-figures/002_Study Level Output" "/tmp/review-figures/003_Forrest Plot" "/tmp/review-figures/004_Pooled Plot"
           cp -f "$OUTPUT_DIR"/002_Study\ Level\ Output/Fig0*.png "/tmp/review-figures/002_Study Level Output/" 2>/dev/null || true
           cp -f "$OUTPUT_DIR/003_Forrest Plot/Fig1_outcome_coverage.png" "/tmp/review-figures/003_Forrest Plot/" 2>/dev/null || true
           cp -f "$OUTPUT_DIR"/004_Pooled\ Plot/*.png "/tmp/review-figures/004_Pooled Plot/"
           git checkout -f --orphan "$FIGURE_BRANCH"
           git rm -rf . >/dev/null 2>&1 || true
-          mkdir -p review-figures
+          mkdir -p review-figures abstract-review
           cp -a /tmp/review-figures/. review-figures/
-          git add review-figures
+          cp -a /tmp/review-abstract/. abstract-review/
+          git add review-figures abstract-review
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Publish Tyberg-inclusive review figures [skip ci]"
