@@ -374,11 +374,12 @@ jobs:
             pool_audit$Broad_POPF_sensitivity_candidate %in% TRUE,
             , drop = FALSE
           ]
-          if (nrow(broad_popf_audit) != 3L ||
-              length(unique(broad_popf_audit$Study)) != 3L ||
+          expected_broad_popf_studies <- c("Belfil 2026", "Fritzsche 2025", "Janet 2023", "Tyberg 2023")
+          if (nrow(broad_popf_audit) != length(expected_broad_popf_studies) ||
+              !setequal(unique(broad_popf_audit$Study), expected_broad_popf_studies) ||
               !any(broad_popf_audit$Study == "Janet 2023" &
                    grepl("not stated|not confirmed", broad_popf_audit$Definition_label, ignore.case = TRUE))) {
-            stop("Broad POPF sensitivity must transparently include the three source cohorts, with Janet grade uncertainty retained.")
+            stop("Broad POPF sensitivity must transparently include Belfil, Fritzsche, Janet and Tyberg, with Janet grade uncertainty retained.")
           }
 
           primary <- openxlsx::read.xlsx(xlsx, sheet = "03_primary_POOL_results")
