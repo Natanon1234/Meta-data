@@ -100,7 +100,7 @@ add_check("Results", "Strict CR-POPF rates and pooled estimate",
                  strict_popf$events_ERCP, "/", strict_popf$n_ERCP, "); ",
                  rr_text(strict_popf), "; I2=", fmt(strict_popf$I2_pct, 1), "%"),
           "MISLABELLED / MISMATCH",
-          paste0("The abstract's reported rates and pooled estimate do not match the current strict grade-B/C model ("
+          paste0("The abstract's reported rates and pooled estimate do not match the current strict grade-B/C model (",
                  fmt(pct(strict_popf$events_EUS_CDS, strict_popf$n_EUS_CDS), 1), "% vs ",
                  fmt(pct(strict_popf$events_ERCP, strict_popf$n_ERCP), 1), "%; ",
                  rr_text(strict_popf), "). The separate four-cohort broad sensitivity is ",
