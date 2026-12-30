@@ -410,10 +410,10 @@ if (object_ok) {
   add_qa(
     "Broad postoperative bleeding/PPH sensitivity",
     if (nrow(focused_pph) == 1L && focused_pph$k_studies[1] >= 2L) "PASS" else "FAIL",
-    if (nrow(focused_pph) == 1L && focused_pph$k_studies[1] == 3L) {
-      "Three cohorts contribute; Janet's broader bleeding label is retained as a sensitivity definition, not strict ISGPS PPH."
+    if (nrow(focused_pph) == 1L && focused_pph$k_studies[1] >= 2L) {
+      paste0(focused_pph$k_studies[1], " cohorts contribute; Janet's broader bleeding label is retained as a sensitivity definition, not strict ISGPS PPH.")
     } else {
-      "Expected two grade/definition-compatible haemorrhage records plus Janet's broader bleeding cohort (three studies total)."
+      "At least two compatible cohort contributions are required for the broad bleeding/PPH sensitivity model."
     }
   )
   focused_secondary_expected = c(
