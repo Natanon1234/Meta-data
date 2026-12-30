@@ -181,11 +181,12 @@ add_check("Methods", "Formal small-study-effects testing not performed",
           "Model groups have k < 10; pipeline gates Egger/Harbord/Peters tests at k >= 10",
           if (max(models$k_studies, na.rm = TRUE) < 10) "VERIFIED" else "REVIEW",
           "Funnel plots with these study counts are visual-only; they cannot reliably assess publication bias.")
-add_check("Conclusion", "135 patients underwent PD after EUS-CDS",
+add_check("Conclusion", "Patients undergoing PD after EUS-CDS (broad cohort denominator)",
           "118",
           as.character(broad_popf$n_EUS_CDS),
           if (broad_popf$n_EUS_CDS == 118) "VERIFIED" else "MISMATCH",
-          "The broad-POPF observational cohort denominator now totals four cohorts; outcome-specific denominators still vary.")
+          paste0("The current four-cohort broad-POPF denominator is ", broad_popf$n_EUS_CDS,
+                 "; outcome-specific denominators still vary."))
 
 if (nrow(legacy_chemo_rows) == 1L) {
   z <- legacy_chemo_rows[1, ]
