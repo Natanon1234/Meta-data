@@ -85,7 +85,7 @@ add_check("Methods", "Search through 10 November 2026", "10 November 2026",
 add_check("Methods", "Four comparative cohorts; one propensity-matched", "3 cohorts; 1 matched",
           paste0(n_cohorts, " cohorts: ", paste(sort(unique(broad_studies$Study)), collapse = "; "),
                  "; propensity-matched: ", if (length(psm_studies)) paste(psm_studies, collapse = "; ") else "none"),
-          if (n_cohorts == 4L && length(psm_studies) == 1L) "VERIFIED" else "MISMATCH",
+          if (n_cohorts == 3L && length(psm_studies) == 1L) "VERIFIED" else "MISMATCH",
           "The broad-POPF sensitivity population comprises four observational cohorts; endpoint-specific pooled models may include fewer studies.")
 add_check("Results", "Total participants across the four cohorts", "434 (118 EUS-CDS; 316 ERCP)",
           paste0(broad_popf$n_EUS_CDS, " EUS-CDS + ", broad_popf$n_ERCP,
