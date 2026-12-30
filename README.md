@@ -72,6 +72,8 @@ The primary postoperative outcomes remain separate:
 
 A separate **all-reported postoperative mortality sensitivity** uses the three extractable surgical cohorts (in-hospital, unspecified, and 90-day follow-up). It is explicitly a mixed-follow-up sensitivity estimate, not a protocol-compliant 90-day estimate. Broad POPF is also reported separately, with grade-unspecified evidence never relabelled as strict CR-POPF.
 
+The Tyberg-inclusive observational primary models now contain three compatible cohorts for each endpoint: strict CR-POPF 14/91 versus 50/235 (RR 0.807, 95% CI 0.257–2.537), and major morbidity 22/91 versus 68/235 (RR 0.846, 95% CI 0.169–4.246). The separately labelled broad reported-POPF sensitivity contains four cohorts (Belfil 2026, Fritzsche 2025, Janet 2023 and Tyberg 2023): 26/135 versus 84/347 (RR 0.849, 95% CI 0.457–1.575; k=4). The broad estimate includes grade-uncertain fistula evidence and must not be reported as the strict grade B/C endpoint.
+
 Indirect randomized-cohort evidence is not substituted for the protocol-defined resected pancreatoduodenectomy population.
 
 ## Statistical model
