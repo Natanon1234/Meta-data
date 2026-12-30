@@ -346,14 +346,14 @@ if (object_ok) {
   )
 
   popf_broad_ok = nrow(broad_popf_summary) == 1L &&
-    broad_popf_summary$k_studies[1] >= 2L
+    broad_popf_summary$k_studies[1] == 4L
   add_qa(
     "Broad reported-POPF sensitivity",
     if (popf_broad_ok) "PASS" else "FAIL",
     if (popf_broad_ok) {
       "Four independent cohorts (Belfil, Fritzsche, Janet and Tyberg) contribute; grade-unspecified data remain outside the strict CR-POPF pool."
     } else {
-      "Expected four independent cohorts, including Janet grade-uncertain data, in the broad sensitivity model."
+      "Expected four independent cohorts (Belfil, Fritzsche, Janet and Tyberg), including Janet grade-uncertain data, in the broad sensitivity model."
     }
   )
 
