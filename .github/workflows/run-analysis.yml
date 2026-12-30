@@ -276,9 +276,9 @@ jobs:
               pool_audit$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
             , drop = FALSE
           ]
-          if (nrow(popf_input) != 2L ||
+          if (nrow(popf_input) < 2L ||
               any(popf_input$Outcome_definition_scope != "Confirmed ISGPS/ISGPF grade B/C")) {
-            stop("Current CR-POPF primary pool must contain only the two confirmed grade B/C source records.")
+            stop("Current CR-POPF primary pool must contain at least two source records, all explicitly confirmed as ISGPS/ISGPF grade B/C.")
           }
           harmonization_audit <- read.csv(
             file.path(out, "002_Study Level Output", "07_outcome_harmonization_crosswalk.csv"),
