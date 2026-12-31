@@ -1,13 +1,6 @@
 # EUS-CDS versus ERCP: abstract forest plots
 
-## Run
-
-From the repository root:
-
-```r
-install.packages("metafor")
-Rscript --vanilla simple_metafor/plot_outcomes.R
-```
+> Archived analysis. Its plotting script was removed because `Tai_Analyze.R` supersedes it; the script remains in Git history.
 
 The plotting script reads two curated, auditable inputs: `plot_data_binary.csv` and `plot_data_continuous.csv`. They were transformed from the supplied version-2 extract, retaining only selected `POOL` contributions suitable for the two abstract figures. The prepared files preserve each source effect-size ID and source URL.
 

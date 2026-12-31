@@ -1,6 +1,6 @@
 EUS-CDS versus ERCP: protocol-led systematic review and meta-analysis.
-Source: /home/runner/work/Meta-data/Meta-data/maindata.csv
-Source records loaded: 125; studies: 7.
+Source: /home/claude/work/maindata.csv
+Source records loaded: 138; studies: 7.
 Minimum arm size: 5 participants in each arm.
 Roles POOL and SENS are kept in separate analysis lanes. SINGLE/DESC and INDIRECT evidence is retained and plotted without pooled estimates. NODATA is never recoded as zero.
 Models are stratified by study design, exact outcome, endpoint definition, protocol category, data type and, for mortality, follow-up window.

@@ -10,7 +10,6 @@ The original 16-column extraction structure is retained. The curated CSV contain
 - \`outcome_conclusions.csv\` — endpoint interpretation and pooling notes.
 - \`abstract_revised_underlined.md\` — revised abstract; changed text is underlined.
 - \`data_quality_and_methods.txt\` — source, denominator and analysis decisions.
-- \`plot_all_outcomes_corrected.R\` — R/metafor script for reproducible model summaries and forest plots.
 
 ## Cohorts and analysis populations
 Primary postoperative data use Janet Table 7 per-protocol/actual-treatment groups (all-LAMS 44; all-stent 112), Belfil Table 3 full as-treated cohort (EUS-CD 32; ERCP 78), and Fritzsche's propensity-matched cohort (42;126). This sums to 434 study-arm observations (118 EUS-CDS;316 ERCP). It is not a confirmed unique-patient count because possible overlap between the French cohorts cannot be excluded.
