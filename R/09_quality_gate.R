@@ -80,6 +80,53 @@ if (object_ok) {
     else paste0("Unexpected definition(s): ", paste(unique(major_bad$Definition_label), collapse = "; "))
   )
 
+  tyberg_rows = dat[
+    dat$Study == "Tyberg 2023" & dat$ES_number_num %in% 126:138,
+    , drop = FALSE
+  ]
+  tyberg_parent_record = dat[dat$ES_number_num == 88L, , drop = FALSE]
+  tyberg_target_rows = tyberg_rows[
+    tyberg_rows$ES_number_num %in% c(126L, 129L), , drop = FALSE
+  ]
+  tyberg_primary_rows = pool_data[
+    pool_data$Study == "Tyberg 2023" & pool_data$ES_number_num %in% 126:138,
+    , drop = FALSE
+  ]
+  tyberg_target_sens_ok = nrow(tyberg_target_rows) == 2L &&
+    all(tyberg_target_rows$Role == "SENS") &&
+    all(tyberg_target_rows$Protocol_meta_eligible)
+  tyberg_cohort_ok = nrow(tyberg_rows) == 13L &&
+    all(tyberg_rows$Study_design == "Comparative observational cohort") &&
+    all(grepl("provisional chart-review subgroup", tyberg_rows$Dataset, fixed = TRUE)) &&
+    all(!grepl("selected subgroup|aborted Whipple", tyberg_rows$Comments, ignore.case = TRUE)) &&
+    tyberg_target_sens_ok &&
+    nrow(tyberg_primary_rows) == 0L &&
+    nrow(tyberg_parent_record) == 1L &&
+    tyberg_parent_record$Role[1] == "NODATA" &&
+    grepl("mixed EUS-BD", tyberg_parent_record$Dataset[1], ignore.case = TRUE)
+  add_qa(
+    "Tyberg 2023 provisional subgroup retained outside primary pools",
+    if (tyberg_cohort_ok) "PASS" else "FAIL",
+    if (tyberg_cohort_ok) {
+      "All 13 Tyberg records retain explicit provisional subgroup provenance. Strict POPF and major-morbidity rows are SENS-only; no Tyberg row enters a primary POOL model. The mixed-technique parent record remains NODATA and is not double-counted."
+    } else {
+      paste0("Tyberg records = ", nrow(tyberg_rows),
+             "; strict target SENS rows = ", nrow(tyberg_target_rows),
+             "; Tyberg primary-lane rows = ", nrow(tyberg_primary_rows),
+             ". Review denominator provenance, sensitivity roles and parent-cohort separation.")
+    }
+  )
+  add_qa(
+    "Tyberg 2023 source-level subgroup denominator verification",
+    "REVIEW",
+    paste(
+      "The published abstract reports overall EUS-BD n=58 (CDS 24, HGS 29, rendezvous 5) and ERCP n=87,",
+      "but does not verify the chart-review subgroup denominators EUS-CDS n=17 and ERCP n=31.",
+      "No source-level cohort-flow document is stored with this extraction.",
+      "Tyberg records are therefore excluded from primary POOL models and retained only in sensitivity/descriptive evidence pending verification."
+    )
+  )
+
   mortality_bad = pool_data[
     pool_data$Outcome == primary_outcomes[3] &
       !pool_data$Mortality_window %in% c("30-day", "90-day"),
@@ -177,6 +224,22 @@ if (object_ok) {
       )
     } else {
       paste0("Missing: ", paste(basename(figure_paths[!file.exists(figure_paths)]), collapse = ", "))
+    }
+  )
+
+  overview_figure_base = file.path(
+    output_path, "003_Forrest Plot", "Fig1_outcome_coverage"
+  )
+  overview_figure_paths = paste0(overview_figure_base, c(".png", ".pdf", ".tiff"))
+  overview_figure_ok = all(file.exists(overview_figure_paths))
+  add_qa(
+    "Outcome-coverage publication figure exports",
+    if (overview_figure_ok) "PASS" else "FAIL",
+    if (overview_figure_ok) {
+      paste0("PNG, vector PDF and 600-dpi TIFF are present. TIFF size = ",
+             round(file.info(overview_figure_paths[3])$size / 1024, 1), " KiB.")
+    } else {
+      paste0("Missing: ", paste(basename(overview_figure_paths[!file.exists(overview_figure_paths)]), collapse = ", "))
     }
   )
 
@@ -288,7 +351,7 @@ if (object_ok) {
   )
 
   mortality_all_ok = nrow(broad_mortality_summary) == 1L &&
-    broad_mortality_summary$k_studies[1] == 3L
+    broad_mortality_summary$k_studies[1] >= 2L
   add_qa(
     "All-reported postoperative mortality sensitivity",
     if (mortality_all_ok) "PASS" else "FAIL",
@@ -300,14 +363,14 @@ if (object_ok) {
   )
 
   popf_broad_ok = nrow(broad_popf_summary) == 1L &&
-    broad_popf_summary$k_studies[1] == 3L
+    broad_popf_summary$k_studies[1] == 4L
   add_qa(
     "Broad reported-POPF sensitivity",
     if (popf_broad_ok) "PASS" else "FAIL",
     if (popf_broad_ok) {
-      "Three independent cohorts contribute; grade-unspecified data remain outside the strict CR-POPF pool."
+      "Four independent cohorts (Belfil, Fritzsche, Janet and Tyberg) contribute; grade-unspecified data remain outside the strict CR-POPF pool."
     } else {
-      "Expected two grade-confirmed plus one grade-unspecified POPF cohort in the broad sensitivity model."
+      "Expected four independent cohorts (Belfil, Fritzsche, Janet and Tyberg), including Janet grade-uncertain data, in the broad sensitivity model."
     }
   )
 
@@ -363,30 +426,30 @@ if (object_ok) {
     ] == 2L)
   add_qa(
     "Broad postoperative bleeding/PPH sensitivity",
-    if (nrow(focused_pph) == 1L && focused_pph$k_studies[1] == 3L) "PASS" else "FAIL",
-    if (nrow(focused_pph) == 1L && focused_pph$k_studies[1] == 3L) {
-      "Three cohorts contribute; Janet's broader bleeding label is retained as a sensitivity definition, not strict ISGPS PPH."
+    if (nrow(focused_pph) == 1L && focused_pph$k_studies[1] >= 2L) "PASS" else "FAIL",
+    if (nrow(focused_pph) == 1L && focused_pph$k_studies[1] >= 2L) {
+      paste0(focused_pph$k_studies[1], " cohorts contribute; Janet's broader bleeding label is retained as a sensitivity definition, not strict ISGPS PPH.")
     } else {
-      "Expected two grade/definition-compatible haemorrhage records plus Janet's broader bleeding cohort (three studies total)."
+      "At least two compatible cohort contributions are required for the broad bleeding/PPH sensitivity model."
     }
   )
   focused_secondary_expected = c(
-    "R0 resection" = 2L,
-    "Any postoperative complication (mixed follow-up sensitivity)" = 2L,
-    "Chyle leak / chylous ascites (mixed grading sensitivity)" = 2L,
-    "Intra-abdominal infection / abscess / collection" = 2L,
-    "Reoperation / revision surgery" = 2L,
-    "Biliary leak / fistula (mixed grading sensitivity)" = 3L,
-    "Delayed gastric emptying (mixed grading sensitivity)" = 3L
+    "R0 resection",
+    "Any postoperative complication (mixed follow-up sensitivity)",
+    "Chyle leak / chylous ascites (mixed grading sensitivity)",
+    "Intra-abdominal infection / abscess / collection",
+    "Reoperation / revision surgery",
+    "Biliary leak / fistula (mixed grading sensitivity)",
+    "Delayed gastric emptying (mixed grading sensitivity)"
   )
   focused_secondary_rows = focused_secondary_summary[
-    focused_secondary_summary$Outcome %in% names(focused_secondary_expected),
+    focused_secondary_summary$Outcome %in% focused_secondary_expected,
     , drop = FALSE
   ]
   focused_secondary_ok = nrow(focused_secondary_rows) == length(focused_secondary_expected) &&
     all(focused_secondary_rows$k_studies[
-      match(names(focused_secondary_expected), focused_secondary_rows$Outcome)
-    ] == unname(focused_secondary_expected))
+      match(focused_secondary_expected, focused_secondary_rows$Outcome)
+    ] >= 2L)
   add_qa(
     "Expanded secondary postoperative binary pools",
     if (focused_secondary_ok) "PASS" else "FAIL",

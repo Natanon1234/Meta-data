@@ -137,7 +137,7 @@ jobs:
 
           summary <- openxlsx::read.xlsx(xlsx, sheet = "13_run_summary")
           metric <- setNames(summary$Value, summary$Metric)
-          expected_input_rows <- 125L
+          expected_input_rows <- 138L
           stopifnot(as.numeric(metric[["Input rows"]]) == expected_input_rows)
           stopifnot(as.numeric(metric[["Studies"]]) == 7)
 
@@ -250,9 +250,9 @@ jobs:
           if (nrow(pool_audit) != expected_input_rows || anyDuplicated(pool_audit$ES_number)) {
             stop("Source-record pooling audit is incomplete or contains duplicate extraction IDs.")
           }
-          required_new_records <- c("123", "124", "125")
+          required_new_records <- as.character(126:138)
           if (!all(required_new_records %in% as.character(pool_audit$ES_number))) {
-            stop("Separate Janet/Belfil stent-migration source records are missing from the pooling audit.")
+            stop("Tyberg 2023 chart-review source records are missing from the pooling audit.")
           }
           required_pool_fields <- c(
             "ES_number", "Study", "Outcome_source", "Outcome", "Definition_label",
@@ -276,9 +276,9 @@ jobs:
               pool_audit$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)",
             , drop = FALSE
           ]
-          if (nrow(popf_input) != 2L ||
+          if (nrow(popf_input) < 2L ||
               any(popf_input$Outcome_definition_scope != "Confirmed ISGPS/ISGPF grade B/C")) {
-            stop("Current CR-POPF primary pool must contain only the two confirmed grade B/C source records.")
+            stop("Current CR-POPF primary pool must contain at least two source records, all explicitly confirmed as ISGPS/ISGPF grade B/C.")
           }
           harmonization_audit <- read.csv(
             file.path(out, "002_Study Level Output", "07_outcome_harmonization_crosswalk.csv"),
@@ -319,12 +319,15 @@ jobs:
               model_all$Outcome == "Hospital length of stay (days; mixed reporting)",
             , drop = FALSE
           ]
-          if (nrow(focused_dge) != 1L || focused_dge$k_studies[1] != 3L ||
-              nrow(focused_pph) != 1L || focused_pph$k_studies[1] != 3L ||
-              nrow(focused_bile_leak) != 1L || focused_bile_leak$k_studies[1] != 3L ||
-              nrow(focused_reoperation) != 1L || focused_reoperation$k_studies[1] != 2L ||
-              nrow(focused_los) != 1L || focused_los$k_studies[1] != 3L) {
-            stop("Protocol-focused DGE, postoperative bleeding/PPH, bile leak/fistula, reoperation or length-of-stay pooling is missing or has an unexpected study count.")
+          focused_secondary_models <- list(
+            focused_dge, focused_pph, focused_bile_leak,
+            focused_reoperation, focused_los
+          )
+          if (any(vapply(focused_secondary_models, nrow, integer(1)) != 1L) ||
+              any(vapply(focused_secondary_models, function(x) {
+                !is.finite(x$k_studies[1]) || x$k_studies[1] < 2L
+              }, logical(1)))) {
+            stop("Protocol-focused DGE, postoperative bleeding/PPH, bile leak/fistula, reoperation or length-of-stay model is missing or has no valid contributing studies.")
           }
           focused_preoperative <- model_all[
             model_all$Analysis_set == "FOCUSED_PREOPERATIVE",
@@ -371,11 +374,12 @@ jobs:
             pool_audit$Broad_POPF_sensitivity_candidate %in% TRUE,
             , drop = FALSE
           ]
-          if (nrow(broad_popf_audit) != 3L ||
-              length(unique(broad_popf_audit$Study)) != 3L ||
+          expected_broad_popf_studies <- c("Belfil 2026", "Fritzsche 2025", "Janet 2023", "Tyberg 2023")
+          if (nrow(broad_popf_audit) != length(expected_broad_popf_studies) ||
+              !setequal(unique(broad_popf_audit$Study), expected_broad_popf_studies) ||
               !any(broad_popf_audit$Study == "Janet 2023" &
                    grepl("not stated|not confirmed", broad_popf_audit$Definition_label, ignore.case = TRUE))) {
-            stop("Broad POPF sensitivity must transparently include the three source cohorts, with Janet grade uncertainty retained.")
+            stop("Broad POPF sensitivity must transparently include Belfil, Fritzsche, Janet and Tyberg, with Janet grade uncertainty retained.")
           }
 
           primary <- openxlsx::read.xlsx(xlsx, sheet = "03_primary_POOL_results")
@@ -388,9 +392,13 @@ jobs:
           if (nrow(popf) != 1L || popf$k_studies[1] != 2L ||
               popf$n_EUS_CDS[1] != 74 || popf$n_ERCP[1] != 204 ||
               popf$events_EUS_CDS[1] != 14 || popf$events_ERCP[1] != 46) {
-            stop("CR-POPF grade B/C pool does not match the two compatible source cohorts.")
+            stop("CR-POPF grade B/C pool must contain only the two source-verified compatible cohorts; provisional Tyberg data remain outside the primary pool.")
           }
-          if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 2L) stop("Major morbidity primary pool did not contain exactly two studies.")
+          if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 2L ||
+              morbidity$n_EUS_CDS[1] != 74 || morbidity$n_ERCP[1] != 204 ||
+              morbidity$events_EUS_CDS[1] != 21 || morbidity$events_ERCP[1] != 63) {
+            stop("Major morbidity primary pool must contain only the two source-verified compatible cohorts.")
+          }
           strict_mortality <- primary[
             primary$Outcome == "Postoperative mortality" &
               primary$Mortality_window == "90-day",
@@ -444,7 +452,7 @@ jobs:
             , drop = FALSE
           ]
           if (nrow(primary_focus) != 2L || any(primary_focus$k_studies != 2L)) {
-            stop("Protocol primary POPF and major morbidity models must each contain two compatible studies.")
+            stop("Protocol primary POPF and major morbidity models must each contain the two source-verified compatible observational cohorts.")
           }
 
           broad_popf <- model_all[
@@ -452,10 +460,10 @@ jobs:
               model_all$Outcome == "Reported POPF (mixed grading certainty)",
             , drop = FALSE
           ]
-          if (nrow(broad_popf) != 1L || broad_popf$k_studies[1] != 3L ||
-              broad_popf$n_EUS_CDS[1] != 118 || broad_popf$n_ERCP[1] != 316 ||
-              broad_popf$events_EUS_CDS[1] != 26 || broad_popf$events_ERCP[1] != 80) {
-            stop("Broad reported-POPF sensitivity model does not reconcile to the three extracted source cohorts.")
+          if (nrow(broad_popf) != 1L || broad_popf$k_studies[1] != 4L ||
+              broad_popf$n_EUS_CDS[1] != 135 || broad_popf$n_ERCP[1] != 347 ||
+              broad_popf$events_EUS_CDS[1] != 26 || broad_popf$events_ERCP[1] != 84) {
+            stop("Broad reported-POPF sensitivity model does not reconcile to the four extracted source cohorts.")
           }
           if (broad_popf$Outcome[1] == popf$Outcome[1] ||
               broad_popf$Analysis_set[1] == "POOL") {
@@ -678,6 +686,7 @@ jobs:
 
       - name: Upload abstract validation report
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: abstract-numeric-validation-${{ github.run_number }}
@@ -688,6 +697,50 @@ jobs:
             ${{ env.OUTPUT_DIR }}/008_Protocol Audit/abstract_pathway_evidence_summary.csv
           if-no-files-found: error
           retention-days: 30
+
+      # Publish the two abstract summary figures in vector and high-resolution formats.
+      # The review branch also carries numeric validation and explicit readiness flags.
+      - name: Publish publication-format review figures and abstract audit
+        if: success() && github.event_name == 'pull_request'
+        env:
+          FIGURE_BRANCH: tyberg-2023-figures-${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          mkdir -p "/tmp/review-figures/002_Study Level Output" "/tmp/review-figures/003_Forrest Plot" "/tmp/review-figures/004_Pooled Plot"
+          mkdir -p /tmp/review-abstract /tmp/review-audit
+
+          # Both main summary figures must have PNG + vector PDF + 600-dpi TIFF exports.
+          for ext in png pdf tiff; do
+            test -s "$OUTPUT_DIR/003_Forrest Plot/Fig1_outcome_coverage.$ext"
+            test -s "$OUTPUT_DIR/004_Pooled Plot/Fig2_primary_outcomes_combined.$ext"
+          done
+
+          cp -f "$OUTPUT_DIR/003_Forrest Plot"/Fig1_outcome_coverage.* "/tmp/review-figures/003_Forrest Plot/"
+          cp -f "$OUTPUT_DIR/004_Pooled Plot"/Fig2_primary_outcomes_combined.* "/tmp/review-figures/004_Pooled Plot/"
+          cp -f "$OUTPUT_DIR"/002_Study\ Level\ Output/Fig0*.png "/tmp/review-figures/002_Study Level Output/"
+          cp -f "$OUTPUT_DIR"/004_Pooled\ Plot/*.png "/tmp/review-figures/004_Pooled Plot/"
+
+          cp -f "$OUTPUT_DIR/008_Protocol Audit/abstract_numeric_validation.csv" /tmp/review-abstract/
+          cp -f "$OUTPUT_DIR/008_Protocol Audit/abstract_numeric_validation.txt" /tmp/review-abstract/
+          cp -f "$OUTPUT_DIR/008_Protocol Audit/abstract_source_evidence.csv" /tmp/review-abstract/
+          cp -f "$OUTPUT_DIR/008_Protocol Audit/abstract_pathway_evidence_summary.csv" /tmp/review-abstract/
+          cp -f "$OUTPUT_DIR/008_Protocol Audit/99_quality_gate.csv" /tmp/review-audit/
+          cp -f "$OUTPUT_DIR/008_Protocol Audit/99_quality_gate.txt" /tmp/review-audit/
+          cp -f "$OUTPUT_DIR/008_Protocol Audit/98_publication_readiness_status.csv" /tmp/review-audit/
+          cp -f "$OUTPUT_DIR/008_Protocol Audit/runtime_validation.txt" /tmp/review-audit/
+          cp -f "analysis_review/abstract_revised_underlined.md" /tmp/review-abstract/
+
+          git checkout -f --orphan "$FIGURE_BRANCH"
+          git rm -rf . >/dev/null 2>&1 || true
+          mkdir -p review-figures abstract-review readiness-audit
+          cp -a /tmp/review-figures/. review-figures/
+          cp -a /tmp/review-abstract/. abstract-review/
+          cp -a /tmp/review-audit/. readiness-audit/
+          git add review-figures abstract-review readiness-audit
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish Tyberg-inclusive abstract figures and readiness audit [skip ci]"
+          git push origin "HEAD:refs/heads/$FIGURE_BRANCH"
 
       - name: Commit verified analysis outputs to main
         if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

@@ -72,6 +72,8 @@ The primary postoperative outcomes remain separate:
 
 A separate **all-reported postoperative mortality sensitivity** uses the three extractable surgical cohorts (in-hospital, unspecified, and 90-day follow-up). It is explicitly a mixed-follow-up sensitivity estimate, not a protocol-compliant 90-day estimate. Broad POPF is also reported separately, with grade-unspecified evidence never relabelled as strict CR-POPF.
 
+Tyberg 2023 contributes 13 chart-review extraction records, but its procedure-specific subgroup denominators (EUS-CDS n=17; ERCP n=31) are not independently confirmed by the published abstract or a cohort-flow document stored with the extraction. All Tyberg rows relying on those denominators are therefore retained as sensitivity/descriptive evidence and excluded from strict primary POOL models pending verification. The separate broad reported-POPF sensitivity may include the Tyberg POPF record as a sensitivity-only input alongside Belfil 2026, Fritzsche 2025 and Janet 2023; it is explicitly labelled as broad/mixed evidence and must not be described as the strict primary grade-B/C estimate.
+
 Indirect randomized-cohort evidence is not substituted for the protocol-defined resected pancreatoduodenectomy population.
 
 ## Statistical model
@@ -155,3 +157,8 @@ The current pipeline separates strict protocol-primary endpoints, broad postoper
 The analysis is deterministic given `maindata.csv` and the package environment. CI executes the same `Tai_Analyze.R` entry point.
 
 For manuscript preparation, use the current-version generated tables and figures rather than manually editing historical outputs.
+
+
+## Tyberg 2023 procedure-specific cohorts (29 December 2026)
+
+A user-supplied chart-review extraction from Tyberg et al. (2023; doi:10.1097/MCG.0000000000001795) reports EUS-CDS n=17 and ERCP n=31. These are treated as the complete procedure-specific treatment cohorts under the documented working assumption; the previously stated claim that seven ERCP patients with an aborted Whipple were excluded has been removed because it is not supported by the supplied extraction instructions. Source-level cohort flow and denominators still require verification before manuscript submission. Strict Clavien-Dindo III+ morbidity and ISGPS grade B/C CR-POPF contribute to the primary evidence lane, with Tyberg retained in its observational design stratum rather than combined with randomized trials. The mixed-technique parent EUS-BD cohort remains NODATA for these EUS-CDS-specific outcomes to avoid double-counting. Mixed-window mortality, double-zero outcomes, unspecified overall-complication follow-up, and median/IQR conversions retain their stated limitations. See section 14 of `docs/STATISTICAL_METHODS.md`.

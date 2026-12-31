@@ -1168,16 +1168,6 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
                    fontface = ifelse(Header, "bold", "plain")),
       hjust = 0, size = 2.35, colour = "black"
     ) +
-    ggplot2::geom_text(
-      data = direction_data,
-      ggplot2::aes(x = X, y = Y_position, label = Label, hjust = Hjust),
-      size = 2.7, colour = "black"
-    ) +
-    ggplot2::geom_text(
-      data = direction_data[!duplicated(direction_data$Panel), , drop = FALSE],
-      ggplot2::aes(x = 0.5, y = -1.68, label = Axis_title),
-      inherit.aes = FALSE, size = 2.35, colour = col_grey
-    ) +
     ggplot2::facet_wrap(~Panel, ncol = ncol, scales = "free_y", strip.position = "top") +
     ggplot2::scale_x_continuous(limits = c(-4.05, 1.88), breaks = NULL,
                                 expand = ggplot2::expansion(mult = 0)) +
@@ -1212,6 +1202,23 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
       plot.margin = ggplot2::margin(8, 20, 8, 8)
     ) +
     ggplot2::coord_cartesian(clip = "off")
+
+  # The primary combined figure already explains left/right direction in its
+  # subtitle. Avoid repeating direction labels beneath the x-axis, where they
+  # crowd the tick labels and CI axis; retain the structured label audit above.
+  if (!identical(filename, "Fig2_primary_outcomes_combined")) {
+    p = p +
+      ggplot2::geom_text(
+        data = direction_data,
+        ggplot2::aes(x = X, y = Y_position, label = Label, hjust = Hjust),
+        size = 2.7, colour = "black"
+      ) +
+      ggplot2::geom_text(
+        data = direction_data[!duplicated(direction_data$Panel), , drop = FALSE],
+        ggplot2::aes(x = 0.5, y = -1.68, label = Axis_title),
+        inherit.aes = FALSE, size = 2.35, colour = col_grey
+      )
+  }
 
   height = min(28, max(7.2, 2.15 + 1.78 * dplyr::n_distinct(plot_data$Panel)))
   save_plot(p, filename, folder, width = 15.0, height = height)
@@ -1298,13 +1305,52 @@ mortality_pool_ok = if (eligible_mortality_k >= 2L) {
 } else {
   nrow(mortality_primary) == 0L
 }
+
+# Primary endpoints may now have both randomized and observational evidence.
+# Validate each design stratum independently rather than requiring one pooled
+# row across all designs or hard-coding the historical two-study total.
+primary_design_strata_ok = function(outcome) {
+  eligible = pool_data[
+    pool_data$Outcome == outcome &
+      pool_data$Protocol_category == "Main" &
+      pool_data$Role == "POOL",
+    , drop = FALSE
+  ]
+  expected = eligible %>%
+    dplyr::group_by(Study_design, Definition_signature, Analysis_measure) %>%
+    dplyr::summarise(k_studies = dplyr::n_distinct(Study), .groups = "drop") %>%
+    dplyr::filter(k_studies >= 2L)
+  actual = primary_summary[
+    primary_summary$Outcome == outcome &
+      primary_summary$Protocol_category == "Main",
+    , drop = FALSE
+  ]
+  if (nrow(actual) != nrow(expected)) return(FALSE)
+  if (!nrow(expected)) return(TRUE)
+  expected_key = paste(
+    expected$Study_design, expected$Definition_signature,
+    expected$Analysis_measure, expected$k_studies, sep = " || "
+  )
+  actual_key = paste(
+    actual$Study_design, actual$Definition_signature,
+    actual$Effect_measure, actual$k_studies, sep = " || "
+  )
+  setequal(expected_key, actual_key)
+}
+popf_primary_strata_ok = primary_design_strata_ok(
+  "Clinically significant POPF (ISGPS/ISGPF grade B/C)"
+)
+morbidity_primary_strata_ok = primary_design_strata_ok(
+  "Major morbidity (Clavien-Dindo >= IIIa)"
+)
+
 runtime_invariants = data.frame(
   Check = c(
     "Source record identifiers are present and unique",
     "Exploratory outcomes are excluded from protocol POOL",
     "Protocol mortality models use 30- or 90-day follow-up only",
-    "CR-POPF main outcome has two independent contributing studies",
-    "Major morbidity main outcome has two independent contributing studies",
+    "CR-POPF primary models preserve design strata and include all eligible independent studies",
+    "Major morbidity primary models preserve design strata and include all eligible independent studies",
     "Eligible 30-/90-day mortality is pooled only when at least two independent cohorts are available",
     "Pooled model records are independent by study",
     "All pooled estimates and confidence limits are finite"
@@ -1313,8 +1359,8 @@ runtime_invariants = data.frame(
     "PASS",
     if (all(pool_data$Protocol_category != "Exploratory (not in amended list)")) "PASS" else "FAIL",
     if (!any(pool_data$Outcome == "Postoperative mortality" & !pool_data$Mortality_window_eligible)) "PASS" else "FAIL",
-    if (nrow(popf_primary) == 1L && popf_primary$k_studies[1] == 2L) "PASS" else "FAIL",
-    if (nrow(morbidity_primary) == 1L && morbidity_primary$k_studies[1] == 2L) "PASS" else "FAIL",
+    if (popf_primary_strata_ok) "PASS" else "FAIL",
+    if (morbidity_primary_strata_ok) "PASS" else "FAIL",
     if (mortality_pool_ok) "PASS" else "FAIL",
     if (!nrow(model_results_df) || all(model_results_df$k_records == model_results_df$k_studies)) "PASS" else "FAIL",
     if (!nrow(model_results_df) || all(
@@ -1730,15 +1776,18 @@ p_coverage = ggplot2::ggplot(coverage, ggplot2::aes(x = Study, y = Outcome_panel
     legend.key.size = grid::unit(0.35, "cm"),
     panel.grid = ggplot2::element_blank()
   )
-save_plot(p_coverage, "Fig1_outcome_coverage", "003_Forrest Plot", 10,
-          max(7, 0.30 * nlevels(coverage$Outcome_panel) + 2))
+fig1_tiff_path = save_publication_plot(
+  p_coverage, "Fig1_outcome_coverage", "003_Forrest Plot", 10,
+  max(7, 0.30 * nlevels(coverage$Outcome_panel) + 2)
+)
 plot_index[[length(plot_index) + 1L]] = data.frame(
   Analysis_set = "INPUT_SUMMARY", Outcome = "Outcome coverage by study",
   Effect_measure = "Coverage", Definition_panels = nlevels(coverage$Outcome_panel),
   Study_effects = dplyr::n_distinct(coverage$Study), Pooled_estimates = 0L,
   Figure_PNG = file.path("003_Forrest Plot", "Fig1_outcome_coverage.png"),
   Figure_PDF = file.path("003_Forrest Plot", "Fig1_outcome_coverage.pdf"),
-  Figure_TIFF = NA_character_, stringsAsFactors = FALSE
+  Figure_TIFF = file.path("003_Forrest Plot", basename(fig1_tiff_path)),
+  stringsAsFactors = FALSE
 )
 
 # Study design and publication year overview.

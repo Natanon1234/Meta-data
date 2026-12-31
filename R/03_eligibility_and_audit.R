@@ -39,6 +39,7 @@ caution_pattern = paste(
   "internally inconsistent", "source inconsistency",
   "interpretation unconfirmed", "not confirmed", "not stated in the table",
   "composite built", "counted twice", "not the protocol population",
+  "selected subgroup", "selection bias", "completed whipple", "aborted whipple",
   sep = "|"
 )
 dat$Comparability_caution = grepl(
