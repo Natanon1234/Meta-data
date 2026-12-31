@@ -389,12 +389,16 @@ jobs:
           }
           popf <- primary[primary$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)", , drop = FALSE]
           morbidity <- primary[primary$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)", , drop = FALSE]
-          if (nrow(popf) != 1L || popf$k_studies[1] != 3L ||
-              popf$n_EUS_CDS[1] != 91 || popf$n_ERCP[1] != 235 ||
-              popf$events_EUS_CDS[1] != 14 || popf$events_ERCP[1] != 50) {
-            stop("CR-POPF grade B/C pool does not match the three compatible observational cohorts.")
+          if (nrow(popf) != 1L || popf$k_studies[1] != 2L ||
+              popf$n_EUS_CDS[1] != 74 || popf$n_ERCP[1] != 204 ||
+              popf$events_EUS_CDS[1] != 14 || popf$events_ERCP[1] != 46) {
+            stop("CR-POPF grade B/C pool must contain only the two source-verified compatible cohorts; provisional Tyberg data remain outside the primary pool.")
           }
-          if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 3L) stop("Major morbidity primary pool did not contain the three compatible observational cohorts.")
+          if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 2L ||
+              morbidity$n_EUS_CDS[1] != 74 || morbidity$n_ERCP[1] != 204 ||
+              morbidity$events_EUS_CDS[1] != 21 || morbidity$events_ERCP[1] != 63) {
+            stop("Major morbidity primary pool must contain only the two source-verified compatible cohorts.")
+          }
           strict_mortality <- primary[
             primary$Outcome == "Postoperative mortality" &
               primary$Mortality_window == "90-day",
@@ -447,8 +451,8 @@ jobs:
               ),
             , drop = FALSE
           ]
-          if (nrow(primary_focus) != 2L || any(primary_focus$k_studies != 3L)) {
-            stop("Protocol primary POPF and major morbidity models must each contain the three compatible observational cohorts.")
+          if (nrow(primary_focus) != 2L || any(primary_focus$k_studies != 2L)) {
+            stop("Protocol primary POPF and major morbidity models must each contain the two source-verified compatible observational cohorts.")
           }
 
           broad_popf <- model_all[
