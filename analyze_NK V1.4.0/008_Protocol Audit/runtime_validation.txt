@@ -9,14 +9,14 @@ Domain composite figures validated: 6
 Historical Claude/Gemini result files archived (R source excluded): 192
 Claude/Gemini CSV tables copied into workbook: 23
 Legacy pooled result rows standardized: 70
-Current/legacy results in common schema: 126
+Current/legacy results in common schema: 127
 Source records reconciled in pooling audit: 138
 Outcome compatibility groups documented: 79
-Protocol-focused delayed gastric emptying sensitivity studies pooled: 3
-Protocol-focused postoperative bleeding/PPH sensitivity studies pooled: 3
+Protocol-focused delayed gastric emptying sensitivity studies pooled: 4
+Protocol-focused postoperative bleeding/PPH sensitivity studies pooled: 4
 Protocol-focused biliary leak/fistula sensitivity studies pooled: 3
-Protocol-focused reoperation studies pooled: 2
-Protocol-focused hospital length-of-stay studies pooled: 3
+Protocol-focused reoperation studies pooled: 3
+Protocol-focused hospital length-of-stay studies pooled: 4
 Separate preoperative sensitivity models: 5
 Preoperative stent-obstruction studies pooled: 2
 Preoperative stent-migration studies pooled: 2
@@ -24,15 +24,15 @@ Preoperative drainage-related adverse-event studies pooled: 2
 Preoperative cholangitis/sepsis studies pooled: 2
 Post-drainage pancreatitis studies pooled: 2
 All-reported mixed-follow-up mortality sensitivity studies pooled: 3
-Primary pooled models: 10
-Strict clinically significant POPF studies: 2
-Major morbidity studies: 2
+Primary pooled models: 12
+Strict clinically significant POPF studies: 3
+Major morbidity studies: 3
 Protocol 90-day mortality studies pooled: 2
 Median audit rows with Wan-derived estimates: 2/19
 Median audit rows retaining extracted analysis mean/SDs: 16/19
 Median audit rows not converted: 1/19
-PNG figures validated: 136
-PDF figures validated: 136
+PNG figures validated: 130
+PDF figures validated: 130
 600-dpi primary-outcomes TIFF validated: Fig2_primary_outcomes_combined.tiff
 Workbook worksheets: 90
 

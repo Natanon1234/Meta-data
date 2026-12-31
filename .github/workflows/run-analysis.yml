@@ -366,9 +366,9 @@ jobs:
             , drop = FALSE
           ]
           if (nrow(broad_complications) != 1L ||
-              broad_complications$k_studies[1] != 2L ||
-              !grepl("30 and 90 days", broad_complications$Definition_label[1], fixed = TRUE)) {
-            stop("Any-postoperative-complication sensitivity must be separate and explicitly labelled as mixed 30-/90-day follow-up.")
+              broad_complications$k_studies[1] != 3L ||
+              !grepl("30 to 90 days, or not specified", broad_complications$Definition_label[1], fixed = TRUE)) {
+            stop("Any-postoperative-complication sensitivity must be separate and explicitly labelled as mixed or unspecified follow-up.")
           }
           broad_popf_audit <- pool_audit[
             pool_audit$Broad_POPF_sensitivity_candidate %in% TRUE,
@@ -389,15 +389,15 @@ jobs:
           }
           popf <- primary[primary$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)", , drop = FALSE]
           morbidity <- primary[primary$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)", , drop = FALSE]
-          if (nrow(popf) != 1L || popf$k_studies[1] != 2L ||
-              popf$n_EUS_CDS[1] != 74 || popf$n_ERCP[1] != 204 ||
-              popf$events_EUS_CDS[1] != 14 || popf$events_ERCP[1] != 46) {
-            stop("CR-POPF grade B/C pool must contain only the two source-verified compatible cohorts; provisional Tyberg data remain outside the primary pool.")
+          if (nrow(popf) != 1L || popf$k_studies[1] != 3L ||
+              popf$n_EUS_CDS[1] != 91 || popf$n_ERCP[1] != 235 ||
+              popf$events_EUS_CDS[1] != 14 || popf$events_ERCP[1] != 50) {
+            stop("CR-POPF grade B/C pool must contain the three compatible cohorts, including Tyberg 2023.")
           }
-          if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 2L ||
-              morbidity$n_EUS_CDS[1] != 74 || morbidity$n_ERCP[1] != 204 ||
-              morbidity$events_EUS_CDS[1] != 21 || morbidity$events_ERCP[1] != 63) {
-            stop("Major morbidity primary pool must contain only the two source-verified compatible cohorts.")
+          if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 3L ||
+              morbidity$n_EUS_CDS[1] != 91 || morbidity$n_ERCP[1] != 235 ||
+              morbidity$events_EUS_CDS[1] != 22 || morbidity$events_ERCP[1] != 68) {
+            stop("Major morbidity primary pool must contain the three compatible cohorts.")
           }
           strict_mortality <- primary[
             primary$Outcome == "Postoperative mortality" &
@@ -451,8 +451,8 @@ jobs:
               ),
             , drop = FALSE
           ]
-          if (nrow(primary_focus) != 2L || any(primary_focus$k_studies != 2L)) {
-            stop("Protocol primary POPF and major morbidity models must each contain the two source-verified compatible observational cohorts.")
+          if (nrow(primary_focus) != 2L || any(primary_focus$k_studies != 3L)) {
+            stop("Protocol primary POPF and major morbidity models must each contain the three compatible observational cohorts.")
           }
 
           broad_popf <- model_all[

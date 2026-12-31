@@ -1,2 +1,19 @@
-"Note"
-"Not applicable: no primary analysis group had at least three independent studies."
+"Outcome","Definition_label","Protocol_category","Study_design","Omitted_study","k_studies","Effect_measure","Estimate","CI95_low","CI95_high"
+"Blood loss (mL)","Definition not stated","Additional: intraoperative","Comparative observational cohort","Tyberg 2023",2,"MD",-45.2920012297143,-1264.29990949079,1173.71590703136
+"Blood loss (mL)","Definition not stated","Additional: intraoperative","Comparative observational cohort","Fritzsche 2025",2,"MD",-5.19191178159449,-496.254365673523,485.870542110334
+"Blood loss (mL)","Definition not stated","Additional: intraoperative","Comparative observational cohort","Belfil 2026",2,"MD",-74.8001160080999,-755.526086720903,605.925854704703
+"Clinically significant POPF (ISGPS/ISGPF grade B/C)","ISGPS grade B/C","Main","Comparative observational cohort","Tyberg 2023",2,"RR",0.847179388519399,0.0271981825718469,26.3882674673643
+"Clinically significant POPF (ISGPS/ISGPF grade B/C)","ISGPS grade B/C","Main","Comparative observational cohort","Fritzsche 2025",2,"RR",0.828934177775133,0.00119621182783315,574.42323767056
+"Clinically significant POPF (ISGPS/ISGPF grade B/C)","ISGPS grade B/C","Main","Comparative observational cohort","Belfil 2026",2,"RR",0.563774363942707,0.00218077335494882,145.74716474673
+"Major morbidity (Clavien-Dindo >= IIIa)","Clavien-Dindo grade III or higher","Main","Comparative observational cohort","Tyberg 2023",2,"RR",0.932410637833921,0.00478967432367592,181.513301071091
+"Major morbidity (Clavien-Dindo >= IIIa)","Clavien-Dindo grade III or higher","Main","Comparative observational cohort","Fritzsche 2025",2,"RR",1.04533561225104,0.00110634695997543,987.688837021361
+"Major morbidity (Clavien-Dindo >= IIIa)","Clavien-Dindo grade III or higher","Main","Comparative observational cohort","Belfil 2026",2,"RR",0.571895606327299,0.00898354201958019,36.4070857378539
+"Operative time (min)","Definition not stated","Additional: intraoperative","Comparative observational cohort","Tyberg 2023",2,"MD",-20.4105615449333,-589.658435854338,548.837312764471
+"Operative time (min)","Definition not stated","Additional: intraoperative","Comparative observational cohort","Fritzsche 2025",2,"MD",24.6472114478857,-225.032241659712,274.326664555484
+"Operative time (min)","Definition not stated","Additional: intraoperative","Comparative observational cohort","Belfil 2026",2,"MD",-22.7481606808079,-555.671972180038,510.175650818422
+"R0 resection","Definition not stated","Additional: postoperative","Comparative observational cohort","Tyberg 2023",2,"RR",1.01691790412645,0.420597876853408,2.45869530172013
+"R0 resection","Definition not stated","Additional: postoperative","Comparative observational cohort","Fritzsche 2025",2,"RR",1.01163674558132,0.427159240267456,2.39584868717715
+"R0 resection","Definition not stated","Additional: postoperative","Comparative observational cohort","Belfil 2026",2,"RR",0.9123791890246,0.14828550279106,5.61373680431944
+"Reoperation / revision surgery","Definition not stated","Additional: other adverse event","Comparative observational cohort","Janet 2023",2,"RR",0.925859195411799,0.000179530471057442,4774.76188125365
+"Reoperation / revision surgery","Definition not stated","Additional: other adverse event","Comparative observational cohort","Tyberg 2023",2,"RR",1.62918606578152,0.000923128045968392,2875.27526493063
+"Reoperation / revision surgery","Definition not stated","Additional: other adverse event","Comparative observational cohort","Fritzsche 2025",2,"RR",2.46954727350847,0.0124629067022859,489.345213101415

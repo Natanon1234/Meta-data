@@ -161,4 +161,4 @@ For manuscript preparation, use the current-version generated tables and figures
 
 ## Tyberg 2023 procedure-specific cohorts
 
-A user-supplied chart-review extraction from Tyberg et al. (2023; doi:10.1097/MCG.0000000000001795) reports EUS-CDS n=17 and ERCP n=31. These denominators are not yet source-verified, so Tyberg is excluded from the protocol-primary models and appears only in sensitivity and descriptive outputs. See section 14 of `docs/STATISTICAL_METHODS.md`.
+Chart review (December 2026) of Tyberg et al. (2023; doi:10.1097/MCG.0000000000001795): EUS-CDS n=17 and ERCP n=31 with malignant obstruction and a completed Whipple. Seven ERCP patients with an aborted Whipple are excluded. Tyberg contributes to the primary pools. See section 14 of `docs/STATISTICAL_METHODS.md`.

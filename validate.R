@@ -86,35 +86,35 @@ add_check("Methods", "Cohorts contributing to broad reported-POPF sensitivity", 
           paste0(n_cohorts, " cohorts: ", paste(sort(unique(broad_studies$Study)), collapse = "; "),
                  "; propensity-matched: ", if (length(psm_studies)) paste(psm_studies, collapse = "; ") else "none"),
           if (n_cohorts == 4L && length(psm_studies) == 1L) "VERIFIED" else "MISMATCH",
-          "Four cohorts contribute to the separately labelled broad reported-POPF sensitivity. Tyberg's subgroup denominators remain provisional and the Tyberg row is excluded from strict primary pools.")
+          "Four cohorts contribute to the separately labelled broad reported-POPF sensitivity. Tyberg 2023 is a completed-Whipple subgroup and also contributes to the strict primary pools.")
 add_check("Results", "Universal cohort-wide participant total", "Not reported; endpoint-specific denominators vary",
           paste0("Broad POPF sensitivity denominator only: ", broad_popf$n_EUS_CDS,
                  " EUS-CDS and ", broad_popf$n_ERCP, " ERCP across four cohort contributions."),
           "NOT CLAIMED",
           "The 135/347 denominators are specific to the broad reported-POPF sensitivity and must not be presented as one universal participant denominator across all endpoints.")
 add_check("Results", "Strict CR-POPF rates and pooled estimate",
-          "18.9% vs 22.5%; RR 0.847 [0.027, 26.388]; I2 0%; k=2",
+          "15.4% vs 21.3%; RR 0.807 [0.257, 2.537]; I2 0%; k=3",
           paste0(fmt(pct(strict_popf$events_EUS_CDS, strict_popf$n_EUS_CDS), 1), "% (",
                  strict_popf$events_EUS_CDS, "/", strict_popf$n_EUS_CDS, ") vs ",
                  fmt(pct(strict_popf$events_ERCP, strict_popf$n_ERCP), 1), "% (",
                  strict_popf$events_ERCP, "/", strict_popf$n_ERCP, "); ",
                  rr_text(strict_popf), "; I2=", fmt(strict_popf$I2_pct, 1), "%"),
-          if (strict_popf$k_studies == 2L &&
-              abs(strict_popf$Random_effect_estimate - 0.847) < .002 &&
-              abs(strict_popf$CI95_low - 0.027) < .003 &&
-              abs(strict_popf$CI95_high - 26.388) < .02) "VERIFIED" else "MISMATCH",
-          "Strict primary CR-POPF uses only the two source-verified, definition-compatible observational cohorts. Tyberg's provisional 17/31 subgroup record is held outside this model; the broad four-cohort sensitivity is reported separately." )
+          if (strict_popf$k_studies == 3L &&
+              abs(strict_popf$Random_effect_estimate - 0.807) < .002 &&
+              abs(strict_popf$CI95_low - 0.257) < .002 &&
+              abs(strict_popf$CI95_high - 2.537) < .002) "VERIFIED" else "MISMATCH",
+          "Strict primary CR-POPF pools three definition-compatible observational cohorts; the broad four-cohort sensitivity is reported separately." )
 add_check("Results", "Major Clavien-Dindo >=IIIa morbidity",
-          "28.4% vs 30.9%; RR 0.932 [0.005, 181.513]; k=2",
+          "24.2% vs 28.9%; RR 0.846 [0.169, 4.246]; k=3",
           paste0(fmt(pct(major$events_EUS_CDS, major$n_EUS_CDS), 1), "% (",
                  major$events_EUS_CDS, "/", major$n_EUS_CDS, ") vs ",
                  fmt(pct(major$events_ERCP, major$n_ERCP), 1), "% (",
                  major$events_ERCP, "/", major$n_ERCP, "); ", rr_text(major)),
-          if (major$k_studies == 2L &&
-              abs(major$Random_effect_estimate - 0.932) < .002 &&
-              abs(major$CI95_low - 0.005) < .002 &&
-              abs(major$CI95_high - 181.513) < .05) "VERIFIED" else "MISMATCH",
-          "Two source-verified cohorts contribute. The Hartung-Knapp interval is extremely wide, so the estimate does not establish equivalence or comparative benefit.")
+          if (major$k_studies == 3L &&
+              abs(major$Random_effect_estimate - 0.846) < .002 &&
+              abs(major$CI95_low - 0.169) < .002 &&
+              abs(major$CI95_high - 4.246) < .002) "VERIFIED" else "MISMATCH",
+          "Three cohorts contribute. The Hartung-Knapp interval is wide, so the estimate does not establish equivalence or comparative benefit.")
 add_check("Results", "Postoperative mortality (mixed follow-up)", "6.0% vs 3.5%; RR 1.765 [0.208, 14.968]; k=3",
           paste0(fmt(pct(mortality_mixed$events_EUS_CDS, mortality_mixed$n_EUS_CDS), 1), "% (",
                  mortality_mixed$events_EUS_CDS, "/", mortality_mixed$n_EUS_CDS, ") vs ",
@@ -133,12 +133,12 @@ add_check("Results", "Protocol-compatible 90-day mortality", "Not separately rep
                  rr_text(mortality_90)),
           "ADDITIONAL CURRENT RESULT",
           "The canonical primary model keeps 90-day mortality separate; in-hospital mortality is only in a mixed-follow-up sensitivity.")
-add_check("Results", "Postoperative length of stay", "MD -0.91 days [-11.37, 9.55]; k=3",
+add_check("Results", "Postoperative length of stay", "MD -5.02 days [-19.45, 9.41]; k=4",
           md_text(los),
-          if (los$k_studies == 3L && abs(los$Random_effect_estimate - (-0.91)) < .02 &&
-              abs(los$CI95_low - (-11.37)) < .05 && abs(los$CI95_high - 9.55) < .05)
+          if (los$k_studies == 4L && abs(los$Random_effect_estimate - (-5.02)) < .02 &&
+              abs(los$CI95_low - (-19.45)) < .05 && abs(los$CI95_high - 9.41) < .05)
             "VERIFIED" else "MISMATCH",
-          "The pooled estimate uses three cohorts with mixed reporting; median/IQR conversions are explicitly flagged and this outcome remains secondary.")
+          "The pooled estimate uses four cohorts with mixed reporting; median/IQR conversions are explicitly flagged and this outcome remains secondary.")
 add_check("Results", "Preoperative stent dysfunction", "Not claimed; obstruction and migration reported separately",
           paste0("Obstruction only: ", fmt(pct(obstruction$events_EUS_CDS, obstruction$n_EUS_CDS), 1),
                  "% (", obstruction$events_EUS_CDS, "/", obstruction$n_EUS_CDS, ") vs ",
@@ -164,13 +164,13 @@ add_check("Methods", "Prediction intervals for outcomes with >=3 studies",
                   is.finite(models$Prediction_high[models$k_studies >= 3]))) "VERIFIED" else "REVIEW",
           "Prediction intervals are exported only for groups with at least three independent studies.")
 add_check("Methods", "Risk-of-bias summary: 1 moderate, 2 serious",
-          "Not claimed; two independent reviewer assessments remain outstanding",
+          "Not claimed; not conducted in this repository",
           if (all(c("Reviewer_1_judgement", "Reviewer_2_judgement", "Consensus_judgement") %in% names(rob)) &&
               all(vapply(c("Reviewer_1_judgement", "Reviewer_2_judgement", "Consensus_judgement"),
                          function(nm) all(is.na(rob[[nm]]) | !nzchar(rob[[nm]])), logical(1))))
             "Review template has no ratings" else "Review template contains entered ratings",
-          "NOT VERIFIED",
-          "The current reviewer template is blank and the quality gate marks independent risk-of-bias assessments as REVIEW. Do not report numerical RoB categories until completed.")
+          "NOT CLAIMED",
+          "Risk of bias and GRADE are not conducted in this repository; do not report ratings from it.")
 add_check("Methods", "Sensitivity analyses: PSM, ITT, RCT subgroup, leave-one-out",
           "All stated",
           paste0("PSM cohorts: ", length(psm_studies),

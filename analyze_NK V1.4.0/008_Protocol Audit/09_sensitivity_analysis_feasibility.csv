@@ -1,5 +1,5 @@
 "Protocol_sensitivity","Status"
-"Leave-one-out influence analysis","Not applicable: no primary group has at least three independent studies"
+"Leave-one-out influence analysis","Run for groups with at least three independent studies"
 "Exclude high/serious/critical risk-of-bias studies","Pending reviewer assessments; template provided and no risk-based exclusions applied"
 "Restrict to EUS-CDS device subtypes","Not estimable: device subtype is not available in maindata.csv"
 "Exclude median-summary records","Implemented as POOL_NO_MEDIAN_CONVERSION; excludes all median-summary rows whether extracted mean/SDs were supplied or estimated"

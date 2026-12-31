@@ -5,16 +5,16 @@
 "Valid binary rows",99
 "Valid continuous rows",20
 "Valid time-to-event rows",1
-"POOL protocol-eligible rows",34
-"SENS protocol-eligible rows",33
-"Primary pooled models",10
+"POOL protocol-eligible rows",44
+"SENS protocol-eligible rows",23
+"Primary pooled models",12
 "Exploratory pooled models",4
 "Broad reported POPF sensitivity models",1
-"Metafor cross-checks",56
-"Figure files (individual + composite)",53
-"Domain composite figure files",20
+"Metafor cross-checks",57
+"Figure files (individual + composite)",47
+"Domain composite figure files",19
 "Claude/Gemini legacy files archived",192
 "Claude/Gemini CSV tables imported",23
 "Studies with integrated current/Claude/Gemini descriptives",7
-"Standardized current and legacy effect rows",126
+"Standardized current and legacy effect rows",127
 "Excluded mortality rows",2
