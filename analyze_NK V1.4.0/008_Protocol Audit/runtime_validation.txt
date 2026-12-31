@@ -1,22 +1,22 @@
 Meta-analysis runtime validation: PASS
-Input rows: 125
+Input rows: 138
 Studies: 7
-Dataset descriptive-characteristic rows: 21
+Dataset descriptive-characteristic rows: 22
 Integrated Claude/Gemini/current study profiles: 7
-Broad reported POPF sensitivity studies: 3
-Broad reported POPF denominators/events: 26/118 vs 80/316
+Broad reported POPF sensitivity studies: 4
+Broad reported POPF denominators/events: 26/135 vs 84/347
 Domain composite figures validated: 6
 Historical Claude/Gemini result files archived (R source excluded): 192
 Claude/Gemini CSV tables copied into workbook: 23
 Legacy pooled result rows standardized: 70
-Current/legacy results in common schema: 119
-Source records reconciled in pooling audit: 125
-Outcome compatibility groups documented: 71
-Protocol-focused delayed gastric emptying sensitivity studies pooled: 3
-Protocol-focused postoperative bleeding/PPH sensitivity studies pooled: 3
+Current/legacy results in common schema: 127
+Source records reconciled in pooling audit: 138
+Outcome compatibility groups documented: 79
+Protocol-focused delayed gastric emptying sensitivity studies pooled: 4
+Protocol-focused postoperative bleeding/PPH sensitivity studies pooled: 4
 Protocol-focused biliary leak/fistula sensitivity studies pooled: 3
-Protocol-focused reoperation studies pooled: 2
-Protocol-focused hospital length-of-stay studies pooled: 3
+Protocol-focused reoperation studies pooled: 3
+Protocol-focused hospital length-of-stay studies pooled: 4
 Separate preoperative sensitivity models: 5
 Preoperative stent-obstruction studies pooled: 2
 Preoperative stent-migration studies pooled: 2
@@ -24,34 +24,33 @@ Preoperative drainage-related adverse-event studies pooled: 2
 Preoperative cholangitis/sepsis studies pooled: 2
 Post-drainage pancreatitis studies pooled: 2
 All-reported mixed-follow-up mortality sensitivity studies pooled: 3
-Primary pooled models: 10
-Strict clinically significant POPF studies: 2
-Major morbidity studies: 2
+Primary pooled models: 12
+Strict clinically significant POPF studies: 3
+Major morbidity studies: 3
 Protocol 90-day mortality studies pooled: 2
-Median audit rows with Wan-derived estimates: 0/16
-Median audit rows retaining extracted analysis mean/SDs: 15/16
-Median audit rows not converted: 1/16
-PNG figures validated: 128
-PDF figures validated: 128
+Median audit rows with Wan-derived estimates: 2/19
+Median audit rows retaining extracted analysis mean/SDs: 16/19
+Median audit rows not converted: 1/19
+PNG figures validated: 130
+PDF figures validated: 130
 600-dpi primary-outcomes TIFF validated: Fig2_primary_outcomes_combined.tiff
 Workbook worksheets: 90
 
 Package versions:
-meta 9.0.0
-metafor 5.2.1
+meta 8.5.0
+metafor 5.0.1
 dplyr 1.2.1
-ggplot2 4.0.4
+ggplot2 4.0.5
 openxlsx 4.2.9
 png 0.1.9
 pdftools 3.9.1
 
 R version 4.5.2 (2025-10-31)
-Platform: x86_64-pc-linux-gnu
+Platform: x86_64-conda-linux-gnu
 Running under: Ubuntu 24.04.5 LTS
 
 Matrix products: default
-BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
-LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.26.so;  LAPACK version 3.12.0
+BLAS/LAPACK: /home/claude/renv/lib/libopenblasp-r0.3.34.so;  LAPACK version 3.12.0
 
 locale:
  [1] LC_CTYPE=C.UTF-8       LC_NUMERIC=C           LC_TIME=C.UTF-8       
@@ -59,7 +58,7 @@ locale:
  [7] LC_PAPER=C.UTF-8       LC_NAME=C              LC_ADDRESS=C          
 [10] LC_TELEPHONE=C         LC_MEASUREMENT=C.UTF-8 LC_IDENTIFICATION=C   
 
-time zone: UTC
+time zone: Etc/UTC
 tzcode source: system (glibc)
 
 attached base packages:

@@ -226,7 +226,7 @@ run_lane = function(lane, lane_data) {
       events_EUS_CDS = if (measure == "RR") sum(x$Exp_value_num, na.rm = TRUE) else NA_real_,
       events_ERCP = if (measure == "RR") sum(x$Ctrl_value_num, na.rm = TRUE) else NA_real_,
       Random_effect_estimate = estimate, CI95_low = ci_low, CI95_high = ci_high,
-      tau2_REML = extract_value(fit, "tau2"), I2_pct = extract_value(fit, "I2"),
+      tau2_REML = extract_value(fit, "tau2"), I2_pct = 100 * extract_value(fit, "I2"),
       Q = extract_value(fit, "Q"), p_heterogeneity = extract_value(fit, "pval.Q"),
       p_overall = extract_value(fit, "pval.random"),
       Prediction_low = prediction_low, Prediction_high = prediction_high,
@@ -243,7 +243,7 @@ run_lane = function(lane, lane_data) {
       Independent_studies = k, Extraction_records = nrow(x), Duplicate_study_rows = anyDuplicated(x$Study) > 0L,
       Derived_records = sum(x$Derived_flag), Median_conversion_records = sum(x$Median_conversion_flag),
       Comparability_caution_records = sum(x$Comparability_caution), Tau2_REML = extract_value(fit, "tau2"),
-      I2_pct = extract_value(fit, "I2"), Q_p = extract_value(fit, "pval.Q"),
+      I2_pct = 100 * extract_value(fit, "I2"), Q_p = extract_value(fit, "pval.Q"),
       Inference_warning = if (k < 3L) "Very small evidence base (<3 independent studies)" else if (k < 5L) "Small evidence base (<5 independent studies)" else "",
       Pooling_decision = "Random-effects model fitted", stringsAsFactors = FALSE
     )

@@ -1,19 +1,19 @@
 ABSTRACT NUMERIC VALIDATION
-Input: maindata.csv (125 source records; 7 studies overall)
+Input: maindata.csv (138 source records; 7 studies overall)
 Generated models: analyze_NK V1.4.0/006_Summary/02_model_results_all_lanes.csv
 
 KEY MODEL RESULTS
-Broad POPF sensitivity: 26/118 vs 80/316; RR 0.871 [0.375, 2.026]; k=3; I2=0.0%.
-Strict CR-POPF: 14/74 vs 46/204; RR 0.847 [0.027, 26.388]; k=2.
-Major morbidity: 21/74 vs 63/204; RR 0.932 [0.005, 181.513]; k=2.
+Broad POPF sensitivity: 26/135 vs 84/347; RR 0.849 [0.457, 1.575]; k=4; I2=0.0%.
+Strict CR-POPF: 14/91 vs 50/235; RR 0.807 [0.257, 2.537]; k=3.
+Major morbidity: 22/91 vs 68/235; RR 0.846 [0.169, 4.246]; k=3.
 90-day mortality: 6/75 vs 7/190; RR 2.194 [0.002, 2577.917]; k=2.
 Mixed-follow-up mortality: 7/117 vs 11/316; RR 1.765 [0.208, 14.968]; k=3.
-Hospital length of stay: MD -0.91 days [-11.37, 9.55]; k=3.
+Hospital length of stay: MD -5.02 days [-19.45, 9.41]; k=4.
 Stent obstruction: RR 0.277 [0.000, 13670.602]; k=2.
 Stent migration: RR 0.272 [0.000, 178493.802]; k=2.
 
 PATHWAY EVIDENCE
-Source rows matching stent/chemo/reintervention terms: 17
+Source rows matching stent/chemo/reintervention terms: 18
 Direct chemo-start interval records in maindata.csv: 0
 Legacy Janet ITT chemotherapy-interval rows: 1
 Legacy Janet ITT: EUS-CDS 13.5 days (IQR 10.7-16.2; n=5) vs ERCP 27 days (IQR 18-47; n=31); p=0.06. PP: 18 vs 41 days; p=0.002.
@@ -26,20 +26,20 @@ CLAIM-BY-CLAIM CHECKS
 NOT VERIFIABLE | Records identified in searches | ABSTRACT: | 1,013 | CURRENT: | PRISMA flow counts blank | NOTE: | The PRISMA flow template exists but its count fields are empty; this value is not in maindata.csv or model outputs.
 NOT VERIFIABLE | PROSPERO registration CRD420261558436 | ABSTRACT: | CRD420261558436 | CURRENT: | Not recorded in current CSV/model outputs | NOTE: | Verify against the registered protocol record; this analysis repository does not preserve the identifier.
 NOT VERIFIABLE | Search through 10 November 2026 | ABSTRACT: | 10 November 2026 | CURRENT: | Not recorded in current CSV/model outputs | NOTE: | Requires the search log or database export, not the outcome extraction file.
-VERIFIED | Three comparative cohorts; one propensity-matched | ABSTRACT: | 3 cohorts; 1 matched | CURRENT: | 3 cohorts: Belfil 2026; Fritzsche 2025; Janet 2023; propensity-matched: Fritzsche 2025 | NOTE: | Verified for the three-cohort broad-POPF sensitivity population. It does not mean every primary endpoint has three studies.
-VERIFIED | Total participants across the three cohorts | ABSTRACT: | 434 (118 EUS-CDS; 316 ERCP) | CURRENT: | 118 EUS-CDS + 316 ERCP = 434 | NOTE: | These denominators are the sum across the broad-POPF cohort records; outcome-specific denominators vary.
-MISLABELLED / MISMATCH | Strict CR-POPF rates and pooled estimate | ABSTRACT: | 22.0% vs 25.3%; RR 0.89 [0.37, 2.03]; I2 0%; k=3 | CURRENT: | 18.9% (14/74) vs 22.5% (46/204); RR 0.847 [0.027, 26.388]; k=2; I2=0.0% | NOTE: | The abstract's percentages and RR/CI match the BROAD_POPF sensitivity exactly (22.0% vs 25.3%; RR 0.871 [0.375, 2.026]; k=3; I2=0.0%), which includes one cohort with grade-unspecified POPF. Strict grade B/C is k=2 and must not be reported as k=3.
-POINT VERIFIED; CI NOT STATED | Major Clavien-Dindo >=IIIa morbidity | ABSTRACT: | RR 0.93; k=2 | CURRENT: | RR 0.932 [0.005, 181.513]; k=2 | NOTE: | The point estimate and k match. The current Hartung-Knapp 95% CI is extremely wide: [0.0048, 181.51].
-MISMATCH | Postoperative mortality (mixed follow-up) | ABSTRACT: | 6.0% vs 3.5%; RR 1.31 [0.48, 3.60]; k=3 | CURRENT: | 6.0% (7/117) vs 3.5% (11/316); RR 1.765 [0.208, 14.968]; k=3 | NOTE: | The crude rates and k are supported, but the current REML/Hartung-Knapp pooled RR/CI are different. This is a mixed-follow-up sensitivity, not the 90-day-only primary mortality model.
+VERIFIED | Cohorts contributing to broad reported-POPF sensitivity | ABSTRACT: | 4 observational cohorts; 1 propensity-matched | CURRENT: | 4 cohorts: Belfil 2026; Fritzsche 2025; Janet 2023; Tyberg 2023; propensity-matched: Fritzsche 2025 | NOTE: | Four cohorts contribute to the separately labelled broad reported-POPF sensitivity. Tyberg 2023 is a completed-Whipple subgroup and also contributes to the strict primary pools.
+NOT CLAIMED | Universal cohort-wide participant total | ABSTRACT: | Not reported; endpoint-specific denominators vary | CURRENT: | Broad POPF sensitivity denominator only: 135 EUS-CDS and 347 ERCP across four cohort contributions. | NOTE: | The 135/347 denominators are specific to the broad reported-POPF sensitivity and must not be presented as one universal participant denominator across all endpoints.
+VERIFIED | Strict CR-POPF rates and pooled estimate | ABSTRACT: | 15.4% vs 21.3%; RR 0.807 [0.257, 2.537]; I2 0%; k=3 | CURRENT: | 15.4% (14/91) vs 21.3% (50/235); RR 0.807 [0.257, 2.537]; k=3; I2=0.0% | NOTE: | Strict primary CR-POPF pools three definition-compatible observational cohorts; the broad four-cohort sensitivity is reported separately.
+VERIFIED | Major Clavien-Dindo >=IIIa morbidity | ABSTRACT: | 24.2% vs 28.9%; RR 0.846 [0.169, 4.246]; k=3 | CURRENT: | 24.2% (22/91) vs 28.9% (68/235); RR 0.846 [0.169, 4.246]; k=3 | NOTE: | Three cohorts contribute. The Hartung-Knapp interval is wide, so the estimate does not establish equivalence or comparative benefit.
+VERIFIED | Postoperative mortality (mixed follow-up) | ABSTRACT: | 6.0% vs 3.5%; RR 1.765 [0.208, 14.968]; k=3 | CURRENT: | 6.0% (7/117) vs 3.5% (11/316); RR 1.765 [0.208, 14.968]; k=3 | NOTE: | This is a mixed-follow-up sensitivity, not the protocol-compatible 90-day mortality model.
 ADDITIONAL CURRENT RESULT | Protocol-compatible 90-day mortality | ABSTRACT: | Not separately reported | CURRENT: | 8.0% (6/75) vs 3.7% (7/190); RR 2.194 [0.002, 2577.917]; k=2 | NOTE: | The canonical primary model keeps 90-day mortality separate; in-hospital mortality is only in a mixed-follow-up sensitivity.
-MISMATCH | Postoperative length of stay | ABSTRACT: | MD -0.9 days; 95% CI -0.58 to 0.14 | CURRENT: | MD -0.91 days [-11.37, 9.55]; k=3 | NOTE: | The point estimate rounds to -0.9 days, but the reported CI does not contain -0.9. The current pooled MD and CI are those shown at left.
-NOT SUPPORTED AS A COMPOSITE | Preoperative stent dysfunction | ABSTRACT: | 1.3% vs 11.7%; RR 0.17; k=2 | CURRENT: | Obstruction only: 1.3% (1/76) vs 6.9% (13/188); RR 0.277 [0.000, 13670.602]; k=2. Migration separate: 0.0% vs 4.8%; RR 0.272 [0.000, 178493.802]; k=2 | NOTE: | The 11.7% appears to sum obstruction and migration events (13 + 9 = 22/188). These components must not be added because patient-level overlap is unknown. The current analysis models obstruction and migration separately.
+VERIFIED | Postoperative length of stay | ABSTRACT: | MD -5.02 days [-19.45, 9.41]; k=4 | CURRENT: | MD -5.02 days [-19.45, 9.41]; k=4 | NOTE: | The pooled estimate uses four cohorts with mixed reporting; median/IQR conversions are explicitly flagged and this outcome remains secondary.
+NOT CLAIMED | Preoperative stent dysfunction | ABSTRACT: | Not claimed; obstruction and migration reported separately | CURRENT: | Obstruction only: 1.3% (1/76) vs 6.9% (13/188); RR 0.277 [0.000, 13670.602]; k=2. Migration separate: 0.0% vs 4.8%; RR 0.272 [0.000, 178493.802]; k=2 | NOTE: | Obstruction and migration are reported separately because the same patient may contribute to both components; no composite rate is presented.
 VERIFIED | Hartung-Knapp 95% CIs | ABSTRACT: | Hartung-Knapp | CURRENT: | Generic inverse-variance random effects; REML tau-squared; Hartung-Knapp CI with ad hoc SE safeguard | NOTE: | The current pipeline uses REML with Hartung-Knapp CIs and the ad hoc SE safeguard; this differs from the older metafor Wald model.
-VERIFIED | Prediction intervals for outcomes with >=3 studies | ABSTRACT: | Calculated for k>=3 | CURRENT: | 6 models with prediction intervals | NOTE: | Prediction intervals are exported only for groups with at least three independent studies.
-NOT VERIFIED | Risk-of-bias summary: 1 moderate, 2 serious | ABSTRACT: | 1 moderate; 2 serious | CURRENT: | Review template has no ratings | NOTE: | The current reviewer template is blank and the quality gate marks independent risk-of-bias assessments as REVIEW. Do not report numerical RoB categories until completed.
-PARTIALLY IMPLEMENTED | Sensitivity analyses: PSM, ITT, RCT subgroup, leave-one-out | ABSTRACT: | All stated | CURRENT: | PSM cohorts: 1; ITT records: 29; RCT PD-subgroup SENS records: 2; routine in source: yes; LOO estimates generated: no | NOTE: | PSM and ITT records are present. RCT surgical-subgroup records are sparse; some are below the minimum arm-size rule or have outcomes unreported. A leave-one-out routine exists, but it skips primary groups with fewer than three independent studies. The current leave-one-out output says it is not applicable because no primary analysis group has at least three independent studies; therefore no leave-one-out estimates were generated.
+VERIFIED | Prediction intervals for outcomes with >=3 studies | ABSTRACT: | Calculated for k>=3 | CURRENT: | 26 models with prediction intervals | NOTE: | Prediction intervals are exported only for groups with at least three independent studies.
+NOT CLAIMED | Risk-of-bias summary: 1 moderate, 2 serious | ABSTRACT: | Not claimed; not conducted in this repository | CURRENT: | Review template has no ratings | NOTE: | Risk of bias and GRADE are not conducted in this repository; do not report ratings from it.
+PARTIALLY IMPLEMENTED | Sensitivity analyses: PSM, ITT, RCT subgroup, leave-one-out | ABSTRACT: | All stated | CURRENT: | PSM cohorts: 1; ITT records: 29; RCT PD-subgroup SENS records: 2; routine in source: yes; LOO estimates generated: 18 | NOTE: | PSM and ITT records are present. RCT surgical-subgroup records are sparse; some are below the minimum arm-size rule or have outcomes unreported. A leave-one-out routine exists, but it skips primary groups with fewer than three independent studies. 18 leave-one-out estimates were generated.
 VERIFIED | Formal small-study-effects testing not performed | ABSTRACT: | Not performed due to limited k | CURRENT: | Model groups have k < 10; pipeline gates Egger/Harbord/Peters tests at k >= 10 | NOTE: | Funnel plots with these study counts are visual-only; they cannot reliably assess publication bias.
-VERIFIED | 118 patients underwent PD after EUS-CDS | ABSTRACT: | 118 | CURRENT: | 118 | NOTE: | This is the total across the three observational cohort populations; outcome-specific denominators still vary.
+NOT CLAIMED | Patients undergoing PD after EUS-CDS (broad cohort denominator) | ABSTRACT: | No universal cohort-wide denominator claimed | CURRENT: | Broad POPF sensitivity EUS-CDS denominator = 135 | NOTE: | Outcome-specific denominators vary; the broad-POPF sensitivity denominator is not a universal cohort total.
 LEGACY SOURCE EXTRACT; NOT IN CURRENT MODEL | Time from biliary drainage to start of neoadjuvant therapy | ABSTRACT: | Not reported in the current canonical maindata.csv | CURRENT: | Janet 2023 ITT: EUS-CDS 13.5 days (IQR 10.7-16.2; n=5) vs ERCP 27 days (IQR 18-47; n=31); source thesis p=0.06. Per-protocol: 18 vs 41 days; p=0.002. | NOTE: | This is a time-interval comparison, not proof that stent dysfunction caused chemotherapy delay. The current canonical maindata.csv has no chemotherapy-start interval row.
 
 IMPORTANT

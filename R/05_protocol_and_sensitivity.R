@@ -26,17 +26,11 @@ exploratory_sens_data = exploratory_rows[exploratory_rows$Role == "SENS", , drop
 # Broad POPF sensitivity: any reported postoperative pancreatic fistula event
 # from a comparative resected-PD cohort. This is a separate sensitivity lane:
 # it may include both POOL and SENS records, but never changes the strict
-# primary pool. Tyberg's provisional 17/31 subgroup data are admitted here
-# only as sensitivity evidence until source-level cohort flow is confirmed.
-# Grade-uncertain records remain explicitly labelled as broad reported POPF.
+# primary pool. Grade-uncertain records remain labelled as broad reported POPF.
 broad_popf_data = effect_rows[
   grepl("pancreatic fistula|cr[- ]?popf|popf", tolower(paste(effect_rows$Outcome_source,
       effect_rows$Outcome)), perl = TRUE) &
-    (
-      effect_rows$Role == "POOL" |
-        (effect_rows$Study == "Tyberg 2023" &
-           effect_rows$ES_number_num == 129L & effect_rows$Role == "SENS")
-    ) &
+    effect_rows$Role == "POOL" &
     effect_rows$Protocol_category == "Main" &
     effect_rows$Analysis_measure == "RR" &
     effect_rows$Study_design == "Comparative observational cohort",
@@ -151,7 +145,7 @@ focused_secondary_data = dplyr::bind_rows(
   harmonise_focus_rows(
     focus_pool_rows(effect_rows$Outcome == "Any postoperative complication"),
     "Any postoperative complication (mixed follow-up sensitivity)",
-    "Any Clavien-Dindo grade I-V complication; follow-up varies between 30 and 90 days",
+    "Any Clavien-Dindo grade I-V complication; follow-up is 30 to 90 days, or not specified (Tyberg 2023)",
     caution = TRUE
   ),
   harmonise_focus_rows(

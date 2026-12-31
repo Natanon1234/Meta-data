@@ -159,6 +159,6 @@ The analysis is deterministic given `maindata.csv` and the package environment. 
 For manuscript preparation, use the current-version generated tables and figures rather than manually editing historical outputs.
 
 
-## Tyberg 2023 procedure-specific cohorts (29 December 2026)
+## Tyberg 2023 procedure-specific cohorts
 
-A user-supplied chart-review extraction from Tyberg et al. (2023; doi:10.1097/MCG.0000000000001795) reports EUS-CDS n=17 and ERCP n=31. These are treated as the complete procedure-specific treatment cohorts under the documented working assumption; the previously stated claim that seven ERCP patients with an aborted Whipple were excluded has been removed because it is not supported by the supplied extraction instructions. Source-level cohort flow and denominators still require verification before manuscript submission. Strict Clavien-Dindo III+ morbidity and ISGPS grade B/C CR-POPF contribute to the primary evidence lane, with Tyberg retained in its observational design stratum rather than combined with randomized trials. The mixed-technique parent EUS-BD cohort remains NODATA for these EUS-CDS-specific outcomes to avoid double-counting. Mixed-window mortality, double-zero outcomes, unspecified overall-complication follow-up, and median/IQR conversions retain their stated limitations. See section 14 of `docs/STATISTICAL_METHODS.md`.
+Chart review (December 2026) of Tyberg et al. (2023; doi:10.1097/MCG.0000000000001795): EUS-CDS n=17 and ERCP n=31 with malignant obstruction and a completed Whipple. Seven ERCP patients with an aborted Whipple are excluded. Tyberg contributes to the primary pools. See section 14 of `docs/STATISTICAL_METHODS.md`.

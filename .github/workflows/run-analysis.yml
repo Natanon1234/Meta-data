@@ -366,9 +366,9 @@ jobs:
             , drop = FALSE
           ]
           if (nrow(broad_complications) != 1L ||
-              broad_complications$k_studies[1] != 2L ||
-              !grepl("30 and 90 days", broad_complications$Definition_label[1], fixed = TRUE)) {
-            stop("Any-postoperative-complication sensitivity must be separate and explicitly labelled as mixed 30-/90-day follow-up.")
+              broad_complications$k_studies[1] != 3L ||
+              !grepl("30 to 90 days, or not specified", broad_complications$Definition_label[1], fixed = TRUE)) {
+            stop("Any-postoperative-complication sensitivity must be separate and explicitly labelled as mixed or unspecified follow-up.")
           }
           broad_popf_audit <- pool_audit[
             pool_audit$Broad_POPF_sensitivity_candidate %in% TRUE,
@@ -389,15 +389,15 @@ jobs:
           }
           popf <- primary[primary$Outcome == "Clinically significant POPF (ISGPS/ISGPF grade B/C)", , drop = FALSE]
           morbidity <- primary[primary$Outcome == "Major morbidity (Clavien-Dindo >= IIIa)", , drop = FALSE]
-          if (nrow(popf) != 1L || popf$k_studies[1] != 2L ||
-              popf$n_EUS_CDS[1] != 74 || popf$n_ERCP[1] != 204 ||
-              popf$events_EUS_CDS[1] != 14 || popf$events_ERCP[1] != 46) {
-            stop("CR-POPF grade B/C pool must contain only the two source-verified compatible cohorts; provisional Tyberg data remain outside the primary pool.")
+          if (nrow(popf) != 1L || popf$k_studies[1] != 3L ||
+              popf$n_EUS_CDS[1] != 91 || popf$n_ERCP[1] != 235 ||
+              popf$events_EUS_CDS[1] != 14 || popf$events_ERCP[1] != 50) {
+            stop("CR-POPF grade B/C pool must contain the three compatible cohorts, including Tyberg 2023.")
           }
-          if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 2L ||
-              morbidity$n_EUS_CDS[1] != 74 || morbidity$n_ERCP[1] != 204 ||
-              morbidity$events_EUS_CDS[1] != 21 || morbidity$events_ERCP[1] != 63) {
-            stop("Major morbidity primary pool must contain only the two source-verified compatible cohorts.")
+          if (nrow(morbidity) != 1L || morbidity$k_studies[1] != 3L ||
+              morbidity$n_EUS_CDS[1] != 91 || morbidity$n_ERCP[1] != 235 ||
+              morbidity$events_EUS_CDS[1] != 22 || morbidity$events_ERCP[1] != 68) {
+            stop("Major morbidity primary pool must contain the three compatible cohorts.")
           }
           strict_mortality <- primary[
             primary$Outcome == "Postoperative mortality" &
@@ -451,8 +451,8 @@ jobs:
               ),
             , drop = FALSE
           ]
-          if (nrow(primary_focus) != 2L || any(primary_focus$k_studies != 2L)) {
-            stop("Protocol primary POPF and major morbidity models must each contain the two source-verified compatible observational cohorts.")
+          if (nrow(primary_focus) != 2L || any(primary_focus$k_studies != 3L)) {
+            stop("Protocol primary POPF and major morbidity models must each contain the three compatible observational cohorts.")
           }
 
           broad_popf <- model_all[
@@ -754,48 +754,3 @@ jobs:
             git commit -m "Add validated V1.4.0 analysis outputs"
             git push origin HEAD:main
           fi
-
-      - name: Archive unmerged tips and delete all project branches
-        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: |
-          # This runs only after the analysis, workbook, and rendered-figure
-          # validation above has passed. Preserve unique branch tips as tags.
-          branches_to_clean=(
-            "fix/analysis-script-validation"
-            "fix/median-provenance-reporting"
-            "feature/dataset-descriptives-and-domain-forest-plots"
-            "refactor/simplify-analysis-pipeline"
-            "improve/single-pipeline-publication-figures-2026-11"
-            "add-input-summary-graphs-2026-11"
-            "fix/visible-pooled-diamonds-and-main-outcome-coverage-2026-11"
-            "fix/publication-review-validation-and-figure-directions-2026-11"
-            "refine-forest-direction-labels-2026-11"
-            "analysis/broadened-outcome-pools-publishable-forests-2026-11"
-            "analysis/claude-derived-supplementary-analyses-2026-11"
-            "analysis/stat-corrections-2026-11"
-            "audit/verified-extraction-and-stent-outcome-fixes-2026-11"
-            "enhance-claude-robustness-summary-tables-2026-11"
-            "fix/protocol-inventory-two-study-mortality-stent-components-2026-11"
-            "fix/neutral-direction-figure-labels-and-branch-cleanup-2026-11"
-          )
-          for branch in "${branches_to_clean[@]}"; do
-            if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null 2>&1; then
-              git fetch --no-tags origin "refs/heads/$branch:refs/remotes/origin/$branch"
-              branch_sha="$(git rev-parse "refs/remotes/origin/$branch")"
-              if ! git merge-base --is-ancestor "$branch_sha" HEAD; then
-                safe_branch="${branch//\//--}"
-                archive_tag="archive/pre-cleanup-2026-11-25/${safe_branch}-${branch_sha:0:8}"
-                if ! git ls-remote --exit-code --tags origin "refs/tags/$archive_tag" >/dev/null 2>&1; then
-                  git tag -a "$archive_tag" "$branch_sha" -m "Preserve branch tip before repository branch cleanup: $branch"
-                  git push origin "refs/tags/$archive_tag"
-                fi
-                echo "Archived unique branch history: $branch -> $archive_tag"
-              else
-                echo "Branch tip already contained in main: $branch"
-              fi
-              echo "Deleting project branch: $branch"
-              git push origin --delete "$branch"
-            else
-              echo "Already absent: $branch"
-            fi
-          done

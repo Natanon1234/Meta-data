@@ -160,9 +160,22 @@ dat$Outcome[outcome_key %in% c(
 )] = "Clinically significant post-pancreatectomy haemorrhage (ISGPS grade B/C)"
 dat$Outcome[outcome_key %in% c("reoperation", "revision surgery")] =
   "Reoperation / revision surgery"
-dat$Outcome[outcome_key %in% c(
-  "reoperation", "revision surgery"
-)] = "Reoperation / revision surgery"
+
+# Source-label variants used by later extractions (e.g. Tyberg 2023).
+outcome_aliases = c(
+  "operation time (min)" = "Operative time (min)",
+  "intraoperative blood loss volume" = "Blood loss (mL)",
+  "r0 resection rate" = "R0 resection",
+  "postoperative complications rate" = "Any postoperative complication",
+  "stent dysfunction prior to surgery" =
+    "Recurrent biliary obstruction / stent dysfunction before surgery"
+)
+alias_hit = match(outcome_key, names(outcome_aliases))
+dat$Outcome[!is.na(alias_hit)] = unname(outcome_aliases[alias_hit[!is.na(alias_hit)]])
+
+# Postoperative length of stay is exploratory for every study.
+dat$Protocol_category[dat$Outcome == "Postoperative length of stay (days)"] =
+  "Exploratory (not in amended list)"
 
 rct_studies = c("Chen 2023 (ELEMENT)", "Bang 2018", "Anderloni 2026")
 observational_studies = c("Fritzsche 2025", "Janet 2023", "Belfil 2026", "Tyberg 2023")
@@ -200,6 +213,12 @@ dat$Mortality_window[mortality_rows & dat$Mortality_window == "not applicable"] 
 grade_column = "Grades_counted (ISGPS A=0,B=1,C=2; Clavien-Dindo I-V=1-5)"
 grade_clean = clean_text(dat[[grade_column]])
 class_clean = clean_text(dat$Classification)
+# Units and plain descriptions of the measure are not grading definitions.
+descriptive_only = tolower(class_clean) %in% c(
+  "minutes", "ml", "return to operating room", "pathological r0 margin",
+  "days from whipple to discharge"
+)
+class_clean[descriptive_only] = ""
 class_std = tolower(class_clean)
 class_std[grepl("isgps|isgpf", class_std)] = "isgps"
 class_std[grepl("isgls", class_std)] = "isgls"

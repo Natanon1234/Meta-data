@@ -1,11 +1,6 @@
 # EUS-CDS vs ERCP before pancreaticoduodenectomy
 
-Run from the repository root:
-
-```r
-install.packages(c("metafor", "estmeansd"))
-Rscript --vanilla newdata_analysis/plot_all_outcomes.R
-```
+> Archived analysis. Its plotting script was removed because `Tai_Analyze.R` supersedes it; the script remains in Git history.
 
 The script reads `newdata.csv` and produces individual outcome forests, two two-panel summary figures, model tables, continuous-data conversion audits and methods notes.
 

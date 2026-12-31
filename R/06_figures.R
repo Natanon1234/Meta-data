@@ -100,45 +100,7 @@ make_forest_direction_data = function(plot_data, panel_field, panel_outcomes, me
   out
 }
 
-forest_panel_label = function(base_label, outcome, measure) {
-  direction = forest_direction_label(outcome, measure)
-  if (!nzchar(direction)) return(base_label)
-  paste(base_label, direction, sep = "\n")
-}
 
-forest_direction_caption = function(measure, outcome = NULL, composite = FALSE) {
-  if (measure == "RR") {
-    if (composite) {
-      return(paste(
-        "Direction is outcome-specific. Adverse-event panels: LEFT of RR = 1 (RR < 1) indicates lower event risk with EUS-CDS;",
-        "RIGHT of RR = 1 (RR > 1) indicates lower event risk with ERCP. Success panels (including R0 resection) indicate higher success rates with ERCP on the left and EUS-CDS on the right."
-      ))
-    }
-    if (!is.null(outcome) && grepl(
-      "success|r0 resection|successful drainage|patency",
-      outcome, ignore.case = TRUE
-    )) {
-      return("LEFT of RR = 1 (RR < 1): higher success rate with ERCP; RIGHT of RR = 1 (RR > 1): higher success rate with EUS-CDS.")
-    }
-    return("LEFT of RR = 1 (RR < 1): lower event risk with EUS-CDS; RIGHT of RR = 1 (RR > 1): lower event risk with ERCP.")
-  }
-  if (measure == "HR") {
-    return("LEFT of HR = 1 (HR < 1): lower hazard with EUS-CDS; RIGHT of HR = 1 (HR > 1): lower hazard with ERCP.")
-  }
-  if (measure %in% c("MD", "SMD")) {
-    if (composite) {
-      return("LEFT of zero (negative MD): lower values with EUS-CDS; RIGHT of zero (positive MD): lower values with ERCP. Clinical benefit is outcome-specific.")
-    }
-    if (!is.null(outcome) && grepl(
-      "operative time|blood loss|length of stay|hospital stay",
-      outcome, ignore.case = TRUE
-    )) {
-      return("LEFT of zero (negative MD): lower values with EUS-CDS; RIGHT of zero (positive MD): lower values with ERCP. For operative time and blood loss, lower is favourable.")
-    }
-    return("LEFT of zero (negative MD): lower values with EUS-CDS; RIGHT of zero (positive MD): lower values with ERCP. Clinical benefit is outcome-specific.")
-  }
-  "Effect direction is outcome-specific; see the outcome-specific axis label."
-}
 forest_ci_caption = "Squares = studies; diamonds = pooled estimates; dashed line = no effect."
 
 compact_study_label = function(study, dataset = NULL) {
@@ -273,28 +235,6 @@ rows_without_pooled_summary = function(rows, summaries) {
   rows[!row_keys %in% summary_keys, , drop = FALSE]
 }
 
-make_summary_diamonds = function(x, panel_field, half_height = 0.30) {
-  if (!nrow(x)) {
-    out = data.frame(
-      Diamond_group = character(), Diamond_x = numeric(), Diamond_y = numeric()
-    )
-    out[[panel_field]] = x[[panel_field]][0]
-    return(out[c(panel_field, "Diamond_group", "Diamond_x", "Diamond_y")])
-  }
-  parts = lapply(seq_len(nrow(x)), function(i) {
-    y = x$Y_position[i]
-    z = data.frame(
-      Diamond_group = paste0("pooled_", i),
-      Diamond_x = c(x$CI_low[i], x$Estimate[i], x$CI_high[i], x$Estimate[i]),
-      Diamond_y = c(y, y + half_height, y, y - half_height)
-    )
-    z[[panel_field]] = x[[panel_field]][i]
-    z[c(panel_field, "Diamond_group", "Diamond_x", "Diamond_y")]
-  })
-  out = do.call(rbind, parts)
-  rownames(out) = NULL
-  out
-}
 
 # Assign unique numeric y coordinates per forest row so the summary marker
 # can be drawn as a true four-point confidence-interval diamond.
@@ -340,140 +280,6 @@ make_forest_ci_diamonds = function(x, panel_field = NULL, half_height = 0.30) {
   do.call(rbind, parts)
 }
 
-write_outcome_figures = function(lane, lane_rows, lane_summary, folder) {
-  if (!nrow(lane_rows)) return(invisible(NULL))
-  figure_groups = split(seq_len(nrow(lane_rows)),
-                        paste(lane_rows$Outcome, lane_rows$Analysis_measure, sep = " || "))
-  for (ii in figure_groups) {
-    x = lane_rows[ii, , drop = FALSE]
-    outcome = unique(x$Outcome)[1]
-    measure = unique(x$Analysis_measure)[1]
-    if (length(measure) != 1L || is.na(measure)) next
-    plot_data = data.frame(
-      Panel_label = paste(x$Definition_label, x$Study_design, sep = "\n"),
-      Outcome = x$Outcome,
-      Study_label = compact_study_label(x$Study, x$Dataset_class),
-      Estimate = x$Estimate, CI_low = x$CI95_low_calc, CI_high = x$CI95_high_calc,
-      Series = "Study", stringsAsFactors = FALSE
-    )
-    exact_groups = split(
-      seq_len(nrow(x)),
-      paste(x$Definition_signature, x$Study_design, x$Protocol_category, sep = " || ")
-    )
-    pooled_parts = lapply(exact_groups, function(gi) {
-      g = x[gi[1], , drop = FALSE]
-      pooled = lane_summary[
-        lane_summary$Outcome == outcome &
-          lane_summary$Effect_measure == measure &
-          lane_summary$Definition_signature == g$Definition_signature &
-          lane_summary$Study_design == g$Study_design &
-          lane_summary$Protocol_category == g$Protocol_category,
-        , drop = FALSE
-      ]
-      if (!nrow(pooled)) return(NULL)
-      data.frame(
-        Panel_label = paste(g$Definition_label, g$Study_design, sep = "\n"),
-        Outcome = outcome,
-        Study_label = "Pooled estimate",
-        Estimate = pooled$Random_effect_estimate[1],
-        CI_low = pooled$CI95_low[1], CI_high = pooled$CI95_high[1],
-        Series = "Pooled", stringsAsFactors = FALSE
-      )
-    })
-    pooled_parts = Filter(function(z) !is.null(z) && nrow(z) > 0, pooled_parts)
-    if (length(pooled_parts)) plot_data = rbind(plot_data, do.call(rbind, pooled_parts))
-    plot_data = plot_data[
-      is.finite(plot_data$Estimate) & is.finite(plot_data$CI_low) &
-        is.finite(plot_data$CI_high), , drop = FALSE
-    ]
-    if (!nrow(plot_data)) next
-    plot_data$Series = factor(plot_data$Series, levels = c("Study", "Pooled"))
-    plot_data$Panel_label = factor(plot_data$Panel_label, levels = unique(plot_data$Panel_label))
-    plot_data = add_forest_y_positions(plot_data, "Panel_label")
-    y_breaks = plot_data$Y_position
-    y_labels = plot_data$Study_label
-    study_plot_data = plot_data[plot_data$Series == "Study", , drop = FALSE]
-    pooled_plot_data = plot_data[plot_data$Series == "Pooled", , drop = FALSE]
-    diamond_data = make_forest_ci_diamonds(plot_data, "Panel_label")
-    direction_data = make_forest_direction_data(
-      plot_data, "Panel_label", unique(plot_data[, c("Panel_label", "Outcome")]), measure
-    )
-    null_value = if (measure %in% c("RR", "HR")) 1 else 0
-
-    p = ggplot2::ggplot(
-      plot_data,
-      ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series)
-    ) +
-      ggplot2::geom_vline(xintercept = null_value, linetype = 2, colour = col_grey, linewidth = 0.4) +
-      ggplot2::geom_errorbar(
-        data = study_plot_data,
-        ggplot2::aes(xmin = CI_low, xmax = CI_high),
-        width = 0.18, orientation = "y", linewidth = 0.55
-      ) +
-      ggplot2::geom_point(data = study_plot_data, size = 2.5, shape = 15) +
-      ggplot2::geom_polygon(
-        data = diamond_data,
-        ggplot2::aes(x = Diamond_x, y = Diamond_y, group = Diamond_group),
-        inherit.aes = FALSE, fill = col_pool, colour = col_pool, linewidth = 0.7
-      ) +
-      ggplot2::geom_text(
-        data = direction_data,
-        ggplot2::aes(x = X, y = Y, label = Label, hjust = Hjust),
-        inherit.aes = FALSE, size = 2.55, colour = "black"
-      ) +
-      ggplot2::geom_point(
-        data = pooled_plot_data,
-        ggplot2::aes(x = Estimate, y = Y_position, colour = Series, shape = Series),
-        size = 2.8, fill = col_pool
-      ) +
-      ggplot2::scale_y_continuous(
-        breaks = y_breaks, labels = y_labels,
-        expand = ggplot2::expansion(add = 0.45)
-      ) +
-      ggplot2::scale_colour_manual(
-        values = c("Study" = col_eus, "Pooled" = col_pool),
-        labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
-      ) +
-      ggplot2::scale_shape_manual(
-        values = c("Study" = 15, "Pooled" = 23),
-        labels = c("Study" = "Individual study", "Pooled" = "Pooled estimate"), drop = FALSE
-      ) +
-      ggplot2::facet_grid(
-        Panel_label ~ ., scales = "free_y", space = "free_y",
-        drop = TRUE, switch = "y"
-      ) +
-      ggplot2::labs(
-        title = outcome,
-        subtitle = NULL,
-        x = forest_axis_label(measure),
-        y = NULL,
-        caption = forest_ci_caption,
-        colour = NULL, shape = NULL
-      ) +
-      theme_pub(9) +
-      ggplot2::theme(
-        legend.title = ggplot2::element_blank(),
-        strip.text = ggplot2::element_text(hjust = 0),
-        panel.spacing = grid::unit(0.8, "lines")
-      )
-    if (measure %in% c("RR", "HR")) p = p + ggplot2::scale_x_log10()
-    panel_n = length(unique(plot_data$Panel_label))
-    height = max(3.8, 2.2 + 0.48 * nrow(plot_data) + 1.1 * panel_n)
-    filename = paste(lane, measure, safe_name(outcome), sep = "_")
-    save_plot(p, filename, folder, width = 10.5, height = min(height, 24))
-    plot_index[[length(plot_index) + 1L]] <<- data.frame(
-      Analysis_set = lane, Outcome = outcome, Effect_measure = measure,
-      Definition_panels = panel_n,
-      Study_effects = sum(plot_data$Series == "Study"),
-      Pooled_estimates = sum(plot_data$Series == "Pooled"),
-      Figure_PNG = file.path(folder, paste0(filename, ".png")),
-      Figure_PDF = file.path(folder, paste0(filename, ".pdf")),
-      Figure_TIFF = NA_character_,
-      stringsAsFactors = FALSE
-    )
-  }
-  invisible(NULL)
-}
 
 
 # Domain-level composite figures. Binary RRs and time-to-event HRs share a
@@ -670,7 +476,7 @@ write_domain_composite_figures = function(lane, lane_rows, lane_summary, folder 
           title = if (lane == "INDIVIDUAL_EVIDENCE") {
             paste(domain, "— individual-study evidence")
           } else {
-            paste(domain, "outcomes", ifelse(lane == "POOL", "", paste0("— ", tolower(lane), " analysis")))
+            paste(sub(" outcomes$", "", domain), "outcomes", ifelse(lane == "POOL", "", paste0("— ", tolower(lane), " analysis")))
           },
           x = forest_axis_label(measure), y = NULL, colour = NULL, shape = NULL,
           caption = if (lane == "INDIVIDUAL_EVIDENCE") {

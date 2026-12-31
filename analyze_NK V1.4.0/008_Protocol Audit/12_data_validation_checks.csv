@@ -1,11 +1,11 @@
 "Check","Status","Value"
-"CSV rows loaded","PASS",125
+"CSV rows loaded","PASS",138
 "All expected source columns present","PASS",31
-"ES_number unique and nonblank","PASS",125
-"Rows with valid binary input","PASS",91
-"Rows with valid continuous input","PASS",17
+"ES_number unique and nonblank","PASS",138
+"Rows with valid binary input","PASS",99
+"Rows with valid continuous input","PASS",20
 "Rows with valid HR input","PASS",1
-"POOL records retained","INFO",50
+"POOL records retained","INFO",61
 "SENS records retained","INFO",37
 "Mortality records excluded by protocol window","INFO",2
 "Studies represented","INFO",7

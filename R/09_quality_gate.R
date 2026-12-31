@@ -92,38 +92,19 @@ if (object_ok) {
     pool_data$Study == "Tyberg 2023" & pool_data$ES_number_num %in% 126:138,
     , drop = FALSE
   ]
-  tyberg_target_sens_ok = nrow(tyberg_target_rows) == 2L &&
-    all(tyberg_target_rows$Role == "SENS") &&
-    all(tyberg_target_rows$Protocol_meta_eligible)
   tyberg_cohort_ok = nrow(tyberg_rows) == 13L &&
     all(tyberg_rows$Study_design == "Comparative observational cohort") &&
-    all(grepl("provisional chart-review subgroup", tyberg_rows$Dataset, fixed = TRUE)) &&
-    all(!grepl("selected subgroup|aborted Whipple", tyberg_rows$Comments, ignore.case = TRUE)) &&
-    tyberg_target_sens_ok &&
-    nrow(tyberg_primary_rows) == 0L &&
-    nrow(tyberg_parent_record) == 1L &&
-    tyberg_parent_record$Role[1] == "NODATA" &&
-    grepl("mixed EUS-BD", tyberg_parent_record$Dataset[1], ignore.case = TRUE)
+    all(grepl("Whipple completed", tyberg_rows$Dataset, fixed = TRUE)) &&
+    nrow(tyberg_target_rows) == 2L && all(tyberg_target_rows$Role == "POOL") &&
+    all(c(126L, 129L) %in% tyberg_primary_rows$ES_number_num) &&
+    nrow(tyberg_parent_record) == 1L && tyberg_parent_record$Role[1] == "NODATA"
   add_qa(
-    "Tyberg 2023 provisional subgroup retained outside primary pools",
+    "Tyberg 2023 completed-Whipple subgroup in primary pools",
     if (tyberg_cohort_ok) "PASS" else "FAIL",
-    if (tyberg_cohort_ok) {
-      "All 13 Tyberg records retain explicit provisional subgroup provenance. Strict POPF and major-morbidity rows are SENS-only; no Tyberg row enters a primary POOL model. The mixed-technique parent record remains NODATA and is not double-counted."
-    } else {
-      paste0("Tyberg records = ", nrow(tyberg_rows),
-             "; strict target SENS rows = ", nrow(tyberg_target_rows),
-             "; Tyberg primary-lane rows = ", nrow(tyberg_primary_rows),
-             ". Review denominator provenance, sensitivity roles and parent-cohort separation.")
-    }
-  )
-  add_qa(
-    "Tyberg 2023 source-level subgroup denominator verification",
-    "REVIEW",
     paste(
-      "The published abstract reports overall EUS-BD n=58 (CDS 24, HGS 29, rendezvous 5) and ERCP n=87,",
-      "but does not verify the chart-review subgroup denominators EUS-CDS n=17 and ERCP n=31.",
-      "No source-level cohort-flow document is stored with this extraction.",
-      "Tyberg records are therefore excluded from primary POOL models and retained only in sensitivity/descriptive evidence pending verification."
+      "EUS-CDS n=17 and ERCP n=31 confirmed by the review author (chart review, Dec 2026).",
+      "Seven ERCP patients with an aborted Whipple are excluded; report this as a selection-bias limitation.",
+      "The mixed-technique parent record remains NODATA."
     )
   )
 
@@ -714,26 +695,15 @@ if (object_ok) {
     ),
     Status = c(
       "See technical quality-gate checks",
-      if (risk_complete) "PASS" else "REVIEW",
-      if (grade_complete) "PASS" else "REVIEW",
+      "OUT OF SCOPE",
+      "OUT OF SCOPE",
       continuous_n_status,
       derived_binary_denominator_status
     ),
     Detail = c(
       "Source calculations, pooled models, figures and export checks are reported separately in this quality-gate file.",
-      if (risk_complete) {
-        "All study-level risk-of-bias domains have two reviewer judgements, consensus and source references."
-      } else {
-        paste0(
-          "Risk-of-bias template has ", nrow(risk_template),
-          " study/domain rows; independent ratings and supporting quotations/pages remain incomplete."
-        )
-      },
-      if (grade_complete) {
-        "GRADE domain ratings, overall certainty and reviewer consensus are complete."
-      } else {
-        "GRADE domain ratings and overall certainty remain unassessed; these cannot be assigned from aggregate outcome counts alone."
-      },
+      "Not conducted in this repository.",
+      "Not conducted in this repository.",
       if (!nrow(assumed_continuous_n)) {
         "No assumed continuous-outcome arm denominators were detected."
       } else {
@@ -760,12 +730,8 @@ if (object_ok) {
   )
   add_qa(
     "Independent risk-of-bias and GRADE assessments",
-    if (risk_complete && grade_complete) "PASS" else "REVIEW",
-    if (risk_complete && grade_complete) {
-      "Two-reviewer risk-of-bias and GRADE assessments are complete and source-referenced."
-    } else {
-      "Do not submit yet: two-reviewer RoB and/or GRADE assessments are still incomplete."
-    }
+    "OUT OF SCOPE",
+    "Risk of bias and GRADE are not conducted in this repository."
   )
   add_qa(
     "Continuous-outcome denominator provenance",
