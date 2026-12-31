@@ -1,17 +1,17 @@
 Meta-analysis runtime validation: PASS
-Input rows: 125
+Input rows: 138
 Studies: 7
-Dataset descriptive-characteristic rows: 21
+Dataset descriptive-characteristic rows: 22
 Integrated Claude/Gemini/current study profiles: 7
-Broad reported POPF sensitivity studies: 3
-Broad reported POPF denominators/events: 26/118 vs 80/316
+Broad reported POPF sensitivity studies: 4
+Broad reported POPF denominators/events: 26/135 vs 84/347
 Domain composite figures validated: 6
 Historical Claude/Gemini result files archived (R source excluded): 192
 Claude/Gemini CSV tables copied into workbook: 23
 Legacy pooled result rows standardized: 70
-Current/legacy results in common schema: 119
-Source records reconciled in pooling audit: 125
-Outcome compatibility groups documented: 71
+Current/legacy results in common schema: 122
+Source records reconciled in pooling audit: 138
+Outcome compatibility groups documented: 81
 Protocol-focused delayed gastric emptying sensitivity studies pooled: 3
 Protocol-focused postoperative bleeding/PPH sensitivity studies pooled: 3
 Protocol-focused biliary leak/fistula sensitivity studies pooled: 3
@@ -28,11 +28,11 @@ Primary pooled models: 10
 Strict clinically significant POPF studies: 2
 Major morbidity studies: 2
 Protocol 90-day mortality studies pooled: 2
-Median audit rows with Wan-derived estimates: 0/16
-Median audit rows retaining extracted analysis mean/SDs: 15/16
-Median audit rows not converted: 1/16
-PNG figures validated: 128
-PDF figures validated: 128
+Median audit rows with Wan-derived estimates: 2/19
+Median audit rows retaining extracted analysis mean/SDs: 16/19
+Median audit rows not converted: 1/19
+PNG figures validated: 131
+PDF figures validated: 131
 600-dpi primary-outcomes TIFF validated: Fig2_primary_outcomes_combined.tiff
 Workbook worksheets: 90
 
@@ -40,7 +40,7 @@ Package versions:
 meta 9.0.0
 metafor 5.2.1
 dplyr 1.2.1
-ggplot2 4.0.4
+ggplot2 4.0.5
 openxlsx 4.2.9
 png 0.1.9
 pdftools 3.9.1
