@@ -32,7 +32,11 @@ exploratory_sens_data = exploratory_rows[exploratory_rows$Role == "SENS", , drop
 broad_popf_data = effect_rows[
   grepl("pancreatic fistula|cr[- ]?popf|popf", tolower(paste(effect_rows$Outcome_source,
       effect_rows$Outcome)), perl = TRUE) &
-    effect_rows$Role %in% c("POOL", "SENS") &
+    (
+      effect_rows$Role == "POOL" |
+        (effect_rows$Study == "Tyberg 2023" &
+           effect_rows$ES_number_num == 129L & effect_rows$Role == "SENS")
+    ) &
     effect_rows$Protocol_category == "Main" &
     effect_rows$Analysis_measure == "RR" &
     effect_rows$Study_design == "Comparative observational cohort",
