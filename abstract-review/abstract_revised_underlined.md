@@ -1,0 +1,11 @@
+### Results
+
+Four comparative observational cohorts contributed to the broad reported-POPF sensitivity; one cohort was propensity-score matched. Endpoint-specific denominators varied. In the two-cohort strict CR-POPF analysis, grade B/C fistula occurred in 18.9% (14/74) after EUS-CDS and 22.5% (46/204) after ERCP (RR 0.847, 95% CI 0.027–26.388; I² 0%; k=2). Major morbidity (Clavien–Dindo grade III or higher) occurred in 28.4% (21/74) versus 30.9% (63/204; RR 0.932, 95% CI 0.005–181.513; k=2). A four-cohort broad reported-POPF sensitivity analysis (mixed grading certainty) found rates of 19.3% (26/135) versus 24.2% (84/347; RR 0.849, 95% CI 0.457–1.575; I² 0%; k=4). This sensitivity includes the Tyberg 2023 chart-review subgroup using provisional EUS-CDS and ERCP denominators; those data are excluded from strict primary models pending source-level cohort-flow verification. Mixed-follow-up mortality was 6.0% versus 3.5% (RR 1.765, 95% CI 0.208–14.968; k=3). Postoperative length of stay showed no clear difference (MD −0.91 days, 95% CI −11.37 to 9.55; k=3).
+
+### Conclusions
+
+The available observational evidence does not establish a clear difference between EUS-CDS and ERCP in strict CR-POPF or major morbidity after pancreatoduodenectomy. These primary estimates are based on only two compatible cohorts and have extremely wide confidence intervals; they should not be interpreted as evidence of equivalence. The broad POPF sensitivity is also inconclusive and includes provisional Tyberg subgroup data. Larger, well-designed comparative studies are needed.
+
+### Author verification required before submission
+
+The database search count (1,013), search end date (10 November 2026), and PROSPERO identifier (CRD420261558436) are not documented in the repository's search-log or registry evidence and should not be retained in the abstract until verified. Independent risk-of-bias and GRADE assessments remain incomplete. Tyberg's EUS-CDS n=17 / ERCP n=31 subgroup flow is unverified from the published abstract and must remain sensitivity-only until source records confirm cohort selection and endpoint denominators.

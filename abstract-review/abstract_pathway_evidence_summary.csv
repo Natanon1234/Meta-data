@@ -1,0 +1,6 @@
+"Item","Count","Interpretation"
+"Stent obstruction rows in primary POOL lane",2,"Analyse obstruction separately; do not combine with migration."
+"Stent migration rows in primary POOL lane",2,"Analyse migration separately; do not combine with obstruction."
+"Rows explicitly measuring drainage-to-neoadjuvant/chemotherapy interval in current input",0,"No direct chemotherapy-start interval is currently entered in maindata.csv."
+"Rows mentioning reintervention or coaxial rescue",3,"Inspect the source rows: postoperative reintervention and preoperative coaxial rescue are different endpoints."
+"Legacy Janet chemotherapy-delay row (not in canonical input)",1,"13.5 vs 27 days (first-LAMS vs first-cannulation; n=5 vs 31); p=0.06 in source thesis ITT table. PP comparison 18 vs 41 days; p=0.002."

@@ -1,0 +1,6 @@
+"Assessment","Status","Detail"
+"Technical/statistical pipeline","See technical quality-gate checks","Source calculations, pooled models, figures and export checks are reported separately in this quality-gate file."
+"Risk of bias — two independent reviewer judgements","REVIEW","Risk-of-bias template has 66 study/domain rows; independent ratings and supporting quotations/pages remain incomplete."
+"GRADE — two independent reviewer assessments","REVIEW","GRADE domain ratings and overall certainty remain unassessed; these cannot be assigned from aggregate outcome counts alone."
+"Continuous-outcome sample-size provenance","REVIEW","Continuous records 32, 34, 83, 104, 105, 106, 107 assume full arm denominators because outcome-specific n was not printed. Confirm from source/supplement or authors before publication."
+"Derived binary-outcome denominator provenance","REVIEW","ES records 19, 20, 96 use non-missing event denominators derived from rounded percentages because the denominator was not printed. Verify against source/supplement or author confirmation."
