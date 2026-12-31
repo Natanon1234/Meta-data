@@ -1769,15 +1769,18 @@ p_coverage = ggplot2::ggplot(coverage, ggplot2::aes(x = Study, y = Outcome_panel
     legend.key.size = grid::unit(0.35, "cm"),
     panel.grid = ggplot2::element_blank()
   )
-save_plot(p_coverage, "Fig1_outcome_coverage", "003_Forrest Plot", 10,
-          max(7, 0.30 * nlevels(coverage$Outcome_panel) + 2))
+fig1_tiff_path = save_publication_plot(
+  p_coverage, "Fig1_outcome_coverage", "003_Forrest Plot", 10,
+  max(7, 0.30 * nlevels(coverage$Outcome_panel) + 2)
+)
 plot_index[[length(plot_index) + 1L]] = data.frame(
   Analysis_set = "INPUT_SUMMARY", Outcome = "Outcome coverage by study",
   Effect_measure = "Coverage", Definition_panels = nlevels(coverage$Outcome_panel),
   Study_effects = dplyr::n_distinct(coverage$Study), Pooled_estimates = 0L,
   Figure_PNG = file.path("003_Forrest Plot", "Fig1_outcome_coverage.png"),
   Figure_PDF = file.path("003_Forrest Plot", "Fig1_outcome_coverage.pdf"),
-  Figure_TIFF = NA_character_, stringsAsFactors = FALSE
+  Figure_TIFF = file.path("003_Forrest Plot", basename(fig1_tiff_path)),
+  stringsAsFactors = FALSE
 )
 
 # Study design and publication year overview.

@@ -694,35 +694,48 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # Keep review images retrievable even when the Actions artifact quota is full.
-      # This writes only rendered PNGs to a separate run-specific branch; it does
-      # not alter the analysis branch or merge anything into main.
-      - name: Publish rendered review figures to a separate branch
-        if: always() && github.event_name == 'pull_request'
-        continue-on-error: true
+      # Publish the two abstract summary figures in vector and high-resolution formats.
+      # The review branch also carries numeric validation and explicit readiness flags.
+      - name: Publish publication-format review figures and abstract audit
+        if: success() && github.event_name == 'pull_request'
         env:
           FIGURE_BRANCH: tyberg-2023-figures-${{ github.run_number }}
         run: |
           set -euo pipefail
-          mkdir -p /tmp/review-figures /tmp/review-abstract
-          test -f "$OUTPUT_DIR/004_Pooled Plot/Fig2_primary_outcomes_combined.png"
+          mkdir -p "/tmp/review-figures/002_Study Level Output" "/tmp/review-figures/003_Forrest Plot" "/tmp/review-figures/004_Pooled Plot"
+          mkdir -p /tmp/review-abstract /tmp/review-audit
+
+          # Both main summary figures must have PNG + vector PDF + 600-dpi TIFF exports.
+          for ext in png pdf tiff; do
+            test -s "$OUTPUT_DIR/003_Forrest Plot/Fig1_outcome_coverage.$ext"
+            test -s "$OUTPUT_DIR/004_Pooled Plot/Fig2_primary_outcomes_combined.$ext"
+          done
+
+          cp -f "$OUTPUT_DIR/003_Forrest Plot"/Fig1_outcome_coverage.* "/tmp/review-figures/003_Forrest Plot/"
+          cp -f "$OUTPUT_DIR/004_Pooled Plot"/Fig2_primary_outcomes_combined.* "/tmp/review-figures/004_Pooled Plot/"
+          cp -f "$OUTPUT_DIR"/002_Study\ Level\ Output/Fig0*.png "/tmp/review-figures/002_Study Level Output/"
+          cp -f "$OUTPUT_DIR"/004_Pooled\ Plot/*.png "/tmp/review-figures/004_Pooled Plot/"
+
           cp -f "$OUTPUT_DIR/008_Protocol Audit/abstract_numeric_validation.csv" /tmp/review-abstract/
           cp -f "$OUTPUT_DIR/008_Protocol Audit/abstract_numeric_validation.txt" /tmp/review-abstract/
           cp -f "$OUTPUT_DIR/008_Protocol Audit/abstract_source_evidence.csv" /tmp/review-abstract/
           cp -f "$OUTPUT_DIR/008_Protocol Audit/abstract_pathway_evidence_summary.csv" /tmp/review-abstract/
-          mkdir -p "/tmp/review-figures/002_Study Level Output" "/tmp/review-figures/003_Forrest Plot" "/tmp/review-figures/004_Pooled Plot"
-          cp -f "$OUTPUT_DIR"/002_Study\ Level\ Output/Fig0*.png "/tmp/review-figures/002_Study Level Output/" 2>/dev/null || true
-          cp -f "$OUTPUT_DIR/003_Forrest Plot/Fig1_outcome_coverage.png" "/tmp/review-figures/003_Forrest Plot/" 2>/dev/null || true
-          cp -f "$OUTPUT_DIR"/004_Pooled\ Plot/*.png "/tmp/review-figures/004_Pooled Plot/"
+          cp -f "$OUTPUT_DIR/008_Protocol Audit/99_quality_gate.csv" /tmp/review-audit/
+          cp -f "$OUTPUT_DIR/008_Protocol Audit/99_quality_gate.txt" /tmp/review-audit/
+          cp -f "$OUTPUT_DIR/008_Protocol Audit/98_publication_readiness_status.csv" /tmp/review-audit/
+          cp -f "$OUTPUT_DIR/008_Protocol Audit/runtime_validation.txt" /tmp/review-audit/
+          cp -f "analysis_review/abstract_revised_underlined.md" /tmp/review-abstract/
+
           git checkout -f --orphan "$FIGURE_BRANCH"
           git rm -rf . >/dev/null 2>&1 || true
-          mkdir -p review-figures abstract-review
+          mkdir -p review-figures abstract-review readiness-audit
           cp -a /tmp/review-figures/. review-figures/
           cp -a /tmp/review-abstract/. abstract-review/
-          git add review-figures abstract-review
+          cp -a /tmp/review-audit/. readiness-audit/
+          git add review-figures abstract-review readiness-audit
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Publish Tyberg-inclusive review figures [skip ci]"
+          git commit -m "Publish Tyberg-inclusive abstract figures and readiness audit [skip ci]"
           git push origin "HEAD:refs/heads/$FIGURE_BRANCH"
 
       - name: Commit verified analysis outputs to main

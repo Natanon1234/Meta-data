@@ -85,45 +85,46 @@ if (object_ok) {
     , drop = FALSE
   ]
   tyberg_parent_record = dat[dat$ES_number_num == 88L, , drop = FALSE]
-  tyberg_primary_rows = pool_data[pool_data$Study == "Tyberg 2023" &
-    pool_data$ES_number_num %in% c(126L, 129L), , drop = FALSE]
-  tyberg_primary_source = tyberg_rows[
+  tyberg_target_rows = tyberg_rows[
     tyberg_rows$ES_number_num %in% c(126L, 129L), , drop = FALSE
   ]
-  tyberg_primary_roles_ok = nrow(tyberg_primary_source) == 2L &&
-    all(tyberg_primary_source$Role == "POOL") &&
-    all(tyberg_primary_source$Protocol_meta_eligible)
+  tyberg_primary_rows = pool_data[
+    pool_data$Study == "Tyberg 2023" & pool_data$ES_number_num %in% 126:138,
+    , drop = FALSE
+  ]
+  tyberg_target_sens_ok = nrow(tyberg_target_rows) == 2L &&
+    all(tyberg_target_rows$Role == "SENS") &&
+    all(tyberg_target_rows$Protocol_meta_eligible)
   tyberg_cohort_ok = nrow(tyberg_rows) == 13L &&
     all(tyberg_rows$Study_design == "Comparative observational cohort") &&
-    all(grepl("as-treated complete EUS-CDS vs ERCP procedure-specific cohorts", tyberg_rows$Dataset, fixed = TRUE)) &&
-    all(!grepl("selected subgroup|selection bias|aborted Whipple", tyberg_rows$Comments, ignore.case = TRUE)) &&
-    all(grepl("complete procedure-specific treatment cohorts", tyberg_rows$Comments, ignore.case = TRUE)) &&
-    tyberg_primary_roles_ok &&
+    all(grepl("provisional chart-review subgroup", tyberg_rows$Dataset, fixed = TRUE)) &&
+    all(!grepl("selected subgroup|aborted Whipple", tyberg_rows$Comments, ignore.case = TRUE)) &&
+    tyberg_target_sens_ok &&
+    nrow(tyberg_primary_rows) == 0L &&
     nrow(tyberg_parent_record) == 1L &&
     tyberg_parent_record$Role[1] == "NODATA" &&
-    grepl("mixed EUS-BD", tyberg_parent_record$Dataset[1], ignore.case = TRUE) &&
-    nrow(tyberg_primary_rows) == 2L &&
-    setequal(tyberg_primary_rows$ES_number_num, c(126L, 129L))
-  cat("\\nTYBERG QA DIAGNOSTICS\\n")
-  cat("rows=", nrow(tyberg_rows), " design=", paste(unique(tyberg_rows$Study_design), collapse=";"),
-      " dataset_ok=", all(grepl("as-treated complete EUS-CDS vs ERCP procedure-specific cohorts", tyberg_rows$Dataset, fixed=TRUE)),
-      " comment_ok=", all(grepl("complete procedure-specific treatment cohorts", tyberg_rows$Comments, ignore.case=TRUE)),
-      " excluded_terms=", any(grepl("selected subgroup|selection bias|aborted Whipple", tyberg_rows$Comments, ignore.case=TRUE)),
-      " primary_roles=", paste(tyberg_primary_source$Role, collapse=","),
-      " eligible=", paste(tyberg_primary_source$Protocol_meta_eligible, collapse=","),
-      " parent_n=", nrow(tyberg_parent_record), " parent_role=", paste(tyberg_parent_record$Role, collapse=","),
-      " primary_pool_n=", nrow(tyberg_primary_rows), " primary_es=", paste(tyberg_primary_rows$ES_number_num, collapse=","),
-      "\\n")
-  cat("SECONDARY SUMMARY QA DIAGNOSTICS\\n")
-  print(focused_secondary_summary[, intersect(c("Outcome","k_studies"), names(focused_secondary_summary)), drop=FALSE])
+    grepl("mixed EUS-BD", tyberg_parent_record$Dataset[1], ignore.case = TRUE)
   add_qa(
-    "Tyberg 2023 complete procedure-cohort assumption and primary endpoints",
+    "Tyberg 2023 provisional subgroup retained outside primary pools",
     if (tyberg_cohort_ok) "PASS" else "FAIL",
     if (tyberg_cohort_ok) {
-      "The 17/31 procedure-specific cohorts are treated as complete under the documented working assumption. Strict Clavien-Dindo III+ and CR-POPF B/C records enter the primary evidence lane; the observational design remains separate from RCTs. The mixed-technique parent cohort remains NODATA and is not double-counted."
+      "All 13 Tyberg records retain explicit provisional subgroup provenance. Strict POPF and major-morbidity rows are SENS-only; no Tyberg row enters a primary POOL model. The mixed-technique parent record remains NODATA and is not double-counted."
     } else {
-      paste0("Tyberg records = ", nrow(tyberg_rows), "; Tyberg primary-lane records = ", nrow(tyberg_primary_rows), ". Review cohort assumption, roles, eligibility and parent-cohort separation.")
+      paste0("Tyberg records = ", nrow(tyberg_rows),
+             "; strict target SENS rows = ", nrow(tyberg_target_rows),
+             "; Tyberg primary-lane rows = ", nrow(tyberg_primary_rows),
+             ". Review denominator provenance, sensitivity roles and parent-cohort separation.")
     }
+  )
+  add_qa(
+    "Tyberg 2023 source-level subgroup denominator verification",
+    "REVIEW",
+    paste(
+      "The published abstract reports overall EUS-BD n=58 (CDS 24, HGS 29, rendezvous 5) and ERCP n=87,",
+      "but does not verify the chart-review subgroup denominators EUS-CDS n=17 and ERCP n=31.",
+      "No source-level cohort-flow document is stored with this extraction.",
+      "Tyberg records are therefore excluded from primary POOL models and retained only in sensitivity/descriptive evidence pending verification."
+    )
   )
 
   mortality_bad = pool_data[
@@ -223,6 +224,22 @@ if (object_ok) {
       )
     } else {
       paste0("Missing: ", paste(basename(figure_paths[!file.exists(figure_paths)]), collapse = ", "))
+    }
+  )
+
+  overview_figure_base = file.path(
+    output_path, "003_Forrest Plot", "Fig1_outcome_coverage"
+  )
+  overview_figure_paths = paste0(overview_figure_base, c(".png", ".pdf", ".tiff"))
+  overview_figure_ok = all(file.exists(overview_figure_paths))
+  add_qa(
+    "Outcome-coverage publication figure exports",
+    if (overview_figure_ok) "PASS" else "FAIL",
+    if (overview_figure_ok) {
+      paste0("PNG, vector PDF and 600-dpi TIFF are present. TIFF size = ",
+             round(file.info(overview_figure_paths[3])$size / 1024, 1), " KiB.")
+    } else {
+      paste0("Missing: ", paste(basename(overview_figure_paths[!file.exists(overview_figure_paths)]), collapse = ", "))
     }
   )
 
