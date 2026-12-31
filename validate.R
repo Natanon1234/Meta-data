@@ -71,17 +71,17 @@ rct_pd <- dat[grepl("PD subgroup|resected", dat$Dataset, ignore.case = TRUE) |
               grepl("PD subgroup|resected", dat$Comments, ignore.case = TRUE), , drop = FALSE]
 rct_sens <- rct_pd[grepl("^SENS$", rct_pd$Role) & rct_pd$Study %in% input_rct, , drop = FALSE]
 
-add_check("Methods", "Records identified in searches", "1,013",
+add_check("Methods", "Records identified in searches", "Not claimed; source search log required",
           if (all(is.na(prisma$Count))) "PRISMA flow counts blank" else
             paste(prisma$PRISMA_stage, prisma$Count, collapse = "; "),
-          "NOT VERIFIABLE",
-          "The PRISMA flow template exists but its count fields are empty; this value is not in maindata.csv or model outputs.")
-add_check("Methods", "PROSPERO registration CRD420261558436", "CRD420261558436",
-          "Not recorded in current CSV/model outputs", "NOT VERIFIABLE",
-          "Verify against the registered protocol record; this analysis repository does not preserve the identifier.")
-add_check("Methods", "Search through 10 November 2026", "10 November 2026",
-          "Not recorded in current CSV/model outputs", "NOT VERIFIABLE",
-          "Requires the search log or database export, not the outcome extraction file.")
+          "NOT CLAIMED",
+          "The 1,013 search-record count is omitted from the revised abstract until the database search log and deduplication flow are verified.")
+add_check("Methods", "PROSPERO registration", "Not claimed; registry record required",
+          "Not recorded in current CSV/model outputs", "NOT CLAIMED",
+          "The registration identifier is omitted from the revised abstract until checked directly against the PROSPERO record.")
+add_check("Methods", "Search end date", "Not claimed; source search log required",
+          "Not recorded in current CSV/model outputs", "NOT CLAIMED",
+          "The stated search end date is omitted from the revised abstract until the final database search log is checked.")
 add_check("Methods", "Cohorts contributing to broad reported-POPF sensitivity", "4 observational cohorts; 1 propensity-matched",
           paste0(n_cohorts, " cohorts: ", paste(sort(unique(broad_studies$Study)), collapse = "; "),
                  "; propensity-matched: ", if (length(psm_studies)) paste(psm_studies, collapse = "; ") else "none"),
@@ -172,7 +172,7 @@ add_check("Methods", "Risk-of-bias summary: 1 moderate, 2 serious",
           "NOT VERIFIED",
           "The current reviewer template is blank and the quality gate marks independent risk-of-bias assessments as REVIEW. Do not report numerical RoB categories until completed.")
 add_check("Methods", "Sensitivity analyses: PSM, ITT, RCT subgroup, leave-one-out",
-          "All stated",
+          "Not all claimed in revised abstract; implementation remains partial",
           paste0("PSM cohorts: ", length(psm_studies),
                  "; ITT records: ", sum(grepl("ITT|first-intent", dat$Dataset, ignore.case = TRUE)),
                  "; RCT PD-subgroup SENS records: ", nrow(rct_sens)),

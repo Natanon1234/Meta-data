@@ -1168,16 +1168,6 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
                    fontface = ifelse(Header, "bold", "plain")),
       hjust = 0, size = 2.35, colour = "black"
     ) +
-    ggplot2::geom_text(
-      data = direction_data,
-      ggplot2::aes(x = X, y = Y_position, label = Label, hjust = Hjust),
-      size = 2.7, colour = "black"
-    ) +
-    ggplot2::geom_text(
-      data = direction_data[!duplicated(direction_data$Panel), , drop = FALSE],
-      ggplot2::aes(x = 0.5, y = -1.68, label = Axis_title),
-      inherit.aes = FALSE, size = 2.35, colour = col_grey
-    ) +
     ggplot2::facet_wrap(~Panel, ncol = ncol, scales = "free_y", strip.position = "top") +
     ggplot2::scale_x_continuous(limits = c(-4.05, 1.88), breaks = NULL,
                                 expand = ggplot2::expansion(mult = 0)) +
@@ -1212,6 +1202,23 @@ write_protocol_focused_forest = function(rows, summaries, filename, folder,
       plot.margin = ggplot2::margin(8, 20, 8, 8)
     ) +
     ggplot2::coord_cartesian(clip = "off")
+
+  # The primary combined figure already explains left/right direction in its
+  # subtitle. Avoid repeating direction labels beneath the x-axis, where they
+  # crowd the tick labels and CI axis; retain the structured label audit above.
+  if (!identical(filename, "Fig2_primary_outcomes_combined")) {
+    p = p +
+      ggplot2::geom_text(
+        data = direction_data,
+        ggplot2::aes(x = X, y = Y_position, label = Label, hjust = Hjust),
+        size = 2.7, colour = "black"
+      ) +
+      ggplot2::geom_text(
+        data = direction_data[!duplicated(direction_data$Panel), , drop = FALSE],
+        ggplot2::aes(x = 0.5, y = -1.68, label = Axis_title),
+        inherit.aes = FALSE, size = 2.35, colour = col_grey
+      )
+  }
 
   height = min(28, max(7.2, 2.15 + 1.78 * dplyr::n_distinct(plot_data$Panel)))
   save_plot(p, filename, folder, width = 15.0, height = height)
